@@ -182,6 +182,7 @@ class SettingsStore(
 
         // 微信 Bot (iLink 协议)
         val WECHAT_BOT_SETTING = stringPreferencesKey("wechat_bot_setting")
+        val VOICE_EMOTION_CLOUD_SETTING = stringPreferencesKey("voice_emotion_cloud_setting")
 
         // QQ Bot (API v2, WebSocket 网关)
         val QQ_BOT_SETTING = stringPreferencesKey("qq_bot_setting")
@@ -313,6 +314,9 @@ class SettingsStore(
                 wechatBotSetting = preferences[WECHAT_BOT_SETTING]?.let {
                     JsonInstant.decodeFromString(it)
                 } ?: WechatBotSetting(),
+                voiceEmotionCloudSetting = preferences[VOICE_EMOTION_CLOUD_SETTING]?.let {
+                    runCatching { JsonInstant.decodeFromString<VoiceEmotionCloudSetting>(it) }.getOrNull()
+                } ?: VoiceEmotionCloudSetting(),
                 qqBotSetting = preferences[QQ_BOT_SETTING]?.let {
                     JsonInstant.decodeFromString(it)
                 } ?: QqBotSetting(),
@@ -503,6 +507,7 @@ class SettingsStore(
             preferences[WAKE_WORD_SETTING] = JsonInstant.encodeToString(settings.wakeWordSetting)
             preferences[PRIVILEGE_CARD_SETTING] = JsonInstant.encodeToString(settings.privilegeCardSetting)
             preferences[WECHAT_BOT_SETTING] = JsonInstant.encodeToString(settings.wechatBotSetting)
+            preferences[VOICE_EMOTION_CLOUD_SETTING] = JsonInstant.encodeToString(settings.voiceEmotionCloudSetting)
             preferences[QQ_BOT_SETTING] = JsonInstant.encodeToString(settings.qqBotSetting)
             preferences[KEEP_ALIVE_ENABLED] = settings.keepAliveEnabled
             preferences[EXTERNAL_MEMORIES] = JsonInstant.encodeToString(settings.externalMemories)
@@ -646,6 +651,7 @@ data class Settings(
     val wakeWordSetting: WakeWordSetting = WakeWordSetting(),
     val privilegeCardSetting: PrivilegeCardSetting = PrivilegeCardSetting(),
     val wechatBotSetting: WechatBotSetting = WechatBotSetting(),
+    val voiceEmotionCloudSetting: VoiceEmotionCloudSetting = VoiceEmotionCloudSetting(),
     val qqBotSetting: QqBotSetting = QqBotSetting(),
     val keepAliveEnabled: Boolean = false,
     val externalMemories: List<ExternalMemory> = emptyList(),

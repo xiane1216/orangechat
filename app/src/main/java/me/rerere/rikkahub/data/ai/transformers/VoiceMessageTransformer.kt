@@ -46,7 +46,9 @@ object VoiceMessageTransformer : InputMessageTransformer {
         sb.append("[语音消息").append(if (part.duration > 0) " · ${part.duration}″" else "").append("]")
         sb.append("\n内容：").append(part.transcript.ifBlank { "（无法转写）" })
         if (part.emotion.isNotBlank()) {
-            sb.append("\n语气：").append(part.emotion).append("（本地识别）")
+            // 本地 SenseVoice 只给 2 字标签 (开心/难过...), 更长的是云端 Omni 的一句话描述
+            val source = if (part.emotion.length > 4) "（云端识别）" else "（本地识别）"
+            sb.append("\n语气：").append(part.emotion).append(source)
         } else {
             // 只说"未检测到", 绝不说"平静": 没测出情绪≠用户平静, 说平静会误导AI无视文字里的情绪线索
             sb.append("\n语气：未检测到明显情绪波动（可结合文字内容判断）")

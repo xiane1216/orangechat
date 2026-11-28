@@ -394,6 +394,9 @@ private fun ASRProviderList(
         verticalArrangement = Arrangement.spacedBy(8.dp),
         state = lazyListState
     ) {
+        item(key = "voice_emotion_cloud") {
+            VoiceEmotionCloudCard(settings = settings, onUpdateSettings = onUpdateSettings)
+        }
         items(settings.asrProviders, key = { it.id }) { provider ->
             ReorderableItem(
                 state = reorderableState,
@@ -907,6 +910,86 @@ private fun ASRProviderItem(
                         )
                     }
                 }
+            }
+        }
+    }
+}
+
+/**
+ * 语音条云端情绪识别 (阿里云百炼 Qwen-Omni) 设置卡片.
+ */
+@Composable
+private fun VoiceEmotionCloudCard(
+    settings: Settings,
+    onUpdateSettings: (Settings) -> Unit,
+) {
+    val cfg = settings.voiceEmotionCloudSetting
+    fun update(newCfg: me.rerere.rikkahub.data.datastore.VoiceEmotionCloudSetting) {
+        onUpdateSettings(settings.copy(voiceEmotionCloudSetting = newCfg))
+    }
+    var keyText by remember(cfg.apiKey) { mutableStateOf(cfg.apiKey) }
+    var modelText by remember(cfg.model) { mutableStateOf(cfg.model) }
+    var promptText by remember(cfg.prompt) { mutableStateOf(cfg.prompt) }
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("云端情绪识别（语音条）", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        "开启后录音会上传到阿里云百炼，用 Qwen-Omni 听语气写一句描述；失败或超时自动用本地识别。",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Switch(
+                    checked = cfg.enabled,
+                    onCheckedChange = { update(cfg.copy(enabled = it)) }
+                )
+            }
+            OutlinedTextField(
+                value = keyText,
+                onValueChange = {
+                    keyText = it
+                    update(cfg.copy(apiKey = it.trim()))
+                },
+                label = { Text("百炼 API Key（sk- 开头）") },
+                singleLine = true,
+                visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                modifier = Modifier.fillMaxWidth()
+            )
+            OutlinedTextField(
+                value = modelText,
+                onValueChange = {
+                    modelText = it
+                    update(cfg.copy(model = it.trim()))
+                },
+                label = { Text("模型") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+            OutlinedTextField(
+                value = promptText,
+                onValueChange = {
+                    promptText = it
+                    update(cfg.copy(prompt = it))
+                },
+                label = { Text("给情绪模型的指令") },
+                minLines = 3,
+                maxLines = 8,
+                modifier = Modifier.fillMaxWidth()
+            )
+            TextButton(onClick = {
+                promptText = me.rerere.rikkahub.data.datastore.VoiceEmotionCloudSetting.DEFAULT_PROMPT
+                update(cfg.copy(prompt = promptText))
+            }) {
+                Text("恢复默认指令")
             }
         }
     }

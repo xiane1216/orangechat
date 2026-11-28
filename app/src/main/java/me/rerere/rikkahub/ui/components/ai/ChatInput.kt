@@ -300,6 +300,7 @@ fun ChatInput(
         var events = ""
         var transcript = ""
         var localText = ""
+        var cloudEmotion = ""
         val wavFile = java.io.File(path)
         kotlinx.coroutines.coroutineScope {
             // 任务1: 云端转写收尾, 等 controller 回到 Idle (上限 2.5s, 轮询 100ms)
@@ -323,8 +324,20 @@ fun ChatInput(
                     }.onFailure { Log.w("ChatInput", "sensevoice recognize failed", it) }
                 }
             }
+            // 任务3: 云端 Qwen-Omni 情绪描述 (可选, 设置里开启并填 Key 才跑; 超时/失败回退本地标签)
+            val cloudEmotionSetting = settings.voiceEmotionCloudSetting
+            if (cloudEmotionSetting.enabled && cloudEmotionSetting.apiKey.isNotBlank() && !isVoiceCallActive) {
+                launch {
+                    val desc = kotlinx.coroutines.withTimeoutOrNull(cloudEmotionSetting.timeoutSec.coerceIn(3, 30) * 1000L) {
+                        me.rerere.rikkahub.data.voice.OmniEmotionClient.describe(wavFile, cloudEmotionSetting)
+                    }
+                    if (!desc.isNullOrBlank()) cloudEmotion = desc
+                }
+            }
             cloudJob.join()
         }
+        // 云端情绪描述优先, 本地 SenseVoice 标签兜底
+        if (cloudEmotion.isNotBlank()) emotion = cloudEmotion
         // 两路都结束后合并: 云端转写优先, 本地兜底
         if (transcript.isBlank()) transcript = localText
         // durationMs 上游从未赋值恒为 0, 从 WAV 头兜底计算秒数
@@ -340,7 +353,8 @@ fun ChatInput(
             text = {
                 Text(
                     "按住说话时可以用本地模型识别你说话的语气（开心、难过、生气）和声音（哭声、笑声、叹气等），" +
-                        "让对方听得出你的情绪，完全离线、不上传录音。\n\n" +
+                        "让对方听得出你的情绪。本地模型完全离线、不上传录音" +
+                        "（若在 设置→语音→识别 里开启了云端情绪识别，录音会上传到阿里云百炼）。\n\n" +
                         "模型约 228MB，仅下载一次，建议在 Wi-Fi 下进行。"
                 )
             },
