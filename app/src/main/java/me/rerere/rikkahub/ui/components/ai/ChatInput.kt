@@ -6,6 +6,9 @@
 
 package me.rerere.rikkahub.ui.components.ai
 
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.ui.platform.LocalConfiguration
+import me.rerere.hugeicons.stroke.Mic01
 import android.net.Uri
 import android.util.Log
 import androidx.activity.compose.BackHandler
@@ -238,6 +241,8 @@ fun ChatInput(
     val senseVoiceReady = remember { mutableStateOf(senseVoiceManager.isModelReady()) }
     var localRecorder by remember { mutableStateOf<me.rerere.rikkahub.data.voice.LocalVoiceRecorder?>(null) }
     var usingCloudAsr by remember { mutableStateOf(false) }
+    // 按住说话时手指上滑进入取消区
+    var slideCancel by remember { mutableStateOf(false) }
     // 下载进度监听 (模型首次下载时更新 pill 文案)
     LaunchedEffect(Unit) {
         senseVoiceManager.downloadState.collect { st ->
@@ -289,7 +294,8 @@ fun ChatInput(
     LaunchedEffect(asrState.errorMessage) {
         asrState.errorMessage?.takeIf { it.isNotBlank() }?.let { message ->
             toaster.show(message = message, type = ToastType.Error)
-            voiceMessageMode = false
+            // 按住说话进行中时云端出错不打断, 本地录音照常发送
+            if (!pressing) voiceMessageMode = false
         }
     }
 
@@ -852,9 +858,37 @@ fun ChatInput(
                                                             }
                                                         }
                                                     }
-                                                    waitForUpOrCancellation()
+                                                    // 修复断触: 原来用 waitForUpOrCancellation(), 手指稍微滑出按钮就被当成松手.
+                                                    // 现在按下后整屏追踪同一根手指, 只有真正抬起才结束; 上滑超过 90dp 进入"取消"状态;
+                                                    // 最长 60 秒自动发送
+                                                    slideCancel = false
+                                                    val startY = down.position.y
+                                                    val cancelPx = 90.dp.toPx()
+                                                    val pressStartMs = System.currentTimeMillis()
+                                                    while (true) {
+                                                        val remain = 60_000L - (System.currentTimeMillis() - pressStartMs)
+                                                        if (pressing && remain <= 0) break
+                                                        val evOrNull = if (pressing) {
+                                                            withTimeoutOrNull(remain.coerceAtLeast(1L)) { awaitPointerEvent() }
+                                                        } else {
+                                                            awaitPointerEvent()
+                                                        }
+                                                        val ev = evOrNull ?: break
+                                                        val ch = ev.changes.firstOrNull { it.id == down.id } ?: ev.changes.firstOrNull()
+                                                        ch?.consume()
+                                                        if (ch != null && pressing) {
+                                                            val nowCancel = (startY - ch.position.y) > cancelPx
+                                                            if (nowCancel != slideCancel) {
+                                                                slideCancel = nowCancel
+                                                                hapticFeedback.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                            }
+                                                        }
+                                                        if (ch == null || !ch.pressed || ev.changes.none { it.pressed }) break
+                                                    }
                                                     if (pressing) {
                                                         pressing = false
+                                                        val cancelled = slideCancel
+                                                        slideCancel = false
                                                         val rec = localRecorder
                                                         localRecorder = null
                                                         val path = rec?.stop()
@@ -863,7 +897,14 @@ fun ChatInput(
                                                         if (cloudUsed) {
                                                             asr.stop() // 触发云端最后一段 flush
                                                         }
-                                                        if (path != null && voiceMessageMode) {
+                                                        if (cancelled) {
+                                                            // 上滑取消: 丢掉录音, 不发送
+                                                            path?.let { runCatching { java.io.File(it).delete() } }
+                                                            voiceMessageMode = false
+                                                            continue
+                                                        }
+                                                        // 本地录音不依赖云端转写状态, 云端出错也照样发送
+                                                        if (path != null) {
                                                             val p = path
                                                             mainScope.launch { finalizeVoiceMessage(p, cloudUsed) }
                                                         } else if (path == null && cloudUsed && voiceMessageMode) {
@@ -928,6 +969,13 @@ fun ChatInput(
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
                                     }
+                                }
+                                if (pressing) {
+                                    VoiceRecordingOverlay(
+                                        recordSecs = recordSecs,
+                                        cancel = slideCancel,
+                                        levelProvider = { localRecorder?.level ?: 0f },
+                                    )
                                 }
                             } else {
                                 TextInputRow(
@@ -1301,6 +1349,133 @@ private fun FullScreenEditor(
                         ),
                     )
                 }
+            }
+        }
+    }
+}
+
+/**
+ * 微信式录音浮层: 按住说话时全屏弹出.
+ * 中间是跟着音量跳的波形气泡 + 计时, 上方叉号, 底部弧形区域; 手指上滑进入取消区变红.
+ * 浮层只负责显示, 不接收触摸 (手势仍由按钮那条按下链路持续追踪).
+ */
+@Composable
+private fun VoiceRecordingOverlay(
+    recordSecs: Int,
+    cancel: Boolean,
+    levelProvider: () -> Float,
+) {
+    val bubbleColor = if (cancel) Color(0xFFE06A6A) else Color(0xFFD6BEC6)
+    val barColor = if (cancel) Color.White else Color(0xFF3A2A2E)
+    val barCount = 22
+    val heights = remember { mutableStateListOf<Float>().apply { repeat(barCount) { add(0.15f) } } }
+    LaunchedEffect(Unit) {
+        val rnd = java.util.Random()
+        var smooth = 0f
+        while (true) {
+            val lv = levelProvider()
+            smooth += (lv - smooth) * 0.35f
+            for (i in 0 until barCount) {
+                val mid = 1f - kotlin.math.abs(i - (barCount - 1) / 2f) / ((barCount - 1) / 2f)
+                heights[i] = (0.12f + smooth * mid * (0.55f + rnd.nextFloat() * 0.45f)).coerceIn(0.1f, 1f)
+            }
+            delay(90)
+        }
+    }
+    androidx.compose.ui.window.Popup(
+        alignment = Alignment.Center,
+        properties = androidx.compose.ui.window.PopupProperties(
+            focusable = false,
+            dismissOnBackPress = false,
+            dismissOnClickOutside = false,
+            clippingEnabled = false,
+        ),
+    ) {
+        val cfg = LocalConfiguration.current
+        Box(
+            modifier = Modifier
+                .size(cfg.screenWidthDp.dp, (cfg.screenHeightDp + 80).dp)
+                .background(Color.Black.copy(alpha = 0.45f)),
+        ) {
+            // 计时 / 最后 10 秒倒计时
+            val timeText = if (recordSecs >= 50) "还可以说 ${(60 - recordSecs).coerceAtLeast(0)} 秒"
+            else "%d:%02d".format(recordSecs / 60, recordSecs % 60)
+            Column(
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .padding(bottom = 120.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(
+                    text = timeText,
+                    color = if (recordSecs >= 50) Color(0xFFFFD27A) else Color.White,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                Spacer(Modifier.height(10.dp))
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(bubbleColor)
+                        .padding(horizontal = 22.dp)
+                        .height(78.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        heights.forEach { h ->
+                            Box(
+                                Modifier
+                                    .size(width = 4.dp, height = (8 + 48 * (if (cancel) h * 0.25f else h)).dp)
+                                    .clip(RoundedCornerShape(2.dp))
+                                    .background(barColor)
+                            )
+                        }
+                    }
+                }
+            }
+            // 取消叉号 (线条图标)
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 300.dp)
+                    .size(if (cancel) 72.dp else 64.dp)
+                    .clip(CircleShape)
+                    .background(if (cancel) Color(0xFFE06A6A) else Color.White.copy(alpha = 0.18f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = HugeIcons.Cancel01,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(26.dp),
+                )
+            }
+            Text(
+                text = if (cancel) "松开手指，取消发送" else "松开 发送　·　上滑 取消",
+                color = Color.White,
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 230.dp),
+            )
+            // 底部弧形区域
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .height(200.dp)
+                    .clip(RoundedCornerShape(topStartPercent = 50, topEndPercent = 50))
+                    .background(if (cancel) Color(0xFF505052) else Color(0xFFE6E6E6)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = HugeIcons.Mic01,
+                    contentDescription = null,
+                    tint = if (cancel) Color(0xFFDDDDDD) else Color(0xFF555555),
+                    modifier = Modifier.padding(bottom = 30.dp).size(28.dp),
+                )
             }
         }
     }

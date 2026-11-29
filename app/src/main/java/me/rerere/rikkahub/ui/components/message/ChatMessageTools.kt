@@ -374,7 +374,7 @@ fun ChainOfThoughtScope.ChatMessageToolStep(
                 ) {
                     ToolSpinner()
                     Text(
-                        text = "正在$toolName",
+                        text = if (tool.toolName == ToolNames.TTS) "正在生成语音" else "正在$toolName",
                         fontSize = 11.5.sp * fontSizeRatio,
                         color = Color(0xFF9A6F68),
                         maxLines = 1,
@@ -383,7 +383,12 @@ fun ChainOfThoughtScope.ChatMessageToolStep(
                 }
             } else {
                 val isSearchWeb = tool.toolName == ToolNames.SEARCH_WEB
-                val baseText = if (isSearchWeb) "已联网搜索" else "已完成$toolName"
+                val baseText = when {
+                    isSearchWeb -> "已联网搜索"
+                    // 语音条工具: 只显示「语音已生成」, 字体字号颜色沿用工具行
+                    tool.toolName == ToolNames.TTS -> "语音已生成"
+                    else -> "已完成$toolName"
+                }
                 val unit = if (isSearchWeb) "条来源" else "条结果"
                 val resultCount: Int? = if (tool.isExecuted) {
                     runCatching {

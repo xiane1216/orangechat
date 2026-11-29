@@ -386,7 +386,8 @@ private fun ChatListNormal(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     // AI 组头像在左 (未分阶段头像的 assistant 组一律带头像), 用户组头像在右
-                    if (!isUserGroup && !groupHasToolParts) {
+                    // 一轮回复只一个头像: 带工具的组也只画组头像 (消息内部不再分阶段画头像)
+                    if (!isUserGroup) {
                         ChatMessageSideAvatar(
                             isUser = false,
                             model = groupModel,
@@ -468,7 +469,7 @@ private fun ChatListNormal(
                                 settings = settings,
                                 // 分阶段头像模式下(组内有工具), 头像由阶段块自己绘制,
                                 // meta 行需补一个头像宽度的左偏移, 否则会贴到头像列位置
-                                startPadding = if (groupHasToolParts) (28 + 8).dp else 0.dp,
+                                startPadding = 0.dp,
                             )
                         }
                     }
@@ -1212,8 +1213,10 @@ private fun buildGroups(nodes: List<MessageNode>): List<ChatDisplayGroup> {
                 msg.createdAt.toJavaLocalDateTime(),
             ).toMinutes() >= 5
         } ?: false
-        if (role == currentRole && hasTool == currentHasTool && !gapSplit) {
+        // 工具消息不再单独成组: 同一轮里有没有用工具都共用一个头像
+        if (role == currentRole && !gapSplit) {
             currentIds.add(node.id)
+            if (hasTool) currentHasTool = true
         } else {
             flush()
             currentRole = role

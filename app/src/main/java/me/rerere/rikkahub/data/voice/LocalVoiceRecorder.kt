@@ -20,6 +20,11 @@ class LocalVoiceRecorder(private val context: Context) {
 
     @Volatile
     private var running = false
+
+    /** 最近 100ms 的音量 (0~1), 供录音动画用 */
+    @Volatile
+    var level: Float = 0f
+        private set
     private val chunks = ArrayList<ShortArray>()
     private var totalSamples = 0
     private val lock = Any()
@@ -52,6 +57,9 @@ class LocalVoiceRecorder(private val context: Context) {
                             chunks.add(buf.copyOf(n))
                             totalSamples += n
                         }
+                        var peak = 0
+                        for (i in 0 until n) { val v = kotlin.math.abs(buf[i].toInt()); if (v > peak) peak = v }
+                        level = (peak / 12000f).coerceIn(0f, 1f)
                     }
                 }
             }.apply {

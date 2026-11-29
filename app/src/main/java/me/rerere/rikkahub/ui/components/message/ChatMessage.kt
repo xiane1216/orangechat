@@ -8,6 +8,7 @@ package me.rerere.rikkahub.ui.components.message
  
 import android.content.Intent
 import android.media.MediaPlayer
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -92,6 +93,7 @@ import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.coerceAtMost
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
@@ -117,6 +119,7 @@ import me.rerere.ai.ui.UIMessage
 import me.rerere.ai.ui.UIMessageAnnotation
 import me.rerere.ai.ui.UIMessagePart
 import me.rerere.hugeicons.HugeIcons
+import me.rerere.hugeicons.stroke.Message01
 import me.rerere.hugeicons.stroke.Copy01
 import me.rerere.hugeicons.stroke.Edit01
 import me.rerere.hugeicons.stroke.File02
@@ -262,7 +265,8 @@ fun ChatMessage(
                     model = model,
                     onToolApproval = onToolApproval,
                     onToolAnswer = onToolAnswer,
-                    showSideAvatar = !isUser,
+                    // 一轮回复只一个头像: 由 ChatList 组头像负责, 不再分阶段画头像
+                    showSideAvatar = false,
                     onBubbleClick = { blockIndex, segmentIndex ->
                         bubbleMenuBlockIndex = blockIndex
                         bubbleMenuSegmentIndex = segmentIndex
@@ -839,16 +843,6 @@ private fun MessageContentBlock(
                     isUser = isUserMsg,
                     bubbleAlpha = bubbleAlpha,
                 )
-                if (part.transcript.isNotBlank()) {
-                    Text(
-                        text = part.transcript,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
-                        modifier = Modifier.padding(top = 3.dp),
-                        maxLines = 3,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
                 val emoLine = buildString {
                     if (part.emotion.isNotBlank()) append(part.emotion)
                     if (part.voiceEvents.isNotBlank()) {
@@ -856,15 +850,45 @@ private fun MessageContentBlock(
                         append(part.voiceEvents.split(",").joinToString(" · "))
                     }
                 }
-                if (emoLine.isNotBlank()) {
-                    Text(
-                        text = emoLine,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
-                        modifier = Modifier.padding(top = 2.dp),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                val hasFoldText = part.transcript.isNotBlank() || emoLine.isNotBlank()
+                // 转写 + 语气默认收起, 点气泡下方的小对话框图标展开/收起 (字号颜色保持原样)
+                var foldOpen by remember(part.url) { mutableStateOf(false) }
+                if (hasFoldText) {
+                    Icon(
+                        imageVector = HugeIcons.Message01,
+                        contentDescription = if (foldOpen) "收起文字" else "展开文字",
+                        tint = MaterialTheme.colorScheme.onSurface.copy(alpha = if (foldOpen) 0.8f else 0.55f),
+                        modifier = Modifier
+                            .padding(top = 3.dp)
+                            .clip(CircleShape)
+                            .clickable { foldOpen = !foldOpen }
+                            .padding(3.dp)
+                            .size(14.dp),
                     )
+                }
+                AnimatedVisibility(visible = foldOpen && hasFoldText) {
+                    Column(horizontalAlignment = if (isUserMsg) Alignment.End else Alignment.Start) {
+                        if (part.transcript.isNotBlank()) {
+                            Text(
+                                text = part.transcript,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
+                                modifier = Modifier.padding(top = 3.dp),
+                                maxLines = 3,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        if (emoLine.isNotBlank()) {
+                            Text(
+                                text = emoLine,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
+                                modifier = Modifier.padding(top = 2.dp),
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -1776,7 +1800,10 @@ private fun TtsMessageBubble(
                 ?: MaterialTheme.colorScheme.surfaceContainerHigh,
             overlayEnabled = displaySettings.bubbleImageOverlayEnabled,
             bubbleAlpha = bubbleAlpha,
-            modifier = Modifier.widthIn(max = maxBubbleWidth),
+            // 宽度按时长走 (微信式): 2 秒约 140dp, 每秒 +6dp, 最长不超过气泡上限
+            modifier = Modifier.width(
+                (128 + estimatedSec * 6).dp.coerceAtMost(maxBubbleWidth)
+            ),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
