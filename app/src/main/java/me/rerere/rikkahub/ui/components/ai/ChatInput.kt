@@ -1382,8 +1382,24 @@ private fun VoiceRecordingOverlay(
             delay(90)
         }
     }
+    // 浮层铺满整个窗口: 位置固定在窗口左上角 (0,0), 尺寸取窗口大小
+    // (修复: 原来按输入框对齐, 浮层整体往下偏, 叉号和提示被挤出屏幕)
+    var windowSizePx by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
+    val positionProvider = remember {
+        object : androidx.compose.ui.window.PopupPositionProvider {
+            override fun calculatePosition(
+                anchorBounds: androidx.compose.ui.unit.IntRect,
+                windowSize: androidx.compose.ui.unit.IntSize,
+                layoutDirection: androidx.compose.ui.unit.LayoutDirection,
+                popupContentSize: androidx.compose.ui.unit.IntSize,
+            ): androidx.compose.ui.unit.IntOffset {
+                if (windowSize != windowSizePx) windowSizePx = windowSize
+                return androidx.compose.ui.unit.IntOffset(0, 0)
+            }
+        }
+    }
     androidx.compose.ui.window.Popup(
-        alignment = Alignment.Center,
+        popupPositionProvider = positionProvider,
         properties = androidx.compose.ui.window.PopupProperties(
             focusable = false,
             dismissOnBackPress = false,
@@ -1392,9 +1408,12 @@ private fun VoiceRecordingOverlay(
         ),
     ) {
         val cfg = LocalConfiguration.current
+        val density = androidx.compose.ui.platform.LocalDensity.current
+        val wDp = if (windowSizePx.width > 0) with(density) { windowSizePx.width.toDp() } else cfg.screenWidthDp.dp
+        val hDp = if (windowSizePx.height > 0) with(density) { windowSizePx.height.toDp() } else cfg.screenHeightDp.dp
         Box(
             modifier = Modifier
-                .size(cfg.screenWidthDp.dp, (cfg.screenHeightDp + 80).dp)
+                .size(wDp, hDp)
                 .background(Color.Black.copy(alpha = 0.45f)),
         ) {
             // 计时 / 最后 10 秒倒计时

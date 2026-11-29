@@ -6,6 +6,7 @@
 
 package me.rerere.rikkahub.ui.pages.chat
 
+import me.rerere.hugeicons.stroke.Message01
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.Tick01
 import me.rerere.hugeicons.stroke.ArrowDown01
@@ -1042,6 +1043,31 @@ private fun ChatGroupMetaLine(
         horizontalArrangement = if (isUser) Arrangement.End else Arrangement.Start,
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        // 用户语音条: 小字左边一个小对话框图标, 点一下展开/收起语音的转写和语气
+        if (isUser) {
+            val foldUrls = nodes.flatMap { n ->
+                n.currentMessage.parts
+                    .filterIsInstance<me.rerere.ai.ui.UIMessagePart.VoiceMessage>()
+                    .filter { it.transcript.isNotBlank() || it.emotion.isNotBlank() || it.voiceEvents.isNotBlank() }
+                    .map { it.url }
+            }
+            if (foldUrls.isNotEmpty()) {
+                val anyOpen = foldUrls.any { me.rerere.rikkahub.ui.components.message.VoiceTextFold.open[it] == true }
+                Icon(
+                    imageVector = HugeIcons.Message01,
+                    contentDescription = if (anyOpen) "收起文字" else "展开文字",
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .clickable {
+                            foldUrls.forEach { me.rerere.rikkahub.ui.components.message.VoiceTextFold.open[it] = !anyOpen }
+                        }
+                        .padding(3.dp)
+                        .size(11.dp * fontSizeRatio),
+                    tint = metaColor,
+                )
+                Spacer(modifier = Modifier.width(3.dp))
+            }
+        }
         Text(
             text = metaText,
             fontSize = 9.sp * fontSizeRatio,

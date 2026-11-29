@@ -79,7 +79,8 @@ fun <T> ChainOfThought(
     val dsp = LocalDisplaySettings.current
 
     var expanded by remember { mutableStateOf(false) }
-    val canCollapse = steps.size > collapsedVisibleCount
+    // 定稿: 步骤全部直接显示, 不再折叠成「展开 N 步 / 收起全部步骤」
+    val canCollapse = false
     val shouldFillCollapseControlWidth = expanded || !collapsedAdaptiveWidth
 
     // 展开内容浅底颜色: 自定义思考气泡色/思考字色优先, 否则用主题 secondary

@@ -182,6 +182,11 @@ import java.util.Locale
 import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.milliseconds
  
+/** 用户语音条下方转写/语气的展开状态 (按语音文件 url 记), meta 行的小图标负责切换 */
+object VoiceTextFold {
+    val open = androidx.compose.runtime.mutableStateMapOf<String, Boolean>()
+}
+
 @Composable
 fun ChatMessage(
     node: MessageNode,
@@ -851,21 +856,8 @@ private fun MessageContentBlock(
                     }
                 }
                 val hasFoldText = part.transcript.isNotBlank() || emoLine.isNotBlank()
-                // 转写 + 语气默认收起, 点气泡下方的小对话框图标展开/收起 (字号颜色保持原样)
-                var foldOpen by remember(part.url) { mutableStateOf(false) }
-                if (hasFoldText) {
-                    Icon(
-                        imageVector = HugeIcons.Message01,
-                        contentDescription = if (foldOpen) "收起文字" else "展开文字",
-                        tint = MaterialTheme.colorScheme.onSurface.copy(alpha = if (foldOpen) 0.8f else 0.55f),
-                        modifier = Modifier
-                            .padding(top = 3.dp)
-                            .clip(CircleShape)
-                            .clickable { foldOpen = !foldOpen }
-                            .padding(3.dp)
-                            .size(14.dp),
-                    )
-                }
+                // 转写 + 语气默认收起; 展开开关在组末「宝宝 · 时间」小字左边 (见 ChatList 的 meta 行)
+                val foldOpen = VoiceTextFold.open[part.url] == true
                 AnimatedVisibility(visible = foldOpen && hasFoldText) {
                     Column(horizontalAlignment = if (isUserMsg) Alignment.End else Alignment.Start) {
                         if (part.transcript.isNotBlank()) {
