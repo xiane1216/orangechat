@@ -455,7 +455,30 @@ fun SettingDisplayColorPage(vm: SettingVM = koinViewModel()) {
                             Switch(
                                 checked = displaySetting.bubbleGlassEnabled,
                                 onCheckedChange = {
-                                    updateDisplaySetting(displaySetting.copy(bubbleGlassEnabled = it))
+                                    // 与液体玻璃互斥: 开哪个用哪个
+                                    updateDisplaySetting(
+                                        displaySetting.copy(
+                                            bubbleGlassEnabled = it,
+                                            bubbleLiquidGlassEnabled = if (it) false else displaySetting.bubbleLiquidGlassEnabled,
+                                        )
+                                    )
+                                }
+                            )
+                        },
+                    )
+                    item(
+                        headlineContent = { Text("气泡液体玻璃") },
+                        supportingContent = { Text("轻模糊 + 细边光: 气泡/语音条/输入框通透带玻璃边, 与磨砂二选一 (需背景图或背景色, Android 12+)") },
+                        trailingContent = {
+                            Switch(
+                                checked = displaySetting.bubbleLiquidGlassEnabled,
+                                onCheckedChange = {
+                                    updateDisplaySetting(
+                                        displaySetting.copy(
+                                            bubbleLiquidGlassEnabled = it,
+                                            bubbleGlassEnabled = if (it) false else displaySetting.bubbleGlassEnabled,
+                                        )
+                                    )
                                 }
                             )
                         },

@@ -66,6 +66,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.foundation.border
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -1414,11 +1415,33 @@ private fun BubbleSurface(
         val settings = LocalSettings.current
         val displaySettings = LocalDisplaySettings.current
         val hazeState = LocalHazeState.current
-        val glass = displaySettings.bubbleGlassEnabled && hazeState != null && (
-            settings.getCurrentAssistant().background != null ||
-                displaySettings.chatBackgroundColor != null
-            )
-        if (glass) {
+        val hasChatBg = settings.getCurrentAssistant().background != null ||
+            displaySettings.chatBackgroundColor != null
+        val glass = displaySettings.bubbleGlassEnabled && hazeState != null && hasChatBg
+        val liquid = displaySettings.bubbleLiquidGlassEnabled
+        if (liquid) {
+            // 液体玻璃: 轻模糊透出背景 + 细内描边 + 顶部柔光, 底色 = 气泡色 × 用户透明度
+            val shape = RoundedCornerShape(cornerRadius)
+            Box(
+                modifier = modifier
+                    .animateContentSize()
+                    .clip(shape)
+                    .then(
+                        if (hazeState != null && hasChatBg) Modifier.hazeEffect(
+                            state = hazeState,
+                            style = HazeStyle(
+                                backgroundColor = Color.Transparent,
+                                tints = listOf(HazeTint(color.copy(alpha = bubbleAlpha))),
+                                blurRadius = LIQUID_GLASS_BLUR,
+                            )
+                        ) else Modifier.background(color.copy(alpha = bubbleAlpha))
+                    )
+                    .liquidGlassEdge(shape)
+                    .then(clickableModifier)
+            ) {
+                Column(modifier = Modifier.padding(8.dp)) { content() }
+            }
+        } else if (glass) {
             // 磨砂模式: 用普通 Box 而非 Surface(onClick), 去掉 48dp 最小触摸尺寸撑高,
             // 气泡物理上紧贴内容, 大小和关闭磨砂时观感一致
             Box(
@@ -1454,6 +1477,34 @@ private fun BubbleSurface(
     }
 }
  
+/** 液体玻璃模糊半径: 比磨砂轻很多, 背景纹理仍可辨 */
+internal val LIQUID_GLASS_BLUR = 6.dp
+
+/**
+ * 液体玻璃边缘: 0.5dp 上亮下淡的细内描边 + 顶部一抹柔光 (画在内容之下, 不影响文字颜色)
+ * 深色模式自动收弱, 避免发亮显廉价
+ */
+@Composable
+internal fun Modifier.liquidGlassEdge(shape: androidx.compose.ui.graphics.Shape): Modifier {
+    val dark = me.rerere.rikkahub.ui.theme.LocalDarkMode.current
+    val rimTop = Color.White.copy(alpha = if (dark) 0.22f else 0.85f)
+    val rimBottom = Color.White.copy(alpha = if (dark) 0.08f else 0.35f)
+    val glow = Color.White.copy(alpha = if (dark) 0.06f else 0.22f)
+    return this
+        .drawBehind {
+            drawRect(
+                brush = androidx.compose.ui.graphics.Brush.verticalGradient(
+                    0f to glow, 0.45f to Color.Transparent,
+                )
+            )
+        }
+        .border(
+            width = 0.5.dp,
+            brush = androidx.compose.ui.graphics.Brush.verticalGradient(listOf(rimTop, rimBottom)),
+            shape = shape,
+        )
+}
+
 @Composable
 internal fun AudioPlayerBubble(
     url: String,
@@ -1554,12 +1605,13 @@ internal fun AudioPlayerBubble(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 4.dp, end = 10.dp, top = 6.dp, bottom = 6.dp)
+                // 高度对齐单行文字气泡: 去掉上下额外留白, 播放钮 32→24dp
+                .padding(start = 0.dp, end = 6.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
                     modifier = Modifier
-                        .size(32.dp)
+                        .size(24.dp)
                         .clip(CircleShape)
                         .background(MaterialTheme.colorScheme.primary)
                         .clickable { toggle() },
@@ -1569,7 +1621,7 @@ internal fun AudioPlayerBubble(
                         imageVector = if (isPlaying) HugeIcons.PauseCircle else HugeIcons.PlayCircle,
                         contentDescription = if (isPlaying) "Pause" else "Play",
                         tint = MaterialTheme.colorScheme.onPrimary,
-                        modifier = Modifier.size(18.dp)
+                        modifier = Modifier.size(14.dp)
                     )
                 }
 
@@ -1578,7 +1630,7 @@ internal fun AudioPlayerBubble(
                 Canvas(
                     modifier = Modifier
                         .weight(1f)
-                        .height(22.dp)
+                        .height(20.dp)
                         .pointerInput(durationMs) {
                             detectTapGestures { offset ->
                                 if (durationMs > 0) {

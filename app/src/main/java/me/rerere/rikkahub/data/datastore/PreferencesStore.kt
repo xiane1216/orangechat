@@ -713,6 +713,9 @@ data class DisplaySetting(
     // 气泡磨砂玻璃 (iMessage 风格): 聊天背景为图片/颜色时, 气泡模糊透出背景颜色而非直接透明
     // 同时作用于 用户气泡/AI气泡/思考链卡片/输入框, 低版本系统自动回退为普通透明
     val bubbleGlassEnabled: Boolean = false,
+    // 气泡液体玻璃: 与磨砂互斥的另一套质感 (轻模糊 + 细内描边 + 顶部柔光), 底色同样跟随气泡色/输入框色 × 透明度
+    // 同时作用于 用户气泡/AI气泡/语音条/输入框; 无背景时只保留描边和柔光
+    val bubbleLiquidGlassEnabled: Boolean = false,
     val chatFontFamily: ChatFontFamily = ChatFontFamily.DEFAULT,
     val enableVolumeKeyScroll: Boolean = false,
     val volumeKeyScrollRatio: Float = 1.0f,

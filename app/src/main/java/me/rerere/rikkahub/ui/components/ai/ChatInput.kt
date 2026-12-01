@@ -105,6 +105,10 @@ import androidx.core.net.toUri
 import com.dokar.sonner.ToastType
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeEffect
+import dev.chrisbanes.haze.HazeStyle
+import dev.chrisbanes.haze.HazeTint
+import me.rerere.rikkahub.ui.components.message.LIQUID_GLASS_BLUR
+import me.rerere.rikkahub.ui.components.message.liquidGlassEdge
 import dev.chrisbanes.haze.materials.HazeMaterials
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -637,7 +641,7 @@ fun ChatInput(
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(20.dp))
                             .then(
-                                if (settings.displaySetting.enableBlurEffect || settings.displaySetting.bubbleGlassEnabled) Modifier.hazeEffect(
+                                if (settings.displaySetting.enableBlurEffect || settings.displaySetting.bubbleGlassEnabled || settings.displaySetting.bubbleLiquidGlassEnabled) Modifier.hazeEffect(
                                     state = hazeState,
                                     style = HazeMaterials.ultraThin()
                                 )
@@ -645,7 +649,7 @@ fun ChatInput(
                             ),
                         shape = RoundedCornerShape(20.dp),
                         tonalElevation = 0.dp,
-                        color = if (settings.displaySetting.enableBlurEffect || settings.displaySetting.bubbleGlassEnabled) Color.Transparent else hazeTintColor,
+                        color = if (settings.displaySetting.enableBlurEffect || settings.displaySetting.bubbleGlassEnabled || settings.displaySetting.bubbleLiquidGlassEnabled) Color.Transparent else hazeTintColor,
                     ) {
                         Column {
                             // 定稿 UI: 加号面板分区 (模型 / 搜索与思考 / 附件)
@@ -740,18 +744,33 @@ fun ChatInput(
             // 毛玻璃生效: enableBlurEffect 或 bubbleGlassEnabled (气泡磨砂玻璃开关统一管理)
             // 颜色读取深浅色方案生效后的值 (LocalDisplaySettings 已按方案覆盖)
             val effectiveDisplay = LocalDisplaySettings.current
-            val glassMode = effectiveDisplay.enableBlurEffect || effectiveDisplay.bubbleGlassEnabled
+            // 液体玻璃开关独立于磨砂: 开哪个用哪个 (两者在设置里互斥)
+            val liquidMode = effectiveDisplay.bubbleLiquidGlassEnabled
+            val glassMode = effectiveDisplay.enableBlurEffect || effectiveDisplay.bubbleGlassEnabled || liquidMode
             val inputColor = effectiveDisplay.inputFieldColor?.let { it.toComposeColor() } ?: hazeTintColor
+            val inputShape = RoundedCornerShape(26.dp)
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(26.dp))
+                    .clip(inputShape)
                     .then(
-                        if (glassMode) Modifier.hazeEffect(
-                            state = hazeState,
-                            style = HazeMaterials.ultraThin(containerColor = inputColor)
-                        )
-                        else Modifier
+                        when {
+                            liquidMode -> Modifier
+                                .hazeEffect(
+                                    state = hazeState,
+                                    style = HazeStyle(
+                                        backgroundColor = Color.Transparent,
+                                        tints = listOf(HazeTint(inputColor.copy(alpha = 0.45f))),
+                                        blurRadius = LIQUID_GLASS_BLUR,
+                                    )
+                                )
+                                .liquidGlassEdge(inputShape)
+                            glassMode -> Modifier.hazeEffect(
+                                state = hazeState,
+                                style = HazeMaterials.ultraThin(containerColor = inputColor)
+                            )
+                            else -> Modifier
+                        }
                     ),
                 shape = RoundedCornerShape(26.dp),
                 tonalElevation = 0.dp,
@@ -1148,9 +1167,6 @@ private fun TextInputRow(
 
         var isFocused by remember { mutableStateOf(false) }
         var isFullScreen by remember { mutableStateOf(false) }
-        // 内层小胶囊颜色: 自定义输入框颜色的半透明版, 未设置时保持主题默认
-        val customFieldColor = displaySettings.inputFieldColor?.let { it.toComposeColor() }?.copy(alpha = 0.5f)
-            ?: MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.6f)
         val receiveContentListener = remember(
             displaySettings.pasteLongTextAsFile, displaySettings.pasteLongTextThreshold
         ) {
@@ -1214,8 +1230,9 @@ private fun TextInputRow(
             colors = TextFieldDefaults.colors().copy(
                 unfocusedIndicatorColor = Color.Transparent,
                 focusedIndicatorColor = Color.Transparent,
-                focusedContainerColor = customFieldColor,
-                unfocusedContainerColor = customFieldColor,
+                // 去掉内层小胶囊底色: 输入框只剩外层一整条药丸 (不再显得偏方)
+                focusedContainerColor = Color.Transparent,
+                unfocusedContainerColor = Color.Transparent,
             ),
             trailingIcon = {
                 if (isFocused) {
