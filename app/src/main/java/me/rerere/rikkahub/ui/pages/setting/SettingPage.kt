@@ -302,7 +302,7 @@ fun SettingPage(vm: SettingVM = koinViewModel()) {
                     )
                     item(
                         onClick = { navController.navigate(Screen.SettingAppLockSchedule) },
-                        leadingContent = { Icon(HugeIcons.Lock, null) },
+                        leadingContent = { Icon(HugeIcons.Shield02, null) },
                         supportingContent = { Text("查看和取消 AI 定时的应用锁定/解锁计划") },
                         headlineContent = { Text("应用锁") },
                     )

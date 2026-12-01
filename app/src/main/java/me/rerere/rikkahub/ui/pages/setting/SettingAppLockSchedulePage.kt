@@ -100,14 +100,20 @@ fun SettingAppLockSchedulePage() {
             }
 
             CardGroup {
+                val unlockMsg = unlockSchedule?.message
                 item(
                     headlineContent = { Text("定时解锁") },
                     supportingContent = {
-                        Text(
-                            unlockSchedule?.let { sched ->
-                                "${appLabelOf(context, sched.packageName)} · ${formatTime(sched.atEpochMs)} 自动解锁"
-                            } ?: "到时间会自动解除指定应用的锁定（未设置）"
-                        )
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(
+                                unlockSchedule?.let { sched ->
+                                    "${appLabelOf(context, sched.packageName)} · ${formatTime(sched.atEpochMs)} 自动解锁"
+                                } ?: "到时间会自动解除指定应用的锁定（未设置）"
+                            )
+                            if (!unlockMsg.isNullOrBlank()) {
+                                Text("他留的话：$unlockMsg")
+                            }
+                        }
                     },
                     trailingContent = {
                         if (unlockSchedule != null) {
@@ -118,22 +124,23 @@ fun SettingAppLockSchedulePage() {
                         }
                     },
                 )
-                if (unlockSchedule?.message != null && unlockSchedule.message.isNotBlank()) {
-                    item(
-                        supportingContent = { Text("他留的话：${unlockSchedule.message}") }
-                    )
-                }
             }
 
             CardGroup {
+                val lockMsg = lockSchedule?.message
                 item(
                     headlineContent = { Text("定时上锁") },
                     supportingContent = {
-                        Text(
-                            lockSchedule?.let { sched ->
-                                "${appLabelOf(context, sched.packageName)} · ${formatTime(sched.atEpochMs)} 自动锁上"
-                            } ?: "到时间会自动锁上指定应用（未设置）"
-                        )
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(
+                                lockSchedule?.let { sched ->
+                                    "${appLabelOf(context, sched.packageName)} · ${formatTime(sched.atEpochMs)} 自动锁上"
+                                } ?: "到时间会自动锁上指定应用（未设置）"
+                            )
+                            if (!lockMsg.isNullOrBlank()) {
+                                Text("他留的话：$lockMsg")
+                            }
+                        }
                     },
                     trailingContent = {
                         if (lockSchedule != null) {
@@ -144,11 +151,6 @@ fun SettingAppLockSchedulePage() {
                         }
                     },
                 )
-                if (lockSchedule?.message != null && lockSchedule.message.isNotBlank()) {
-                    item(
-                        supportingContent = { Text("他留的话：${lockSchedule.message}") }
-                    )
-                }
             }
 
             Text(

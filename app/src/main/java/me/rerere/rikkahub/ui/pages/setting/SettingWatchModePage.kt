@@ -59,6 +59,28 @@ fun SettingWatchModePage(vm: SettingVM = koinInject()) {
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
 
     var showRiskDialog by remember { mutableStateOf(false) }
+
+    // 查岗设置: AI 收到监测提醒后可请求截屏 (需你每次确认), 这里控制确认弹窗方式和截图留存
+    // 状态必须放在 Composable 作用域 (LazyColumn 的 if 块里不能调 remember)
+    val peekPrefs = remember { context.getSharedPreferences("peek_prefs", Context.MODE_PRIVATE) }
+    var saveGallery by remember {
+        mutableStateOf(peekPrefs.getBoolean("save_gallery", false))
+    }
+    var canOverlay by remember {
+        mutableStateOf(android.provider.Settings.canDrawOverlays(context))
+    }
+    // 从系统设置授完悬浮窗权限回到本页时刷新状态
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    androidx.compose.runtime.DisposableEffect(lifecycleOwner) {
+        val obs = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                canOverlay = android.provider.Settings.canDrawOverlays(context)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(obs)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(obs) }
+    }
+
     if (showRiskDialog) {
         RiskConfirmDialog(
             title = "开启监测模式",
@@ -117,25 +139,6 @@ fun SettingWatchModePage(vm: SettingVM = koinInject()) {
                 }
             }
             if (settings.proactiveMessageSetting.watchModeEnabled) {
-                // 查岗设置: AI 收到监测提醒后可请求截屏 (需你每次确认), 这里控制确认弹窗方式和截图留存
-                val peekPrefs = remember { context.getSharedPreferences("peek_prefs", Context.MODE_PRIVATE) }
-                var saveGallery by remember {
-                    mutableStateOf(peekPrefs.getBoolean("save_gallery", false))
-                }
-                var canOverlay by remember {
-                    mutableStateOf(android.provider.Settings.canDrawOverlays(context))
-                }
-                // 从系统设置授完悬浮窗权限回到本页时刷新状态
-                val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
-                androidx.compose.runtime.DisposableEffect(lifecycleOwner) {
-                    val obs = androidx.lifecycle.LifecycleEventObserver { _, event ->
-                        if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
-                            canOverlay = android.provider.Settings.canDrawOverlays(context)
-                        }
-                    }
-                    lifecycleOwner.lifecycle.addObserver(obs)
-                    onDispose { lifecycleOwner.lifecycle.removeObserver(obs) }
-                }
                 item {
                     CardGroup {
                         item(

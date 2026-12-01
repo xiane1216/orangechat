@@ -222,7 +222,7 @@ object PeekScreenPrompt {
             .setContentText("$subtitle · 30秒不回应视为拒绝")
             .setContentIntent(contentIntent)
             .setPriority(NotificationCompat.PRIORITY_MAX)
-            .setCategory(NotificationCompat.CATEGORY_REQUEST)
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .addAction(0, yesText, answerIntent(true))
             .addAction(0, noText, answerIntent(false))
             .setAutoCancel(true)

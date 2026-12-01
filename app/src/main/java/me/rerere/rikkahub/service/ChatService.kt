@@ -966,7 +966,7 @@ addAll(localTools.getTools(assistant.localTools, me.rerere.rikkahub.data.ai.tool
                     if (settings.proactiveMessageSetting.watchModeEnabled &&
                         me.rerere.rikkahub.data.ai.tools.LocalToolOption.ScreenAutomation !in assistant.localTools
                     ) {
-                        add(me.rerere.rikkahub.data.ai.tools.local.takeScreenshotTool(applicationContext))
+                        add(me.rerere.rikkahub.data.ai.tools.local.takeScreenshotTool(context))
                     }
                     addAll(createWorkspaceToolsIfReady(assistant.workspaceId?.toString(), conversation.workspaceCwd))
                     if (assistant.enabledSkills.isNotEmpty()) {
