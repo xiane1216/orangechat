@@ -1515,7 +1515,9 @@ class ProactiveMessageTriggerService : android.app.Service(), KoinComponent {
                         }
                     }
                     // 极端模式: 后台链路里开启同样要用户同意 (他只能在正常聊天里开, 这里是兜底防线)
-                    if (toolDef.name == "app_lock" && args["action"]?.jsonPrimitive?.contentOrNull == "extreme_mode_on") {
+                    if (toolDef.name == "app_lock" &&
+                        (args as? JsonObject)?.get("action")?.jsonPrimitive?.contentOrNull == "extreme_mode_on"
+                    ) {
                         val approved = PeekScreenPrompt.awaitApproval(
                             this@ProactiveMessageTriggerService,
                             title = "他想开启极端锁定",
