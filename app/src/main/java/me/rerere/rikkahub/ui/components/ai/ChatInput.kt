@@ -101,6 +101,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.FileProvider
 import androidx.core.net.toUri
@@ -1219,10 +1220,13 @@ private fun TextInputRow(
                         isFocused = it.isFocused
                     },
                 shape = RoundedCornerShape(22.dp),
+                // 输入文字略小: 16sp → 15sp (行高 22sp), 上下内边距 9dp, 仍居中在 40dp 内
+                textStyle = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp, lineHeight = 22.sp),
                 placeholder = {
                     Text(
                         "Message to ${displaySettings.partnerTitle}...",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f)
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f),
+                        style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp, lineHeight = 22.sp),
                     )
                 },
                 lineLimits = TextFieldLineLimits.MultiLine(maxHeightInLines = 5),
@@ -1244,7 +1248,7 @@ private fun TextInputRow(
                 // 全屏按钮不再用 trailingIcon (它强制 48dp 高, 会把输入框撑高、文字偏上),
                 // 改为叠在右侧的小按钮, 并给文字右侧让出位置
                 contentPadding = PaddingValues(
-                    start = 14.dp, end = if (isFocused) 40.dp else 14.dp, top = 8.dp, bottom = 8.dp
+                    start = 14.dp, end = if (isFocused) 40.dp else 14.dp, top = 9.dp, bottom = 9.dp
                 ),
                 leadingIcon = if (quickMessages.isNotEmpty()) {
                     {

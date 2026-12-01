@@ -70,7 +70,7 @@ fun SettingDisplayTransparencyPage(vm: SettingVM = koinViewModel()) {
                     title = { Text("透明度设置") },
                 ) {
                     item(
-                        headlineContent = { Text("聊天气泡透明度") },
+                        headlineContent = { Text("AI 气泡透明度") },
                         supportingContent = {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -87,6 +87,28 @@ fun SettingDisplayTransparencyPage(vm: SettingVM = koinViewModel()) {
                                     modifier = Modifier.weight(1f)
                                 )
                                 Text(text = "${displaySetting.chatBubbleTransparency.toInt()}%")
+                            }
+                        }
+                    )
+                    item(
+                        headlineContent = { Text("用户气泡透明度") },
+                        supportingContent = {
+                            val userValue = displaySetting.userBubbleTransparency ?: displaySetting.chatBubbleTransparency
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Slider(
+                                    value = userValue,
+                                    onValueChange = {
+                                        updateDisplaySetting(displaySetting.copy(userBubbleTransparency = it))
+                                    },
+                                    valueRange = 0f..100f,
+                                    steps = 19,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Text(text = "${userValue.toInt()}%")
                             }
                         }
                     )

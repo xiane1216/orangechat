@@ -1087,7 +1087,11 @@ private fun MessagePartsBlock(
     // 消息输出HapticFeedback
     val hapticFeedback = LocalHapticFeedback.current
     val displaySettings = LocalDisplaySettings.current
-    val bubbleAlpha = 1f - displaySettings.chatBubbleTransparency / 100f
+    // AI / 用户气泡透明度分开: 用户未单独设置时跟随 AI
+    val bubbleAlpha = 1f - (
+        if (role == MessageRole.USER) displaySettings.userBubbleTransparency ?: displaySettings.chatBubbleTransparency
+        else displaySettings.chatBubbleTransparency
+    ) / 100f
     val partsState by rememberUpdatedState(parts)
 
     val handleClickCitation: (String) -> Unit = remember {

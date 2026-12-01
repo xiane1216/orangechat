@@ -719,7 +719,10 @@ data class DisplaySetting(
     val chatFontFamily: ChatFontFamily = ChatFontFamily.DEFAULT,
     val enableVolumeKeyScroll: Boolean = false,
     val volumeKeyScrollRatio: Float = 1.0f,
+    // AI 气泡透明度 (含 AI 语音条)
     val chatBubbleTransparency: Float = 0f,
+    // 用户气泡透明度; null = 跟随 AI 气泡透明度 (老用户升级后观感不变)
+    val userBubbleTransparency: Float? = null,
     val thinkingChainTransparency: Float = 0f,
     // 自定义字体
     val customFontPath: String = "",
