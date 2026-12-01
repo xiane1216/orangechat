@@ -1481,28 +1481,19 @@ private fun BubbleSurface(
 internal val LIQUID_GLASS_BLUR = 6.dp
 
 /**
- * 液体玻璃边缘: 0.5dp 上亮下淡的细内描边 + 顶部一抹柔光 (画在内容之下, 不影响文字颜色)
- * 深色模式自动收弱, 避免发亮显廉价
+ * 液体玻璃边缘: 去掉描边, 只留顶部一抹极淡柔光 (画在内容之下, 不影响文字颜色)
  */
 @Composable
 internal fun Modifier.liquidGlassEdge(shape: androidx.compose.ui.graphics.Shape): Modifier {
     val dark = me.rerere.rikkahub.ui.theme.LocalDarkMode.current
-    val rimTop = Color.White.copy(alpha = if (dark) 0.22f else 0.85f)
-    val rimBottom = Color.White.copy(alpha = if (dark) 0.08f else 0.35f)
-    val glow = Color.White.copy(alpha = if (dark) 0.06f else 0.22f)
-    return this
-        .drawBehind {
-            drawRect(
-                brush = androidx.compose.ui.graphics.Brush.verticalGradient(
-                    0f to glow, 0.45f to Color.Transparent,
-                )
+    val glow = Color.White.copy(alpha = if (dark) 0.04f else 0.16f)
+    return this.drawBehind {
+        drawRect(
+            brush = androidx.compose.ui.graphics.Brush.verticalGradient(
+                0f to glow, 0.4f to Color.Transparent,
             )
-        }
-        .border(
-            width = 0.5.dp,
-            brush = androidx.compose.ui.graphics.Brush.verticalGradient(listOf(rimTop, rimBottom)),
-            shape = shape,
         )
+    }
 }
 
 @Composable
@@ -1855,7 +1846,7 @@ private fun TtsMessageBubble(
             ) {
                 Box(
                     modifier = Modifier
-                        .size(32.dp)
+                        .size(24.dp)
                         .clip(CircleShape)
                         .background(playColor)
                         .clickable {
@@ -1872,13 +1863,13 @@ private fun TtsMessageBubble(
                         buffering -> CircularProgressIndicator(
                             color = MaterialTheme.colorScheme.onPrimary,
                             strokeWidth = 2.dp,
-                            modifier = Modifier.size(16.dp),
+                            modifier = Modifier.size(12.dp),
                         )
                         else -> Icon(
                             imageVector = if (playing) HugeIcons.PauseCircle else HugeIcons.PlayCircle,
                             contentDescription = if (playing) "Pause" else "Play",
                             tint = MaterialTheme.colorScheme.onPrimary,
-                            modifier = Modifier.size(18.dp)
+                            modifier = Modifier.size(14.dp)
                         )
                     }
                 }
@@ -1888,7 +1879,7 @@ private fun TtsMessageBubble(
                 Canvas(
                     modifier = Modifier
                         .weight(1f)
-                        .height(22.dp)
+                        .height(18.dp)
                 ) {
                     val barW = 2.dp.toPx()
                     val gap = 2.5.dp.toPx()

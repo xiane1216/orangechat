@@ -42,6 +42,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -108,7 +110,6 @@ import dev.chrisbanes.haze.hazeEffect
 import dev.chrisbanes.haze.HazeStyle
 import dev.chrisbanes.haze.HazeTint
 import me.rerere.rikkahub.ui.components.message.LIQUID_GLASS_BLUR
-import me.rerere.rikkahub.ui.components.message.liquidGlassEdge
 import dev.chrisbanes.haze.materials.HazeMaterials
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -764,7 +765,6 @@ fun ChatInput(
                                         blurRadius = LIQUID_GLASS_BLUR,
                                     )
                                 )
-                                .liquidGlassEdge(inputShape)
                             glassMode -> Modifier.hazeEffect(
                                 state = hazeState,
                                 style = HazeMaterials.ultraThin(containerColor = inputColor)
@@ -1167,6 +1167,9 @@ private fun TextInputRow(
 
         var isFocused by remember { mutableStateOf(false) }
         var isFullScreen by remember { mutableStateOf(false) }
+        // 内层小胶囊颜色: 自定义输入框颜色的半透明版, 未设置时保持主题默认
+        val customFieldColor = displaySettings.inputFieldColor?.let { it.toComposeColor() }?.copy(alpha = 0.5f)
+            ?: MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.6f)
         val receiveContentListener = remember(
             displaySettings.pasteLongTextAsFile, displaySettings.pasteLongTextThreshold
         ) {
@@ -1207,6 +1210,7 @@ private fun TextInputRow(
             state = state.textContent,
             modifier = Modifier
                 .fillMaxWidth()
+                .heightIn(min = 40.dp)
                 .contentReceiver(receiveContentListener)
                 .onFocusChanged {
                     isFocused = it.isFocused
@@ -1230,10 +1234,11 @@ private fun TextInputRow(
             colors = TextFieldDefaults.colors().copy(
                 unfocusedIndicatorColor = Color.Transparent,
                 focusedIndicatorColor = Color.Transparent,
-                // 去掉内层小胶囊底色: 输入框只剩外层一整条药丸 (不再显得偏方)
-                focusedContainerColor = Color.Transparent,
-                unfocusedContainerColor = Color.Transparent,
+                focusedContainerColor = customFieldColor,
+                unfocusedContainerColor = customFieldColor,
             ),
+            // 压矮输入框: 默认 56dp 高 (上下各 16dp 内边距) → 约 40dp, 字号不变
+            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
             trailingIcon = {
                 if (isFocused) {
                     IconButton(
