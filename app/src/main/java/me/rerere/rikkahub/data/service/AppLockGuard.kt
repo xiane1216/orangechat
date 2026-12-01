@@ -63,6 +63,9 @@ object AppLockGuard {
         if (pkg.isNullOrBlank()) return
         if (!::appContext.isInitialized) return
         if (pkg == appContext.packageName) return
+        // 输入法/桌面/系统界面永不拦截: 极端模式下拦键盘会让用户连字都打不了,
+        // 拦桌面则会在锁屏页关闭回桌面后无限再弹
+        if (isSystemExempt(pkg)) return
 
         val locked = AppLockStore.getLockedPackages(appContext)
         // 极端模式: 除本 App 外所有应用一律拦截
@@ -86,5 +89,31 @@ object AppLockGuard {
             }
             appContext.startActivity(intent)
         }.onFailure { Log.e(TAG, "Failed to start unlock activity", it) }
+    }
+
+    // 系统级放行名单: 桌面 + 当前默认输入法 + SystemUI + android 壳进程
+    private fun isSystemExempt(pkg: String): Boolean {
+        if (pkg == "android" || pkg == "com.android.systemui") return true
+        if (pkg in homePackages) return true
+        if (pkg.endsWith(".launcher") || pkg.endsWith(".Launcher")) return true
+        val ime = runCatching {
+            android.provider.Settings.Secure.getString(
+                appContext.contentResolver,
+                android.provider.Settings.Secure.DEFAULT_INPUT_METHOD,
+            )?.substringBefore('/')
+        }.getOrNull()
+        if (ime != null && pkg == ime) return true
+        return false
+    }
+
+    // 设备的桌面包集合 (HOME intent 解析, 进程内缓存; 桌面包基本不变)
+    private val homePackages: Set<String> by lazy {
+        val set = mutableSetOf<String>()
+        runCatching {
+            val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+            appContext.packageManager.queryIntentActivities(intent, 0)
+                .forEach { set.add(it.activityInfo.packageName) }
+        }.onFailure { Log.w(TAG, "resolve home packages failed", it) }
+        set
     }
 }
