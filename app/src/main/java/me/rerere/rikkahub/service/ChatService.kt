@@ -441,8 +441,12 @@ class ChatService(
 
                 // 读取最新状态 -> 追加用户消息 -> 落库，整体加锁。
                 // 防止跟同一时刻可能在跑的标题生成/建议生成/语音通话挂断反馈互相覆盖对方刚写入的消息。
+                // 注意: 必须从 DB 重读最新会话而不是用 session.state.value 的内存快照——
+                // 监测提醒/语音唤醒/主动消息等后台链路会绕过 session 直接并发写同一会话,
+                // 用内存快照追加会把它们刚落库的消息整体覆盖掉 (消息"凭空消失"的根因)。
                 val (assistant, processedContent, userMessageCreatedAt) = session.saveMutex.withLock {
-                    val latestConversation = session.state.value
+                    val latestConversation = conversationRepo.getConversationById(conversationId)
+                        ?: session.state.value
                     val assistant = settings.getAssistantById(latestConversation.assistantId)
                         ?: settings.getCurrentAssistant()
                     val processedContent = preprocessUserInputParts(content, assistant)

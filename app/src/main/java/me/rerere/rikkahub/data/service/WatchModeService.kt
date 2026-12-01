@@ -312,14 +312,24 @@ class WatchModeService : Service(), KoinComponent {
 
             val settings = settingsStore.settingsFlowRaw.first()
             val assistant = settings.getCurrentAssistant()
-            // 当前助手最近的会话; 没有则新建（与语音唤醒一致）
-            val recent = runCatching {
-                conversationRepository.getRecentConversations(assistant.id, limit = 1).firstOrNull()
-            }.getOrNull()
-            val conversationId = recent?.id ?: kotlin.uuid.Uuid.random().also {
-                runCatching { chatService.initializeConversation(it) }
-                    .onFailure { e -> Log.e(TAG, "新建监测目标会话失败", e) }
-            }
+            // 目标会话: 优先最近更新的非置顶会话——置顶会话是她钉在列表顶的老会话,
+            // 监测消息钻进去她根本找不到, 还会被误认成"自己开了个新聊天";
+            // 连续触发(光遇→动物餐厅)时消息必须落在同一个会话里, 绝不另开新对话。
+            val recentList = runCatching {
+                conversationRepository.getRecentConversations(assistant.id, limit = 20)
+            }.getOrNull().orEmpty()
+            val conversationId = (recentList.firstOrNull { !it.isPinned } ?: recentList.firstOrNull())?.id
+                ?: kotlin.uuid.Uuid.random().also {
+                    runCatching { chatService.initializeConversation(it) }
+                        .onFailure { e -> Log.e(TAG, "新建监测目标会话失败", e) }
+                }
+            // 上一条提醒的回复还在生成就跳过本轮: 她没理上一条, 连发无意义;
+            // 而且 sendMessage 会 cancel 上一条生成, 回复半路被吞、消息互相覆盖
+            runCatching { chatService.getOrCreateSession(conversationId).getJob() }.getOrNull()
+                ?.let { if (it.isActive) {
+                    Log.d(TAG, "Watch skip: previous generation still active")
+                    return
+                } }
             // 纯事件本身, 不带任何行为引导
             chatService.sendMessage(
                 conversationId,

@@ -628,11 +628,14 @@ class ProactiveMessageTriggerService : android.app.Service(), KoinComponent {
                     return@launch
                 }
 
-                // 找到最近的对话
-                val recentConversations = conversationRepository.getRecentConversations(assistantUuid, limit = 1)
-                val conversation = if (recentConversations.isNotEmpty()) {
-                    conversationRepository.getConversationById(recentConversations.first().id)
-                } else null
+                // 找到最近的对话: 优先非置顶——置顶的是钉在列表顶的老会话,
+                // 主动消息钻进去她根本找不到
+                val recentConversations = conversationRepository.getRecentConversations(assistantUuid, limit = 20)
+                val recentTarget = recentConversations.firstOrNull { !it.isPinned }
+                    ?: recentConversations.firstOrNull()
+                val conversation = recentTarget?.let {
+                    conversationRepository.getConversationById(it.id)
+                }
 
                 conversationId = conversation?.id ?: kotlin.uuid.Uuid.random()
                 val conversationId = conversationId!!

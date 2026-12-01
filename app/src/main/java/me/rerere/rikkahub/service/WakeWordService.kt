@@ -331,14 +331,16 @@ class WakeWordService : Service(), KoinComponent {
 
         val settings = settingsStore.settingsFlow.first()
         val assistant = settings.getCurrentAssistant()
-        // 当前助手最近的会话; 没有则新建 (与心跳目标选择一致)
-        val recent = runCatching {
-            conversationRepository.getRecentConversations(assistant.id, limit = 1).firstOrNull()
-        }.getOrNull()
-        val conversationId = recent?.id ?: Uuid.random().also {
-            runCatching { chatService.initializeConversation(it) }
-                .onFailure { e -> Log.e(TAG, "新建唤醒目标会话失败", e) }
-        }
+        // 目标会话: 优先最近更新的非置顶会话——置顶的是她钉在列表顶的老会话,
+        // 消息钻进去根本找不到; 连续唤醒必须落进同一个会话, 绝不另开新对话
+        val recentList = runCatching {
+            conversationRepository.getRecentConversations(assistant.id, limit = 20)
+        }.getOrNull().orEmpty()
+        val conversationId = (recentList.firstOrNull { !it.isPinned } ?: recentList.firstOrNull())?.id
+            ?: Uuid.random().also {
+                runCatching { chatService.initializeConversation(it) }
+                    .onFailure { e -> Log.e(TAG, "新建唤醒目标会话失败", e) }
+            }
 
         // 弹到聊天页 (与主动消息跳转同一套 flags)
         try {
