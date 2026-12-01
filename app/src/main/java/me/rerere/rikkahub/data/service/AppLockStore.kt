@@ -25,6 +25,8 @@ object AppLockStore {
     private const val DEFAULT_PIN_LENGTH = 6
     private const val KEY_LOCK_MESSAGES = "lock_messages" // JSON: {"pkg":"message", ...}
     private const val KEY_REQUIRE_PIN_PREFIX = "require_pin_"
+    private const val KEY_EXTREME_MODE = "extreme_mode"
+    private const val KEY_EXTREME_MESSAGE = "extreme_message"
 
     private fun prefs(context: Context) =
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -64,6 +66,22 @@ object AppLockStore {
         current.remove(packageName)
         prefs(context).edit().putStringSet(KEY_LOCKED_PACKAGES, current).apply()
     }
+
+    // ==================== 极端模式 ====================
+    // 开启后除本 App 外所有应用都被拦截, 用户无法在界面里自行关闭, 只能由 AI 调工具解除.
+
+    fun isExtremeMode(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_EXTREME_MODE, false)
+
+    fun setExtremeMode(context: Context, enabled: Boolean, message: String? = null) {
+        prefs(context).edit()
+            .putBoolean(KEY_EXTREME_MODE, enabled)
+            .putString(KEY_EXTREME_MESSAGE, message)
+            .apply()
+    }
+
+    fun getExtremeMessage(context: Context): String? =
+        prefs(context).getString(KEY_EXTREME_MESSAGE, null)
 
     fun hasPin(context: Context): Boolean =
         !prefs(context).getString(KEY_PIN_HASH, null).isNullOrBlank()

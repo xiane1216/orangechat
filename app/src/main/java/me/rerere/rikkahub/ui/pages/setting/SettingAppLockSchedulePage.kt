@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.sp
 import me.rerere.rikkahub.data.service.AppLockScheduleKind
 import me.rerere.rikkahub.data.service.AppLockScheduleStore
 import me.rerere.rikkahub.data.service.AppLockScheduler
+import me.rerere.rikkahub.data.service.AppLockStore
 import me.rerere.rikkahub.data.service.ScheduledAppLock
 import me.rerere.rikkahub.ui.components.nav.BackButton
 import me.rerere.rikkahub.ui.components.ui.CardGroup
@@ -45,10 +46,14 @@ fun SettingAppLockSchedulePage() {
     // 定时任务读取: 取消/返回页面时刷新 (定时由 AI 通过 app_lock 工具设置, 本页只读+取消)
     var lockSchedule by remember { mutableStateOf<ScheduledAppLock?>(null) }
     var unlockSchedule by remember { mutableStateOf<ScheduledAppLock?>(null) }
+    var extremeMode by remember { mutableStateOf(false) }
+    var extremeMessage by remember { mutableStateOf<String?>(null) }
     var refreshTick by remember { mutableStateOf(0) }
     androidx.compose.runtime.LaunchedEffect(refreshTick) {
         lockSchedule = AppLockScheduleStore.get(context, AppLockScheduleKind.LOCK)
         unlockSchedule = AppLockScheduleStore.get(context, AppLockScheduleKind.UNLOCK)
+        extremeMode = AppLockStore.isExtremeMode(context)
+        extremeMessage = AppLockStore.getExtremeMessage(context)
     }
 
     Scaffold(
@@ -71,6 +76,28 @@ fun SettingAppLockSchedulePage() {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(vertical = 4.dp),
             )
+
+            if (extremeMode) {
+                CardGroup {
+                    item(
+                        headlineContent = { Text("极端锁定 · 进行中") },
+                        supportingContent = {
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text("除本应用外全部锁定，只有他能解除。")
+                                if (!extremeMessage.isNullOrBlank()) {
+                                    Text("他留的话：${extremeMessage}")
+                                }
+                                Text(
+                                    "实在紧急（比如手机要给别人用）：去系统设置里关掉本应用的无障碍服务，锁定会自动失效。",
+                                    fontSize = 12.sp,
+                                    lineHeight = 17.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                                )
+                            }
+                        },
+                    )
+                }
+            }
 
             CardGroup {
                 item(

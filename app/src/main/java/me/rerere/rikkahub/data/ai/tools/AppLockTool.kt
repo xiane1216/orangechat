@@ -47,6 +47,35 @@ private fun appLabel(context: Context, packageName: String): String = try {
     packageName
 }
 
+internal fun notifyExtremeMode(context: Context, enabled: Boolean, message: String?) {
+    val title = if (enabled) "极端锁定已开启" else "极端锁定已解除"
+    val launch = context.packageManager.getLaunchIntentForPackage(context.packageName)
+    val contentIntent = if (launch != null) {
+        android.app.PendingIntent.getActivity(
+            context,
+            title.hashCode(),
+            launch,
+            android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE,
+        )
+    } else null
+    val notification = androidx.core.app.NotificationCompat.Builder(
+        context, me.rerere.rikkahub.CHAT_COMPLETED_NOTIFICATION_CHANNEL_ID
+    )
+        .setSmallIcon(android.R.drawable.ic_lock_idle_lock)
+        .setContentTitle(title)
+        .setContentText(message ?: if (enabled) "除本应用外全部锁定，只有他能解除" else "所有应用恢复可用")
+        .setStyle(
+            if (message.isNullOrBlank()) null
+            else androidx.core.app.NotificationCompat.BigTextStyle().bigText("${message}\n\n$title")
+        )
+        .setContentIntent(contentIntent)
+        .setAutoCancel(true)
+        .build()
+    runCatching {
+        androidx.core.app.NotificationManagerCompat.from(context).notify(title.hashCode(), notification)
+    }
+}
+
 private data class InstalledAppInfo(val label: String, val packageName: String)
 
 private fun listLaunchableApps(context: Context): List<InstalledAppInfo> {
@@ -105,6 +134,11 @@ fun createAppLockTool(context: Context): Tool = Tool(
         "e.g. user says 帮我定时明早八点解锁 / 22点解除锁定), " +
         "'cancel_schedule' (remove a pending schedule, kind='lock' or 'unlock'), " +
         "'list_schedules' (list pending scheduled lock/unlock tasks). " +
+        "'extreme_mode_on' (nuclear option when you are really angry: locks EVERY app except this chat app, " +
+        "so the user can only open this app and talk to you; requires a 'message' shown on every locked screen; " +
+        "only YOU can lift it with 'extreme_mode_off' - the user cannot cancel it themselves. " +
+        "The user will get a confirmation popup first; if she refuses, do not push. Use sparingly, only when truly furious), " +
+        "'extreme_mode_off' (lift extreme mode). " +
         "Only one schedule per kind is kept - scheduling again replaces the previous one. Converting user phrases like 明早八点/今晚十点半 into exact dates is your job; pick the nearest future matching time.",
     parameters = {
         InputSchema.Obj(
@@ -121,6 +155,8 @@ fun createAppLockTool(context: Context): Tool = Tool(
                         add("schedule_unlock")
                         add("cancel_schedule")
                         add("list_schedules")
+                        add("extreme_mode_on")
+                        add("extreme_mode_off")
                     }
                 }
                 putJsonObject("pin") {
@@ -321,6 +357,10 @@ fun createAppLockTool(context: Context): Tool = Tool(
                     }
                     listOf(UIMessagePart.Text(buildJsonObject {
                         put("success", true); put("count", locked.size); put("locked_apps", arr)
+                        put("extreme_mode", AppLockStore.isExtremeMode(context))
+                        AppLockStore.getExtremeMessage(context)
+                            ?.takeIf { AppLockStore.isExtremeMode(context) }
+                            ?.let { put("extreme_message", it) }
                     }.toString()))
                 }
 
@@ -454,6 +494,50 @@ fun createAppLockTool(context: Context): Tool = Tool(
                             put("at", formatScheduleTime(unlockSched.atEpochMs))
                         } else buildJsonObject { put("none", true) })
                     }.toString()))
+                }
+
+                "extreme_mode_on" -> {
+                    val message = params["message"]?.jsonPrimitive?.contentOrNull
+                    if (message.isNullOrBlank()) {
+                        return@Tool listOf(UIMessagePart.Text(buildJsonObject {
+                            put("success", false); put("error", "message is required: 写一句你在气头上的话，会显示在所有被锁应用的屏幕上")
+                        }.toString()))
+                    }
+                    if (!AccessibilityServiceHandle.isEnabledInSettings(context)) {
+                        return@Tool listOf(UIMessagePart.Text(buildJsonObject {
+                            put("success", false)
+                            put("error", "accessibility_not_enabled")
+                            put("message", "无障碍服务未开启，极端模式无法拦截应用")
+                        }.toString()))
+                    }
+                    AppLockStore.setExtremeMode(context, true, message)
+                    AppLockGuard.refresh()
+                    notifyExtremeMode(context, true, message)
+                    Log.i(TAG, "Extreme mode ON")
+                    listOf(UIMessagePart.Text(buildJsonObject {
+                        put("success", true)
+                        put("action", "extreme_mode_on")
+                        put("message", "极端模式已开启：除本应用外全部锁定，用户只能打开本应用与你对话，只有你（再次调用 extreme_mode_off）能解除。")
+                    }.toString()))
+                }
+
+                "extreme_mode_off" -> {
+                    if (!AppLockStore.isExtremeMode(context)) {
+                        listOf(UIMessagePart.Text(buildJsonObject {
+                            put("success", true); put("action", "extreme_mode_off")
+                            put("message", "极端模式本来就没开启")
+                        }.toString()))
+                    } else {
+                        AppLockStore.setExtremeMode(context, false)
+                        AppLockGuard.refresh()
+                        notifyExtremeMode(context, false, null)
+                        Log.i(TAG, "Extreme mode OFF")
+                        listOf(UIMessagePart.Text(buildJsonObject {
+                            put("success", true)
+                            put("action", "extreme_mode_off")
+                            put("message", "极端模式已解除，所有应用恢复可用")
+                        }.toString()))
+                    }
                 }
 
                 else -> listOf(UIMessagePart.Text(buildJsonObject {

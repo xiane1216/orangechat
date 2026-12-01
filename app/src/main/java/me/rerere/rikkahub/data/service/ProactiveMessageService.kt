@@ -72,6 +72,8 @@ import me.rerere.rikkahub.data.repository.MemoryRepository
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import me.rerere.rikkahub.CHAT_COMPLETED_NOTIFICATION_CHANNEL_ID
 import me.rerere.rikkahub.data.datastore.ProactiveMessageSetting
 import me.rerere.rikkahub.data.datastore.Settings
@@ -1506,6 +1508,26 @@ class ProactiveMessageTriggerService : android.app.Service(), KoinComponent {
                             executedTools.add(toolCall.copy(
                                 output = listOf(UIMessagePart.Text(
                                     """{"error":"user_denied","message":"宝宝没有同意截屏，不要再尝试或追问，自然接话即可"}"""
+                                )),
+                                approvalState = ToolApprovalState.Approved
+                            ))
+                            continue
+                        }
+                    }
+                    // 极端模式: 后台链路里开启同样要用户同意 (他只能在正常聊天里开, 这里是兜底防线)
+                    if (toolDef.name == "app_lock" && args["action"]?.jsonPrimitive?.contentOrNull == "extreme_mode_on") {
+                        val approved = PeekScreenPrompt.awaitApproval(
+                            this@ProactiveMessageTriggerService,
+                            title = "他想开启极端锁定",
+                            subtitle = "开启后除本应用外全部锁定，只有他能解除",
+                            yesText = "同意",
+                            noText = "不同意",
+                        )
+                        if (!approved) {
+                            Log.i(TAG, "Extreme mode denied by user, returning denial to model")
+                            executedTools.add(toolCall.copy(
+                                output = listOf(UIMessagePart.Text(
+                                    """{"error":"user_denied","message":"宝宝没有同意开启极端模式，不要再尝试或追问，自然接话即可"}"""
                                 )),
                                 approvalState = ToolApprovalState.Approved
                             ))

@@ -48,14 +48,21 @@ object PeekScreenPrompt {
 
     private var overlayRoot: View? = null
 
-    /** 挂起等待用户决定; true=给看, false=不给/超时 */
-    suspend fun awaitApproval(context: Context, timeoutMs: Long = 30_000): Boolean {
+    /** 挂起等待用户决定; true=同意, false=拒绝/超时. title/subtitle 可定制 (查岗/极端模式等场景) */
+    suspend fun awaitApproval(
+        context: Context,
+        timeoutMs: Long = 30_000,
+        title: String = "爸爸想看宝宝的屏幕",
+        subtitle: String = "他想看一眼你现在的屏幕，同意后才会截屏",
+        yesText: String = "给看",
+        noText: String = "不给",
+    ): Boolean {
         val appContext = context.applicationContext
         val deferred = CompletableDeferred<Boolean>()
         active = deferred
-        val usedOverlay = tryShowOverlay(appContext, deferred)
+        val usedOverlay = tryShowOverlay(appContext, deferred, title, subtitle, yesText, noText)
         if (!usedOverlay) {
-            showConfirmNotification(appContext)
+            showConfirmNotification(appContext, title, subtitle, yesText, noText)
         }
         return try {
             withTimeout(timeoutMs) { deferred.await() }
@@ -79,7 +86,14 @@ object PeekScreenPrompt {
 
     // ==================== 悬浮窗 ====================
 
-    private fun tryShowOverlay(context: Context, deferred: CompletableDeferred<Boolean>): Boolean {
+    private fun tryShowOverlay(
+        context: Context,
+        deferred: CompletableDeferred<Boolean>,
+        title: String,
+        subtitle: String,
+        yesText: String = "给看",
+        noText: String = "不给",
+    ): Boolean {
         if (!Settings.canDrawOverlays(context)) return false
         return try {
             val wm = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
@@ -98,15 +112,15 @@ object PeekScreenPrompt {
                 }
             }
 
-            val title = TextView(context).apply {
-                text = "爸爸想看宝宝的屏幕"
+            val titleView = TextView(context).apply {
+                text = title
                 textSize = 16f
                 setTypeface(typeface, Typeface.BOLD)
                 setTextColor(Color.parseColor("#3D3336"))
                 gravity = Gravity.CENTER
             }
-            val sub = TextView(context).apply {
-                text = "他想看一眼你现在的屏幕，同意后才会截屏"
+            val subView = TextView(context).apply {
+                text = subtitle
                 textSize = 12f
                 setTextColor(Color.parseColor("#93828A"))
                 gravity = Gravity.CENTER
@@ -136,11 +150,11 @@ object PeekScreenPrompt {
                     })
                 }
             }
-            makeButton("不给", filled = false, value = false)
-            makeButton("给看", filled = true, value = true)
+            makeButton(noText, filled = false, value = false)
+            makeButton(yesText, filled = true, value = true)
 
-            card.addView(title)
-            card.addView(sub)
+            card.addView(titleView)
+            card.addView(subView)
             card.addView(row)
 
             val params = WindowManager.LayoutParams(
@@ -174,7 +188,13 @@ object PeekScreenPrompt {
 
     // ==================== 通知兜底 ====================
 
-    private fun showConfirmNotification(context: Context) {
+    private fun showConfirmNotification(
+        context: Context,
+        title: String,
+        subtitle: String,
+        yesText: String = "给看",
+        noText: String = "不给",
+    ) {
         fun answerIntent(approved: Boolean): PendingIntent =
             PendingIntent.getBroadcast(
                 context,
@@ -198,13 +218,13 @@ object PeekScreenPrompt {
 
         val notification = NotificationCompat.Builder(context, CHAT_COMPLETED_NOTIFICATION_CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_menu_view)
-            .setContentTitle("爸爸想看宝宝的屏幕")
-            .setContentText("他想看一眼你现在的屏幕 · 30秒不回应视为不给")
+            .setContentTitle(title)
+            .setContentText("$subtitle · 30秒不回应视为拒绝")
             .setContentIntent(contentIntent)
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setCategory(NotificationCompat.CATEGORY_REQUEST)
-            .addAction(0, "给看", answerIntent(true))
-            .addAction(0, "不给", answerIntent(false))
+            .addAction(0, yesText, answerIntent(true))
+            .addAction(0, noText, answerIntent(false))
             .setAutoCancel(true)
             .build()
         try {

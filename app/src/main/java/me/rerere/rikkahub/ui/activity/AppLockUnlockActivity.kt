@@ -122,7 +122,11 @@ private fun AppLockUnlockScreen(
     val appLabel = remember(targetPackage) { loadAppLabel(context, targetPackage) }
     val appIcon = remember(targetPackage) { loadAppIcon(context, targetPackage) }
     val requirePin = remember(targetPackage) { AppLockStore.getRequirePin(context, targetPackage) }
-    val lockMessage = remember(targetPackage) { AppLockStore.getLockMessage(context, targetPackage) }
+    val lockMessage = remember(targetPackage) {
+        AppLockStore.getLockMessage(context, targetPackage)
+            // 极端模式下没有 per-app 留言时, 显示 AI 开启极端模式时留的话
+            ?: AppLockStore.getExtremeMessage(context)?.takeIf { AppLockStore.isExtremeMode(context) }
+    }
 
     Surface(
         modifier = Modifier.fillMaxSize(),

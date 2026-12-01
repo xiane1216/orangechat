@@ -33,7 +33,8 @@ object AppLockGuard {
 
     fun refresh() {
         if (!::appContext.isInitialized) return
-        val shouldListen = AppLockStore.getLockedPackages(appContext).isNotEmpty()
+        val shouldListen = AppLockStore.getLockedPackages(appContext).isNotEmpty() ||
+            AppLockStore.isExtremeMode(appContext)
         if (shouldListen && !listening) {
             AppForegroundDispatcher.addListener(listener)
             listening = true
@@ -64,7 +65,9 @@ object AppLockGuard {
         if (pkg == appContext.packageName) return
 
         val locked = AppLockStore.getLockedPackages(appContext)
-        if (pkg !in locked) return
+        // 极端模式: 除本 App 外所有应用一律拦截
+        val extreme = AppLockStore.isExtremeMode(appContext)
+        if (!extreme && pkg !in locked) return
         if (pkg in unlockedPackages) return
 
         val now = System.currentTimeMillis()
