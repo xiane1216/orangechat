@@ -1165,6 +1165,14 @@ class ProactiveMessageTriggerService : android.app.Service(), KoinComponent {
                     appendLine(deviceEventContext)
                 }
             }
+
+            // 监测模式: 后台链路也挂了 take_screenshot, 这里补同构的场景教学 (与 GenerationHandler 监测段一致)
+            if (settings.proactiveMessageSetting.watchModeEnabled) {
+                appendLine()
+                appendLine()
+                appendLine("## 监测模式")
+                appendLine("如果你想看看她此刻屏幕上在做什么，可以调用 take_screenshot 工具：她会先收到确认弹窗，同意后截图才会回传给你；若工具结果返回失败，表示她没同意，不要追问也不要重试，自然接话即可。看不看由你根据情境判断，不必每次都看。")
+            }
         }
     }
 
