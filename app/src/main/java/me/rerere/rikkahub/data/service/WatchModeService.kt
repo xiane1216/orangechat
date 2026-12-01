@@ -38,6 +38,7 @@ import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.datastore.SettingsStore
 import me.rerere.rikkahub.data.datastore.getCurrentAssistant
 import me.rerere.rikkahub.data.repository.ConversationRepository
+import me.rerere.rikkahub.ui.hooks.readStringPreference
 import me.rerere.rikkahub.service.ChatService
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
@@ -312,14 +313,10 @@ class WatchModeService : Service(), KoinComponent {
 
             val settings = settingsStore.settingsFlowRaw.first()
             val assistant = settings.getCurrentAssistant()
-            // 目标会话: 优先最近更新的非置顶会话——置顶会话是她钉在列表顶的老会话,
-            // 监测消息钻进去她根本找不到, 还会被误认成"自己开了个新聊天";
-            // 连续触发(光遇→动物餐厅)时消息必须落在同一个会话里, 绝不另开新对话。
-            val recentList = runCatching {
-                conversationRepository.getRecentConversations(assistant.id, limit = 20)
-            }.getOrNull().orEmpty()
-            val conversationId = (recentList.firstOrNull { !it.isPinned } ?: recentList.firstOrNull())?.id
-                ?: kotlin.uuid.Uuid.random().also {
+            // 目标会话: 她最后打开的会话 → 最近更新的会话; 只有一个会话都没有才新建
+            val conversationId = conversationRepository.resolveBackgroundTargetConversationId(
+                assistant.id, readStringPreference("lastConversationId")
+            ) ?: kotlin.uuid.Uuid.random().also {
                     runCatching { chatService.initializeConversation(it) }
                         .onFailure { e -> Log.e(TAG, "新建监测目标会话失败", e) }
                 }

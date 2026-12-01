@@ -60,6 +60,24 @@ class ConversationRepository(
         }
     }
 
+    /**
+     * 后台消息(监测提醒/语音唤醒/主动消息)的目标会话, 只查 id 不读消息:
+     * 1. 她最后打开的那个会话 (lastConversationId, 已落库才算);
+     * 2. 否则当前助手最近更新的会话 (置顶也算);
+     * 3. 再否则任意最近会话.
+     * 都没有才返回 null, 由调用方新建.
+     * 旧做法一次读 20 个会话的全部消息, 大会话读崩(OOM/超大行)被 runCatching 吞成空列表 → 每次都另开新聊天.
+     */
+    suspend fun resolveBackgroundTargetConversationId(assistantId: Uuid, lastOpenedId: String?): Uuid? {
+        val last = lastOpenedId?.let { runCatching { Uuid.parse(it) }.getOrNull() }
+        if (last != null && runCatching { existsConversationById(last) }.getOrDefault(false)) return last
+        val id = runCatching {
+            conversationDAO.getLatestConversationIdOfAssistant(assistantId.toString())
+                ?: conversationDAO.getLatestConversationId()
+        }.onFailure { Log.e(TAG, "resolveBackgroundTargetConversationId failed", it) }.getOrNull()
+        return id?.let { runCatching { Uuid.parse(it) }.getOrNull() }
+    }
+
     fun getConversationsOfAssistant(assistantId: Uuid): Flow<List<Conversation>> {
         return conversationDAO
             .getConversationsOfAssistant(assistantId.toString())

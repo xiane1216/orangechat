@@ -91,6 +91,7 @@ import me.rerere.rikkahub.utils.sendNotification
 import me.rerere.rikkahub.notification.buildDirectReplyAction
 import java.time.Instant
 import kotlin.uuid.Uuid
+import me.rerere.rikkahub.ui.hooks.readStringPreference
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 import java.util.concurrent.TimeUnit
@@ -628,13 +629,13 @@ class ProactiveMessageTriggerService : android.app.Service(), KoinComponent {
                     return@launch
                 }
 
-                // 找到最近的对话: 优先非置顶——置顶的是钉在列表顶的老会话,
-                // 主动消息钻进去她根本找不到
-                val recentConversations = conversationRepository.getRecentConversations(assistantUuid, limit = 20)
-                val recentTarget = recentConversations.firstOrNull { !it.isPinned }
-                    ?: recentConversations.firstOrNull()
-                val conversation = recentTarget?.let {
-                    conversationRepository.getConversationById(it.id)
+                // 目标会话: 她最后打开的会话 → 最近更新的会话 (只查 id, 不再一次读 20 个会话的全部消息)
+                val targetId = conversationRepository.resolveBackgroundTargetConversationId(
+                    assistantUuid,
+                    this@ProactiveMessageTriggerService.readStringPreference("lastConversationId"),
+                )
+                val conversation = targetId?.let {
+                    conversationRepository.getConversationById(it)
                 }
 
                 conversationId = conversation?.id ?: kotlin.uuid.Uuid.random()

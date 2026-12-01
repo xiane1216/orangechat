@@ -47,6 +47,7 @@ import me.rerere.rikkahub.data.service.AppUsageService
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 import kotlin.uuid.Uuid
+import me.rerere.rikkahub.ui.hooks.readStringPreference
 
 private const val TAG = "WakeWordService"
 
@@ -331,13 +332,10 @@ class WakeWordService : Service(), KoinComponent {
 
         val settings = settingsStore.settingsFlow.first()
         val assistant = settings.getCurrentAssistant()
-        // 目标会话: 优先最近更新的非置顶会话——置顶的是她钉在列表顶的老会话,
-        // 消息钻进去根本找不到; 连续唤醒必须落进同一个会话, 绝不另开新对话
-        val recentList = runCatching {
-            conversationRepository.getRecentConversations(assistant.id, limit = 20)
-        }.getOrNull().orEmpty()
-        val conversationId = (recentList.firstOrNull { !it.isPinned } ?: recentList.firstOrNull())?.id
-            ?: Uuid.random().also {
+        // 目标会话: 她最后打开的会话 → 最近更新的会话; 只有一个会话都没有才新建
+        val conversationId = conversationRepository.resolveBackgroundTargetConversationId(
+            assistant.id, readStringPreference("lastConversationId")
+        ) ?: Uuid.random().also {
                 runCatching { chatService.initializeConversation(it) }
                     .onFailure { e -> Log.e(TAG, "新建唤醒目标会话失败", e) }
             }

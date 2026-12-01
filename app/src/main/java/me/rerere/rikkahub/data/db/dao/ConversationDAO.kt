@@ -36,6 +36,13 @@ interface ConversationDAO {
     @Query("SELECT id, assistant_id as assistantId, title, is_pinned as isPinned, create_at as createAt, update_at as updateAt, folder_id as folderId FROM conversationentity WHERE folder_id = :folderId ORDER BY is_pinned DESC, update_at DESC")
     fun getConversationsOfFolderPaging(folderId: String): PagingSource<Int, LightConversationEntity>
 
+    // 轻量取最近更新的会话 id (不读消息, 不受置顶影响): 监测/唤醒/主动消息选目标会话用
+    @Query("SELECT id FROM conversationentity WHERE assistant_id = :assistantId ORDER BY update_at DESC LIMIT 1")
+    suspend fun getLatestConversationIdOfAssistant(assistantId: String): String?
+
+    @Query("SELECT id FROM conversationentity ORDER BY update_at DESC LIMIT 1")
+    suspend fun getLatestConversationId(): String?
+
     @Query("SELECT * FROM conversationentity WHERE assistant_id = :assistantId ORDER BY is_pinned DESC, update_at DESC LIMIT :limit")
     suspend fun getRecentConversationsOfAssistant(assistantId: String, limit: Int): List<ConversationEntity>
 
