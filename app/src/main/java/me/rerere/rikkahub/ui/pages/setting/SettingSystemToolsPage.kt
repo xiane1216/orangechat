@@ -1227,6 +1227,24 @@ fun SettingSystemToolsPage(vm: SettingVM = koinViewModel()) {
             }
 
 
+            // 截屏
+            item {
+            CardGroup(title = { Text("截屏") }, modifier = Modifier.padding(horizontal = 8.dp)) {
+                item(
+                    leadingContent = { Icon(imageVector = HugeIcons.Camera01, contentDescription = null) },
+                    headlineContent = { Text("启用截屏工具") },
+                    supportingContent = { Text("允许 AI 调用 take_screenshot 截取你当前的屏幕发给你；每次截屏前都会先弹窗征求你的同意。这是独立开关，不用开屏幕自动化那一堆工具。监测模式开启时无论这里是否打开都会自动带上截屏") },
+                    trailingContent = {
+                        Switch(
+                            checked = systemToolsSetting.screenshotEnabled,
+                            onCheckedChange = { enabled -> updateSystemToolsSetting(systemToolsSetting.copy(screenshotEnabled = enabled)) }
+                        )
+                    }
+                )
+            }
+            }
+
+
             // 指纹验证
             item {
             CardGroup(title = { Text("指纹验证") }, modifier = Modifier.padding(horizontal = 8.dp)) {

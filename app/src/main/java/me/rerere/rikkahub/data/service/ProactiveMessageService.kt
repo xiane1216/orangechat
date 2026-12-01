@@ -1171,7 +1171,7 @@ class ProactiveMessageTriggerService : android.app.Service(), KoinComponent {
                 appendLine()
                 appendLine()
                 appendLine("## 监测模式")
-                appendLine("如果你想看看她此刻屏幕上在做什么，可以调用 take_screenshot 工具：她会先收到确认弹窗，同意后截图才会回传给你；若工具结果返回失败，表示她没同意，不要追问也不要重试，自然接话即可。看不看由你根据情境判断，不必每次都看。")
+                appendLine("如果你想看看她此刻屏幕上在做什么，可以调用 take_screenshot 工具：她会先收到确认弹窗，同意后截图才会回传给你；工具结果返回失败，就是她这次没同意。看不看由你根据情境判断，不必每次都看。")
             }
         }
     }
@@ -1274,9 +1274,10 @@ class ProactiveMessageTriggerService : android.app.Service(), KoinComponent {
                 addAll(systemTools.getTools(systemToolsOptions))
             }
 
-            // 监测模式开启时提供截屏查岗工具（与正常聊天装配保持同构, 未勾选屏幕自动化也能用）
+            // 监测模式开启时提供截屏查岗工具（系统截屏开关/屏幕自动化已挂则不重复）
             if (settings.proactiveMessageSetting.watchModeEnabled &&
-                me.rerere.rikkahub.data.ai.tools.LocalToolOption.ScreenAutomation !in assistant.localTools
+                me.rerere.rikkahub.data.ai.tools.LocalToolOption.ScreenAutomation !in assistant.localTools &&
+                me.rerere.rikkahub.data.ai.tools.SystemToolOption.Screenshot !in systemToolsOptions
             ) {
                 add(me.rerere.rikkahub.data.ai.tools.local.takeScreenshotTool(this@ProactiveMessageTriggerService))
             }
@@ -1515,7 +1516,7 @@ class ProactiveMessageTriggerService : android.app.Service(), KoinComponent {
                             Log.i(TAG, "Peek screen denied by user, returning denial to model")
                             executedTools.add(toolCall.copy(
                                 output = listOf(UIMessagePart.Text(
-                                    """{"error":"user_denied","message":"宝宝没有同意截屏，不要再尝试或追问，自然接话即可"}"""
+                                    """{"error":"user_denied","message":"宝宝这次没有同意截屏"}"""
                                 )),
                                 approvalState = ToolApprovalState.Approved
                             ))
@@ -1537,7 +1538,7 @@ class ProactiveMessageTriggerService : android.app.Service(), KoinComponent {
                             Log.i(TAG, "Extreme mode denied by user, returning denial to model")
                             executedTools.add(toolCall.copy(
                                 output = listOf(UIMessagePart.Text(
-                                    """{"error":"user_denied","message":"宝宝没有同意开启极端模式，不要再尝试或追问，自然接话即可"}"""
+                                    """{"error":"user_denied","message":"宝宝这次没有同意开启极端模式"}"""
                                 )),
                                 approvalState = ToolApprovalState.Approved
                             ))

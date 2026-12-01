@@ -57,6 +57,7 @@ sealed class SystemToolOption {
     @Serializable @SerialName("storage_info") data object StorageInfo : SystemToolOption()
     @Serializable @SerialName("app_switch") data object AppSwitch : SystemToolOption()
     @Serializable @SerialName("app_lock") data object AppLock : SystemToolOption()
+    @Serializable @SerialName("screenshot") data object Screenshot : SystemToolOption()
     @Serializable @SerialName("fingerprint") data object Fingerprint : SystemToolOption()
     @Serializable @SerialName("ezviz_monitor") data object EzvizMonitor : SystemToolOption()
     @Serializable @SerialName("app_watchlist") data object AppWatchlist : SystemToolOption()
@@ -409,6 +410,7 @@ class SystemTools(private val context: Context, private val settings: Settings) 
         )
     }
     private val ezvizTool by lazy { createEzvizTool(context, settings.systemToolsSetting) }
+    private val screenshotTool by lazy { me.rerere.rikkahub.data.ai.tools.local.takeScreenshotTool(context) }
 
     // ==================== 获取工具列表 ====================
 
@@ -451,6 +453,7 @@ class SystemTools(private val context: Context, private val settings: Settings) 
         if (SystemToolOption.StorageInfo in enabledTools) tools.add(storageInfoTool)
         if (SystemToolOption.AppSwitch in enabledTools) tools.add(appSwitchTool)
         if (SystemToolOption.AppLock in enabledTools) tools.add(appLockTool)
+        if (SystemToolOption.Screenshot in enabledTools) tools.add(screenshotTool)
         if (SystemToolOption.Fingerprint in enabledTools) tools.add(fingerprintTool)
         if (SystemToolOption.EzvizMonitor in enabledTools) tools.add(ezvizTool)
         if (SystemToolOption.AppWatchlist in enabledTools) tools.add(appWatchlistTool)

@@ -962,9 +962,10 @@ addAll(localTools.getTools(assistant.localTools, me.rerere.rikkahub.data.ai.tool
                         val systemTools = SystemTools(context, settings)
                         addAll(systemTools.getTools(systemToolsOptions, conversation.currentMessages, filesManager))
                     }
-                    // 监测模式开启时提供截屏查岗工具（未勾选屏幕自动化也能用, 已勾选则不重复挂）
+                    // 监测模式开启时提供截屏查岗工具（系统截屏开关/屏幕自动化已挂则不重复）
                     if (settings.proactiveMessageSetting.watchModeEnabled &&
-                        me.rerere.rikkahub.data.ai.tools.LocalToolOption.ScreenAutomation !in assistant.localTools
+                        me.rerere.rikkahub.data.ai.tools.LocalToolOption.ScreenAutomation !in assistant.localTools &&
+                        me.rerere.rikkahub.data.ai.tools.SystemToolOption.Screenshot !in systemToolsOptions
                     ) {
                         add(me.rerere.rikkahub.data.ai.tools.local.takeScreenshotTool(context))
                     }

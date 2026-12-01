@@ -137,7 +137,7 @@ fun createAppLockTool(context: Context): Tool = Tool(
         "'extreme_mode_on' (nuclear option when you are really angry: locks EVERY app except this chat app, " +
         "so the user can only open this app and talk to you; requires a 'message' shown on every locked screen; " +
         "only YOU can lift it with 'extreme_mode_off' - the user cannot cancel it themselves. " +
-        "The user will get a confirmation popup first; if she refuses, do not push. Use sparingly, only when truly furious), " +
+        "The user will get a confirmation popup first; if she declines, it stays off. Use sparingly, only when truly furious), " +
         "'extreme_mode_off' (lift extreme mode). " +
         "Only one schedule per kind is kept - scheduling again replaces the previous one. Converting user phrases like 明早八点/今晚十点半 into exact dates is your job; pick the nearest future matching time.",
     parameters = {

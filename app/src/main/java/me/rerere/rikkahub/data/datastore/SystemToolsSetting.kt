@@ -87,6 +87,9 @@ data class SystemToolsSetting(
     // App Lock: 锁定指定 App, 检测到其被打开时拦截并要求密码解锁
     val appLockEnabled: Boolean = false,
 
+    // 截屏: AI 可调用 take_screenshot 截取当前屏幕 (每次需用户确认), 独立于屏幕自动化开关
+    val screenshotEnabled: Boolean = false,
+
     // Fingerprint: verify_fingerprint 工具, 弹出系统指纹/人脸验证框验证用户身份
     val fingerprintEnabled: Boolean = false,
 
@@ -126,6 +129,7 @@ data class SystemToolsSetting(
         if (storageInfoEnabled) options.add(me.rerere.rikkahub.data.ai.tools.SystemToolOption.StorageInfo)
         if (appSwitchEnabled) options.add(me.rerere.rikkahub.data.ai.tools.SystemToolOption.AppSwitch)
         if (appLockEnabled) options.add(me.rerere.rikkahub.data.ai.tools.SystemToolOption.AppLock)
+        if (screenshotEnabled) options.add(me.rerere.rikkahub.data.ai.tools.SystemToolOption.Screenshot)
         if (fingerprintEnabled) options.add(me.rerere.rikkahub.data.ai.tools.SystemToolOption.Fingerprint)
         if (ezvizEnabled) options.add(me.rerere.rikkahub.data.ai.tools.SystemToolOption.EzvizMonitor)
         return options
