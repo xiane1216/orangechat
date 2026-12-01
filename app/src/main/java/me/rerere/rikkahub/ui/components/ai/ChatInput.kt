@@ -622,6 +622,8 @@ fun ChatInput(
             modifier = modifier
                 .imePadding()
                 .navigationBarsPadding()
+                // 键盘弹出时输入框和键盘之间留 8dp, 不紧贴
+                .padding(bottom = if (imeVisile) 8.dp else 0.dp)
                 .padding(horizontal = 8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
@@ -1206,55 +1208,64 @@ private fun TextInputRow(
                 }
             }
         }
-        TextField(
-            state = state.textContent,
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 40.dp)
-                .contentReceiver(receiveContentListener)
-                .onFocusChanged {
-                    isFocused = it.isFocused
+        Box(modifier = Modifier.fillMaxWidth()) {
+            TextField(
+                state = state.textContent,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 40.dp)
+                    .contentReceiver(receiveContentListener)
+                    .onFocusChanged {
+                        isFocused = it.isFocused
+                    },
+                shape = RoundedCornerShape(22.dp),
+                placeholder = {
+                    Text(
+                        "Message to ${displaySettings.partnerTitle}...",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f)
+                    )
                 },
-            shape = RoundedCornerShape(22.dp),
-            placeholder = {
-                Text(
-                    "Message to ${displaySettings.partnerTitle}...",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f)
-                )
-            },
-            lineLimits = TextFieldLineLimits.MultiLine(maxHeightInLines = 5),
-            keyboardOptions = KeyboardOptions(
-                imeAction = if (displaySettings.sendOnEnter) ImeAction.Send else ImeAction.Default
-            ),
-            onKeyboardAction = {
-                if (displaySettings.sendOnEnter && !state.isEmpty()) {
-                    onSendMessage()
-                }
-            },
-            colors = TextFieldDefaults.colors().copy(
-                unfocusedIndicatorColor = Color.Transparent,
-                focusedIndicatorColor = Color.Transparent,
-                focusedContainerColor = customFieldColor,
-                unfocusedContainerColor = customFieldColor,
-            ),
-            // 压矮输入框: 默认 56dp 高 (上下各 16dp 内边距) → 约 40dp, 字号不变
-            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
-            trailingIcon = {
-                if (isFocused) {
-                    IconButton(
-                        onClick = {
-                            isFullScreen = !isFullScreen
-                        }) {
-                        Icon(HugeIcons.FullScreen, null)
+                lineLimits = TextFieldLineLimits.MultiLine(maxHeightInLines = 5),
+                keyboardOptions = KeyboardOptions(
+                    imeAction = if (displaySettings.sendOnEnter) ImeAction.Send else ImeAction.Default
+                ),
+                onKeyboardAction = {
+                    if (displaySettings.sendOnEnter && !state.isEmpty()) {
+                        onSendMessage()
                     }
+                },
+                colors = TextFieldDefaults.colors().copy(
+                    unfocusedIndicatorColor = Color.Transparent,
+                    focusedIndicatorColor = Color.Transparent,
+                    focusedContainerColor = customFieldColor,
+                    unfocusedContainerColor = customFieldColor,
+                ),
+                // 压矮输入框: 默认 56dp 高 (上下各 16dp 内边距) → 约 40dp, 字号不变
+                // 全屏按钮不再用 trailingIcon (它强制 48dp 高, 会把输入框撑高、文字偏上),
+                // 改为叠在右侧的小按钮, 并给文字右侧让出位置
+                contentPadding = PaddingValues(
+                    start = 14.dp, end = if (isFocused) 40.dp else 14.dp, top = 8.dp, bottom = 8.dp
+                ),
+                leadingIcon = if (quickMessages.isNotEmpty()) {
+                    {
+                        QuickMessageButton(quickMessages = quickMessages, state = state)
+                    }
+                } else null,
+            )
+            if (isFocused) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.CenterEnd)
+                        .padding(end = 6.dp)
+                        .size(30.dp)
+                        .clip(CircleShape)
+                        .clickable { isFullScreen = !isFullScreen },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(HugeIcons.FullScreen, null, modifier = Modifier.size(20.dp))
                 }
-            },
-            leadingIcon = if (quickMessages.isNotEmpty()) {
-                {
-                    QuickMessageButton(quickMessages = quickMessages, state = state)
-                }
-            } else null,
-        )
+            }
+        }
         if (isFullScreen) {
             FullScreenEditor(state = state) {
                 isFullScreen = false
