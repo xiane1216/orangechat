@@ -1264,6 +1264,13 @@ class ProactiveMessageTriggerService : android.app.Service(), KoinComponent {
                 addAll(systemTools.getTools(systemToolsOptions))
             }
 
+            // 监测模式开启时提供截屏查岗工具（与正常聊天装配保持同构, 未勾选屏幕自动化也能用）
+            if (settings.proactiveMessageSetting.watchModeEnabled &&
+                me.rerere.rikkahub.data.ai.tools.LocalToolOption.ScreenAutomation !in assistant.localTools
+            ) {
+                add(me.rerere.rikkahub.data.ai.tools.local.takeScreenshotTool(this@ProactiveMessageTriggerService))
+            }
+
             // MCP 工具
             mcpManager.getAllAvailableTools().forEach { (serverId, tool) ->
                 add(

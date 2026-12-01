@@ -413,6 +413,14 @@ class GenerationHandler(
                 append(tool.systemPrompt(model, messages))
             }
 
+            // 监测模式场景说明（仅监测开启时; 放静态区保证缓存前缀稳定）
+            if (settings.proactiveMessageSetting.watchModeEnabled) {
+                appendLine()
+                appendLine()
+                appendLine("## 监测模式")
+                appendLine("系统会以「[监测提醒] 宝宝打开了「某应用」」的形式报告宝宝的手机动向。这是系统自动报告，不是她打字发的内容。如果你想看看她此刻屏幕上在做什么，可以调用 take_screenshot 工具：她会先收到确认弹窗，同意后截图才会回传给你；若工具结果返回失败，表示她没同意，不要追问也不要重试，自然接话即可。看不看由你根据情境判断，不必每次都看。")
+            }
+
             // 插件提示词注入
             if (pluginPromptInjections.isNotEmpty()) {
                 pluginPromptInjections.forEach { injection ->
