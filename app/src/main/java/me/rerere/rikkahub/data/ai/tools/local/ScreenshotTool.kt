@@ -101,7 +101,10 @@ fun takeScreenshotTool(context: Context): Tool = Tool(
 
                     // 2) Save a user-visible copy to Pictures/RikkaHub/Screenshots — visible in
                     //    Gallery, the Files app, and the list_files / find_files tools.
-                    val galleryPath: String? = saveToGallery(context, res.bitmap, displayName)
+                    //    查岗场景默认不留相册 (设置: 监测模式页「查岗截图保存到相册」开关)
+                    val keepGallery = context.getSharedPreferences("peek_prefs", Context.MODE_PRIVATE)
+                        .getBoolean("save_gallery", false)
+                    val galleryPath: String? = if (keepGallery) saveToGallery(context, res.bitmap, displayName) else null
                     res.bitmap.recycle()
 
                     svc.appendLog(

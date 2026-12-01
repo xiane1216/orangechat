@@ -104,6 +104,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.fastCoerceAtLeast
 import androidx.compose.ui.zIndex
@@ -382,6 +383,8 @@ private fun ChatListNormal(
                 // 带工具的 AI 消息在分组时已独立成组 (buildGroups), 渲染时组级头像不画,
                 // 由消息内部分阶段(思考/工具/回复)头像接管, 避免两个头像并排
                 val groupHasToolParts = !isUserGroup && group.hasTool
+                // 纯状态行组 (监测/语音唤醒) 只画一行居中小字, 不画 meta 行和右侧头像
+                val groupHasRealMessage = groupNodes.any { statusLineText(it.currentMessage) == null }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -400,6 +403,21 @@ private fun ChatListNormal(
                         verticalArrangement = Arrangement.spacedBy(2.dp),
                     ) {
                         groupNodes.forEachIndexed { nodeIndex, node ->
+                            // 设备事件状态行: 监测/语音唤醒触发的消息渲染成一行常驻小字, 不画成用户气泡
+                            val statusLine = statusLineText(node.currentMessage)
+                            if (statusLine != null) {
+                                Text(
+                                    text = statusLine,
+                                    fontSize = 12.sp,
+                                    lineHeight = 18.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 4.dp),
+                                )
+                                return@forEachIndexed
+                            }
                             ListSelectableItem(
                                 key = node.id,
                                 onSelectChange = {
@@ -462,7 +480,7 @@ private fun ChatListNormal(
                                 phase = groupSendVisual.phase,
                                 fontSizeRatio = settings.displaySetting.fontSizeRatio,
                             )
-                        } else {
+                        } else if (groupHasRealMessage) {
                             ChatGroupMetaLine(
                                 role = group.role,
                                 nodes = groupNodes,
@@ -474,7 +492,7 @@ private fun ChatListNormal(
                             )
                         }
                     }
-                    if (isUserGroup) {
+                    if (isUserGroup && groupHasRealMessage) {
                         ChatMessageSideAvatar(
                             isUser = true,
                             model = groupModel,
@@ -1172,6 +1190,21 @@ private fun SendStateSpinner(modifier: Modifier = Modifier) {
             useCenter = false,
             style = Stroke(width = stroke, cap = StrokeCap.Round),
         )
+    }
+}
+
+// 设备事件状态行: 监测提醒/语音唤醒触发的 user 消息在聊天流里渲染成一行常驻小字,
+// 不画成用户气泡 (消息本身留在历史里供 AI 读取, 上下文不受影响)
+private fun statusLineText(msg: me.rerere.ai.ui.UIMessage): String? {
+    if (msg.role != MessageRole.USER) return null
+    val text = msg.toText().trim()
+    return when {
+        text.startsWith("[监测提醒]") -> {
+            val app = Regex("「([^」]+)」").find(text)?.groupValues?.get(1)
+            if (app != null) "· 监测到宝宝打开$app ·" else "· 监测到宝宝有新的手机动向 ·"
+        }
+        text.startsWith("[语音唤醒]") -> "· 听到宝宝叫你 ·"
+        else -> null
     }
 }
 

@@ -301,6 +301,12 @@ fun SettingPage(vm: SettingVM = koinViewModel()) {
                         headlineContent = { Text("监测模式") },
                     )
                     item(
+                        onClick = { navController.navigate(Screen.SettingAppLockSchedule) },
+                        leadingContent = { Icon(HugeIcons.Lock, null) },
+                        supportingContent = { Text("查看和取消 AI 定时的应用锁定/解锁计划") },
+                        headlineContent = { Text("应用锁") },
+                    )
+                    item(
                         onClick = { navController.navigate(Screen.SettingAnniversary) },
                         leadingContent = { Icon(HugeIcons.InLove, null) },
                         supportingContent = { Text("让 AI 记得农历/阳历生日、在一起天数、节日和节气") },

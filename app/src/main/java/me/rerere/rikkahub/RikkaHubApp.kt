@@ -83,6 +83,14 @@ class RikkaHubApp : Application() {
         }
         this.createNotificationChannel()
 
+        // 恢复应用锁 AI 定时任务: 进程被杀期间 AlarmManager 仍持有闹钟, 但部分厂商 ROM
+        // 会清除第三方应用的 alarm, App 冷启动时兜底重新注册 (错过的任务直接补执行)
+        runCatching {
+            me.rerere.rikkahub.data.service.AppLockScheduler.reRegisterAll(this)
+        }.onFailure { e ->
+            android.util.Log.e(TAG, "Failed to re-register app lock schedules", e)
+        }
+
         // 初始化进阶记忆（外置记忆库）保存失败自动重试队列：
         // 加载上次未同步成功的持久化队列并恢复重试循环（须在通知渠道创建之后）
         runCatching {

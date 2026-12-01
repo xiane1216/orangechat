@@ -27,10 +27,25 @@ import me.rerere.ai.core.Tool
 import me.rerere.ai.ui.UIMessagePart
 import me.rerere.rikkahub.data.ai.tools.local.AccessibilityServiceHandle
 import me.rerere.rikkahub.data.service.AppLockGuard
+import me.rerere.rikkahub.data.service.AppLockScheduleKind
+import me.rerere.rikkahub.data.service.AppLockScheduleStore
+import me.rerere.rikkahub.data.service.AppLockScheduler
 import me.rerere.rikkahub.data.service.AppLockStore
+import me.rerere.rikkahub.data.service.ScheduledAppLock
 import me.rerere.rikkahub.ui.activity.AppLockAccessibilityPromptActivity
 
 private const val TAG = "AppLockTool"
+
+private fun formatScheduleTime(epochMs: Long): String =
+    java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.getDefault())
+        .format(java.util.Date(epochMs))
+
+private fun appLabel(context: Context, packageName: String): String = try {
+    val info = context.packageManager.getApplicationInfo(packageName, 0)
+    context.packageManager.getApplicationLabel(info).toString()
+} catch (_: Exception) {
+    packageName
+}
 
 private data class InstalledAppInfo(val label: String, val packageName: String)
 
@@ -75,15 +90,22 @@ private fun resolvePackage(context: Context, packageName: String?, appName: Stri
 fun createAppLockTool(context: Context): Tool = Tool(
     name = "app_lock",
     needsApproval = true,
-    description = "Lock or unlock specific apps on the device. When a locked app is opened, the user is " +
+    description = "Lock or unlock specific apps on the device, optionally at a scheduled future time. When a locked app is opened, the user is " +
         "bounced to the home screen and shown a PIN-entry overlay before they can use it again. " +
         "This is an interception layer built on the accessibility service, NOT an OS-level 'cannot launch' " +
         "restriction - a user who disables the accessibility service can bypass it. Actions: " +
         "'set_pin' (set/change the unlock PIN, required before locking any app in require_pin=true mode, 4-6 digits), " +
-        "'lock_app' (lock an app by package_name or app_name; requires a 'message' from you explaining why you locked it, " +
+        "'lock_app' (lock an app immediately by package_name or app_name; requires a 'message' from you explaining why you locked it, " +
         "and a 'require_pin' boolean choosing whether the user can unlock by entering a PIN or only you via unlock_app), " +
-        "'unlock_app' (remove an app from the locked list by package_name or app_name), " +
-        "'list_locked_apps' (list currently locked apps).",
+        "'unlock_app' (remove an app from the locked list immediately), " +
+        "'list_locked_apps' (list currently locked apps), " +
+        "'schedule_lock' (lock an app at a future moment: give year/month/day/hour/minute plus the same message/require_pin as lock_app; " +
+        "the lock applies automatically when the time arrives, e.g. user says 锁到明早八点 or 今晚十点锁上), " +
+        "'schedule_unlock' (unlock an app automatically at a future moment: give year/month/day/hour/minute; " +
+        "e.g. user says 帮我定时明早八点解锁 / 22点解除锁定), " +
+        "'cancel_schedule' (remove a pending schedule, kind='lock' or 'unlock'), " +
+        "'list_schedules' (list pending scheduled lock/unlock tasks). " +
+        "Only one schedule per kind is kept - scheduling again replaces the previous one. Converting user phrases like 明早八点/今晚十点半 into exact dates is your job; pick the nearest future matching time.",
     parameters = {
         InputSchema.Obj(
             properties = buildJsonObject {
@@ -95,6 +117,10 @@ fun createAppLockTool(context: Context): Tool = Tool(
                         add("lock_app")
                         add("unlock_app")
                         add("list_locked_apps")
+                        add("schedule_lock")
+                        add("schedule_unlock")
+                        add("cancel_schedule")
+                        add("list_schedules")
                     }
                 }
                 putJsonObject("pin") {
@@ -103,15 +129,15 @@ fun createAppLockTool(context: Context): Tool = Tool(
                 }
                 putJsonObject("package_name") {
                     put("type", "string")
-                    put("description", "For 'lock_app'/'unlock_app': exact package name. Prefer this over app_name if known.")
+                    put("description", "Exact package name. Prefer this over app_name if known.")
                 }
                 putJsonObject("app_name") {
                     put("type", "string")
-                    put("description", "For 'lock_app'/'unlock_app': the app's display name to fuzzy-match when package_name is not known.")
+                    put("description", "The app's display name to fuzzy-match when package_name is not known.")
                 }
                 putJsonObject("message") {
                     put("type", "string")
-                    put("description", "A short message you (the AI) want the user to see on the lock screen when they try to open this locked app. Required — write something in your own voice explaining why you locked it.")
+                    put("description", "A short message you (the AI) want the user to see on the lock screen when they try to open this locked app. Required for 'lock_app'/'schedule_lock' — write something in your own voice explaining why you locked it.")
                 }
                 putJsonObject("require_pin") {
                     put("type", "boolean")
@@ -123,11 +149,36 @@ fun createAppLockTool(context: Context): Tool = Tool(
                         "personally gatekeep access — e.g. you locked an app to stop the user doing something, and you " +
                         "want them to have to come back and convince YOU to unlock it, with no technical way around it. " +
                         "In false mode, the lock screen shows only the app icon and your message — no PIN pad, no buttons " +
-                        "the user can tap to unlock themselves."
+                        "the user can tap to unlock themselves. Default true."
                     )
                 }
+                putJsonObject("year") {
+                    put("type", "integer")
+                    put("description", "For 'schedule_lock'/'schedule_unlock': full year, e.g. 2026")
+                }
+                putJsonObject("month") {
+                    put("type", "integer")
+                    put("description", "For 'schedule_*': month 1-12")
+                }
+                putJsonObject("day") {
+                    put("type", "integer")
+                    put("description", "For 'schedule_*': day of month 1-31")
+                }
+                putJsonObject("hour") {
+                    put("type", "integer")
+                    put("description", "For 'schedule_*': hour 0-23 (24h clock)")
+                }
+                putJsonObject("minute") {
+                    put("type", "integer")
+                    put("description", "For 'schedule_*': minute 0-59")
+                }
+                putJsonObject("kind") {
+                    put("type", "string")
+                    put("description", "For 'cancel_schedule': which schedule to remove, 'lock' or 'unlock'")
+                    putJsonArray("enum") { add("lock"); add("unlock") }
+                }
             },
-            required = listOf("action", "message", "require_pin")
+            required = listOf("action")
         )
     },
     execute = { args ->
@@ -270,6 +321,138 @@ fun createAppLockTool(context: Context): Tool = Tool(
                     }
                     listOf(UIMessagePart.Text(buildJsonObject {
                         put("success", true); put("count", locked.size); put("locked_apps", arr)
+                    }.toString()))
+                }
+
+                "schedule_lock", "schedule_unlock" -> {
+                    val isLock = action == "schedule_lock"
+                    val message = params["message"]?.jsonPrimitive?.contentOrNull
+                    if (isLock && message.isNullOrBlank()) {
+                        return@Tool listOf(UIMessagePart.Text(buildJsonObject {
+                            put("success", false); put("error", "message is required for schedule_lock")
+                        }.toString()))
+                    }
+                    val year = params["year"]?.jsonPrimitive?.contentOrNull?.toIntOrNull()
+                    val month = params["month"]?.jsonPrimitive?.contentOrNull?.toIntOrNull()
+                    val day = params["day"]?.jsonPrimitive?.contentOrNull?.toIntOrNull()
+                    val hour = params["hour"]?.jsonPrimitive?.contentOrNull?.toIntOrNull()
+                    val minute = params["minute"]?.jsonPrimitive?.contentOrNull?.toIntOrNull()
+                    if (year == null || month == null || day == null || hour == null || minute == null) {
+                        return@Tool listOf(UIMessagePart.Text(buildJsonObject {
+                            put("success", false); put("error", "missing_date_fields")
+                            put("message", "schedule requires year/month/day/hour/minute")
+                        }.toString()))
+                    }
+                    if (month !in 1..12 || day !in 1..31 || hour !in 0..23 || minute !in 0..59) {
+                        return@Tool listOf(UIMessagePart.Text(buildJsonObject {
+                            put("success", false); put("error", "invalid_date")
+                        }.toString()))
+                    }
+                    val cal = java.util.Calendar.getInstance()
+                    cal.set(year, month - 1, day, hour, minute, 0)
+                    cal.set(java.util.Calendar.MILLISECOND, 0)
+                    val atMs = cal.timeInMillis
+                    if (atMs <= System.currentTimeMillis() + 30_000L) {
+                        return@Tool listOf(UIMessagePart.Text(buildJsonObject {
+                            put("success", false); put("error", "time_must_be_future")
+                        }.toString()))
+                    }
+                    val packageName = params["package_name"]?.jsonPrimitive?.contentOrNull
+                    val appName = params["app_name"]?.jsonPrimitive?.contentOrNull
+                    when (val resolved = resolvePackage(context, packageName, appName)) {
+                        is ResolveResult.Resolved -> {
+                            if (resolved.packageName == context.packageName) {
+                                listOf(UIMessagePart.Text(buildJsonObject {
+                                    put("success", false); put("error", "cannot_lock_self")
+                                }.toString()))
+                            } else {
+                                if (isLock) {
+                                    val requirePin = params["require_pin"]?.jsonPrimitive?.booleanOrNull
+                                        ?: params["require_pin"]?.jsonPrimitive?.contentOrNull?.toBooleanStrictOrNull()
+                                        ?: true
+                                    if (requirePin && !AppLockStore.hasPin(context)) {
+                                        return@Tool listOf(UIMessagePart.Text(buildJsonObject {
+                                            put("success", false)
+                                            put("error", "no_pin_set")
+                                            put("message", "No unlock PIN set yet. Call app_lock with action=set_pin first.")
+                                        }.toString()))
+                                    }
+                                    AppLockScheduler.schedule(
+                                        context,
+                                        ScheduledAppLock(
+                                            kind = AppLockScheduleKind.LOCK,
+                                            packageName = resolved.packageName,
+                                            atEpochMs = atMs,
+                                            message = message,
+                                            requirePin = requirePin,
+                                        )
+                                    )
+                                } else {
+                                    AppLockScheduler.schedule(
+                                        context,
+                                        ScheduledAppLock(
+                                            kind = AppLockScheduleKind.UNLOCK,
+                                            packageName = resolved.packageName,
+                                            atEpochMs = atMs,
+                                        )
+                                    )
+                                }
+                                Log.i(TAG, "Scheduled $action: ${resolved.packageName} at $atMs")
+                                listOf(UIMessagePart.Text(buildJsonObject {
+                                    put("success", true)
+                                    put("action", action)
+                                    put("package_name", resolved.packageName)
+                                    put("app_name", resolved.appName)
+                                    put("scheduled_at", formatScheduleTime(atMs))
+                                }.toString()))
+                            }
+                        }
+                        is ResolveResult.Ambiguous -> listOf(UIMessagePart.Text(buildJsonObject {
+                            put("success", false)
+                            put("error", "ambiguous")
+                            put("candidates", buildJsonArray {
+                                resolved.candidates.forEach { c ->
+                                    add(buildJsonObject { put("app_name", c.label); put("package_name", c.packageName) })
+                                }
+                            })
+                        }.toString()))
+                        is ResolveResult.NotFound -> listOf(UIMessagePart.Text(buildJsonObject {
+                            put("success", false); put("error", "app_not_found"); put("query", resolved.query)
+                        }.toString()))
+                    }
+                }
+
+                "cancel_schedule" -> {
+                    val kindStr = params["kind"]?.jsonPrimitive?.contentOrNull ?: ""
+                    val kind = when (kindStr) {
+                        "lock" -> AppLockScheduleKind.LOCK
+                        "unlock" -> AppLockScheduleKind.UNLOCK
+                        else -> return@Tool listOf(UIMessagePart.Text(buildJsonObject {
+                            put("success", false); put("error", "kind must be 'lock' or 'unlock'")
+                        }.toString()))
+                    }
+                    AppLockScheduler.cancel(context, kind)
+                    listOf(UIMessagePart.Text(buildJsonObject {
+                        put("success", true); put("action", "cancel_schedule"); put("cancelled", kindStr)
+                    }.toString()))
+                }
+
+                "list_schedules" -> {
+                    val lockSched = AppLockScheduleStore.get(context, AppLockScheduleKind.LOCK)
+                    val unlockSched = AppLockScheduleStore.get(context, AppLockScheduleKind.UNLOCK)
+                    listOf(UIMessagePart.Text(buildJsonObject {
+                        put("success", true)
+                        put("scheduled_lock", if (lockSched != null) buildJsonObject {
+                            put("package_name", lockSched.packageName)
+                            put("app_name", appLabel(context, lockSched.packageName))
+                            put("at", formatScheduleTime(lockSched.atEpochMs))
+                            put("message", lockSched.message ?: "")
+                        } else buildJsonObject { put("none", true) })
+                        put("scheduled_unlock", if (unlockSched != null) buildJsonObject {
+                            put("package_name", unlockSched.packageName)
+                            put("app_name", appLabel(context, unlockSched.packageName))
+                            put("at", formatScheduleTime(unlockSched.atEpochMs))
+                        } else buildJsonObject { put("none", true) })
                     }.toString()))
                 }
 

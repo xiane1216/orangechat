@@ -6,6 +6,7 @@
 
 package me.rerere.rikkahub.ui.pages.setting
 
+import android.content.Context
 import android.content.Intent
 import android.util.Log
 import androidx.compose.foundation.clickable
@@ -116,6 +117,67 @@ fun SettingWatchModePage(vm: SettingVM = koinInject()) {
                 }
             }
             if (settings.proactiveMessageSetting.watchModeEnabled) {
+                // 查岗设置: AI 收到监测提醒后可请求截屏 (需你每次确认), 这里控制确认弹窗方式和截图留存
+                val peekPrefs = remember { context.getSharedPreferences("peek_prefs", Context.MODE_PRIVATE) }
+                var saveGallery by remember {
+                    mutableStateOf(peekPrefs.getBoolean("save_gallery", false))
+                }
+                var canOverlay by remember {
+                    mutableStateOf(android.provider.Settings.canDrawOverlays(context))
+                }
+                // 从系统设置授完悬浮窗权限回到本页时刷新状态
+                val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+                androidx.compose.runtime.DisposableEffect(lifecycleOwner) {
+                    val obs = androidx.lifecycle.LifecycleEventObserver { _, event ->
+                        if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                            canOverlay = android.provider.Settings.canDrawOverlays(context)
+                        }
+                    }
+                    lifecycleOwner.lifecycle.addObserver(obs)
+                    onDispose { lifecycleOwner.lifecycle.removeObserver(obs) }
+                }
+                item {
+                    CardGroup {
+                        item(
+                            headlineContent = { Text("查岗截图确认方式") },
+                            supportingContent = {
+                                Text(
+                                    if (canOverlay) "悬浮窗已开启：他想看屏幕时会直接弹窗「爸爸想看宝宝的屏幕」"
+                                    else "当前用通知横幅确认。开启悬浮窗权限后，确认框会直接盖在你正在用的应用上，体验更好"
+                                )
+                            },
+                            trailingContent = {
+                                if (!canOverlay) {
+                                    TextButton(onClick = {
+                                        try {
+                                            context.startActivity(
+                                                Intent(
+                                                    android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                                    android.net.Uri.parse("package:${context.packageName}")
+                                                ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                            )
+                                        } catch (e: Exception) {
+                                            Log.e("SettingWatchMode", "open overlay settings failed", e)
+                                        }
+                                    }) { Text(if (canOverlay) "已开启" else "去开启") }
+                                }
+                            }
+                        )
+                        item(
+                            headlineContent = { Text("查岗截图保存到相册") },
+                            supportingContent = { Text("默认关闭：截图只发给 AI，不在相册留底。开启后会存到 Pictures/RikkaHub/Screenshots") },
+                            trailingContent = {
+                                Switch(
+                                    checked = saveGallery,
+                                    onCheckedChange = {
+                                        saveGallery = it
+                                        peekPrefs.edit().putBoolean("save_gallery", it).apply()
+                                    }
+                                )
+                            }
+                        )
+                    }
+                }
                 item {
                     CardGroup {
                         // 已装应用列表（展示应用名 + 选择器数据源）

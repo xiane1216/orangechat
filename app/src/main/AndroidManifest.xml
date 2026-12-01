@@ -204,6 +204,21 @@
       </intent-filter>
     </receiver>
 
+    <!-- App Lock AI Schedule Receiver (scheduled lock/unlock alarms + boot re-register) -->
+    <receiver
+      android:name=".data.service.AppLockScheduleReceiver"
+      android:exported="true">
+      <intent-filter>
+        <action android:name="me.rerere.rikkahub.APP_LOCK_SCHEDULE" />
+        <action android:name="android.intent.action.BOOT_COMPLETED" />
+      </intent-filter>
+    </receiver>
+
+    <!-- Peek Screen confirm reply (查岗弹窗的 给看/不给 通知按钮回调) -->
+    <receiver
+      android:name=".data.service.PeekReplyReceiver"
+      android:exported="false" />
+
     <!-- Heartbeat uses WorkManager, no receiver needed. Worker starts ProactiveMessageTriggerService directly. -->
 
     <!-- 通知栏直接回复（RemoteInput）：把回复文本写入对应会话并触发生成 -->

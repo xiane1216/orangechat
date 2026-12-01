@@ -705,6 +705,10 @@ entry<Screen.Extensions> {
                                 SettingWatchModePage()
                             }
 
+                            entry<Screen.SettingAppLockSchedule> {
+                                me.rerere.rikkahub.ui.pages.setting.SettingAppLockSchedulePage()
+                            }
+
                             entry<Screen.SettingHeartbeat> {
                                 SettingHeartbeatPage()
                             }
@@ -1100,6 +1104,7 @@ sealed interface Screen : NavKey {
 
     @Serializable
     data object SettingWatchMode : Screen
+    data object SettingAppLockSchedule : Screen
 
     @Serializable
     data object SettingHeartbeat : Screen

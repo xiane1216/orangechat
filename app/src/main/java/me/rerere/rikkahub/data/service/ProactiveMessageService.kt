@@ -1498,6 +1498,20 @@ class ProactiveMessageTriggerService : android.app.Service(), KoinComponent {
                         Log.w(TAG, "Tool ${toolCall.toolName} input JSON is incomplete, falling back to empty object: ${toolCall.input.take(200)}")
                         JsonObject(emptyMap())
                     }
+                    // 查岗确认: 后台链路里 AI 调 take_screenshot 必须先经用户同意 (悬浮窗/通知弹窗, 30秒不回应视为拒绝)
+                    if (toolDef.name == "take_screenshot") {
+                        val approved = PeekScreenPrompt.awaitApproval(this@ProactiveMessageTriggerService)
+                        if (!approved) {
+                            Log.i(TAG, "Peek screen denied by user, returning denial to model")
+                            executedTools.add(toolCall.copy(
+                                output = listOf(UIMessagePart.Text(
+                                    """{"error":"user_denied","message":"宝宝没有同意截屏，不要再尝试或追问，自然接话即可"}"""
+                                )),
+                                approvalState = ToolApprovalState.Approved
+                            ))
+                            continue
+                        }
+                    }
                     Log.d(TAG, "Executing tool ${toolDef.name} with args: $args")
                     val result = toolDef.execute(args)
                     executedTools.add(toolCall.copy(
