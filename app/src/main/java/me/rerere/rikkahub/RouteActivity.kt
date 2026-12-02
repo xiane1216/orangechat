@@ -1104,6 +1104,8 @@ sealed interface Screen : NavKey {
 
     @Serializable
     data object SettingWatchMode : Screen
+
+    @Serializable
     data object SettingAppLockSchedule : Screen
 
     @Serializable
