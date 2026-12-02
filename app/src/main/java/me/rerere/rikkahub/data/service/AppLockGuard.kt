@@ -91,9 +91,12 @@ object AppLockGuard {
         }.onFailure { Log.e(TAG, "Failed to start unlock activity", it) }
     }
 
-    // 系统级放行名单: 桌面 + 当前默认输入法 + SystemUI + android 壳进程
+    // 系统级放行名单: 系统核心进程 + 桌面 + 当前默认输入法 + 系统分区预置组件.
+    // vivo 等厂商的锁屏指纹 UI、音量面板、权限/设置弹窗都来自系统分区的包,
+    // 包名随 ROM 版本各不相同, 统一用 FLAG_SYSTEM 判定, 不逐一枚举.
     private fun isSystemExempt(pkg: String): Boolean {
         if (pkg == "android" || pkg == "com.android.systemui") return true
+        if (pkg in fallbackSystemUiPackages) return true
         if (pkg in homePackages) return true
         if (pkg.endsWith(".launcher") || pkg.endsWith(".Launcher")) return true
         val ime = runCatching {
@@ -103,8 +106,33 @@ object AppLockGuard {
             )?.substringBefore('/')
         }.getOrNull()
         if (ime != null && pkg == ime) return true
-        return false
+        // 系统分区预置的应用/组件一律放行 (含被厂商升级覆盖过的系统应用)
+        return isSystemPartitionPackage(pkg)
     }
+
+    // PackageManager 查询失败时的常见系统 UI 包名兜底 (AOSP 锁屏/设置 + vivo 锁屏指纹/音量/桌面/i管家)
+    private val fallbackSystemUiPackages = setOf(
+        "com.android.keyguard",
+        "com.android.settings",
+        "com.bbk.settings",
+        "com.vivo.systemui",
+        "com.bbk.launcher2",
+        "com.iqoo.secure",
+    )
+
+    // 系统分区判定结果按包名缓存, 避免无障碍事件线程上反复走 binder 查询
+    private val systemPackageCache = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
+
+    private fun isSystemPartitionPackage(pkg: String): Boolean =
+        systemPackageCache.computeIfAbsent(pkg) { p ->
+            runCatching {
+                val info = appContext.packageManager.getApplicationInfo(p, 0)
+                info.flags and (
+                    android.content.pm.ApplicationInfo.FLAG_SYSTEM or
+                        android.content.pm.ApplicationInfo.FLAG_UPDATED_SYSTEM_APP
+                    ) != 0
+            }.getOrDefault(false)
+        }
 
     // 设备的桌面包集合 (HOME intent 解析, 进程内缓存; 桌面包基本不变)
     private val homePackages: Set<String> by lazy {
