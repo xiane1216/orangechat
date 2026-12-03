@@ -37,6 +37,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -74,6 +75,7 @@ fun ExternalMemoriesPage(vm: ExternalMemoriesVM = koinViewModel()) {
     var editTarget by remember { mutableStateOf<ExternalMemory?>(null) }
     var deleteTarget by remember { mutableStateOf<ExternalMemory?>(null) }
     var backfillTarget by remember { mutableStateOf<ExternalMemory?>(null) }
+    var reconcileTarget by remember { mutableStateOf<ExternalMemory?>(null) }
 
     Scaffold(
         topBar = {
@@ -133,6 +135,7 @@ fun ExternalMemoriesPage(vm: ExternalMemoriesVM = koinViewModel()) {
                     onDelete = { deleteTarget = memory },
                     onTestWrite = { vm.testWrite(memory) },
                     onBackfill = { backfillTarget = memory },
+                    onReconcile = { reconcileTarget = memory },
                 )
             }
         }
@@ -198,7 +201,27 @@ fun ExternalMemoriesPage(vm: ExternalMemoriesVM = koinViewModel()) {
         )
     }
 
-    // 测试写入 / 补传 结果
+    // 补传历史消息：选择日期范围
+    backfillTarget?.let { target ->
+        BackfillRangeDialog(
+            onDismiss = { backfillTarget = null },
+            onConfirm = { start, end ->
+                backfillTarget = null
+                vm.backfillHistory(target, start, end)
+            }
+        )
+    }
+
+    // 对账同步（以本地为准）：扫描 → 报告确认 → 备份并清理
+    reconcileTarget?.let { target ->
+        ReconcileDialog(
+            memory = target,
+            vm = vm,
+            onDismiss = { reconcileTarget = null },
+        )
+    }
+
+    // 测试写入 / 补传 / 对账 结果
     opState?.let { op ->
         if (!op.running && op.message != null) {
             AlertDialog(
@@ -208,6 +231,7 @@ fun ExternalMemoriesPage(vm: ExternalMemoriesVM = koinViewModel()) {
                         when (op.type) {
                             ExternalMemoryOpType.TestWrite -> "测试写入"
                             ExternalMemoryOpType.Backfill -> "补传历史消息"
+                            ExternalMemoryOpType.Reconcile -> "对账同步"
                         }
                     )
                 },
@@ -220,6 +244,214 @@ fun ExternalMemoriesPage(vm: ExternalMemoriesVM = koinViewModel()) {
             )
         }
     }
+}
+
+@Composable
+private fun ReconcileDialog(
+    memory: ExternalMemory,
+    vm: ExternalMemoriesVM,
+    onDismiss: () -> Unit,
+) {
+    val report = vm.reconcileReport.collectAsStateWithLifecycle().value
+    val opState = vm.opState.collectAsStateWithLifecycle().value
+    val running = opState?.running == true && opState.memoryId == memory.id
+    var cutoff by rememberSaveable { mutableStateOf("2026-09-24") }
+    var error by rememberSaveable { mutableStateOf<String?>(null) }
+
+    // 扫描/执行结束后（结果由页面级结果弹窗展示），自动关闭本弹窗
+    LaunchedEffect(opState?.running, opState?.message) {
+        val op = opState
+        if (op != null && !op.running && op.type == ExternalMemoryOpType.Reconcile && op.message != null) {
+            onDismiss()
+        }
+    }
+
+    AlertDialog(
+        onDismissRequest = {
+            if (!running) {
+                vm.clearReconcileReport()
+                onDismiss()
+            }
+        },
+        title = { Text("对账同步（以本地为准）") },
+        text = {
+            if (report == null) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "让 Supabase 与本地聊天记录对齐：清理你已删除的消息/丢弃的重新生成分支，" +
+                            "并补传远端缺失的消息。\n\n" +
+                            "安全规则：\n" +
+                            "· 保留线之前的远端记录一条不碰\n" +
+                            "· 只处理关联此记忆库的助手\n" +
+                            "· 扫描不删除任何东西，删除前先出报告\n" +
+                            "· 执行时会先把要删的内容完整备份到下载目录",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    OutlinedTextField(
+                        value = cutoff,
+                        onValueChange = { cutoff = it; error = null },
+                        label = { Text("保留线日期 (该日之前的记录全部保留)") },
+                        singleLine = true,
+                        isError = error != null,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    if (error != null) {
+                        Text(
+                            text = error!!,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
+                    if (running) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                            Text(
+                                text = opState?.message ?: "扫描中…",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                    }
+                }
+            } else {
+                // 扫描报告: 会话级汇总
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    item {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(
+                                text = "扫描完成：远端 ${report.remoteScanned} 条（保留线 ${report.cutoff} 之后）",
+                                style = MaterialTheme.typography.titleSmall,
+                            )
+                            Text(
+                                text = "拟删除 ${report.deletableTotal} 条 · 待补传 ${report.missing.size} 条 · " +
+                                    "正常保留 ${report.kept} 条 · 时间漂移保留 ${report.skippedDrift} 条",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (report.deletableTotal > 0) MaterialTheme.colorScheme.error
+                                else MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Text(
+                                text = "确认后执行顺序：先备份到 下载/orangechat_memory_backup/ → 删除 → 补传缺失。备份文件可随时恢复。",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                    items(report.groups, key = { it.conversationId }) { group ->
+                        Card(colors = CustomColors.cardColorsOnSurfaceContainer) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text(
+                                        text = if (group.localExists) "会话内残留" else "会话已删除",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.primary,
+                                    )
+                                    Text(
+                                        text = "拟删 ${group.rows.size} 条",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.error,
+                                    )
+                                }
+                                Text(
+                                    text = group.title,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                group.rows.take(2).forEach { row ->
+                                    Text(
+                                        text = "· ${row.createdAt.take(16)} [${row.role}] " +
+                                            row.content.take(40).replace("\n", " "),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                                if (group.rows.size > 2) {
+                                    Text(
+                                        text = "…等共 ${group.rows.size} 条",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    if (report.missing.isNotEmpty()) {
+                        item {
+                            Text(
+                                text = "另有 ${report.missing.size} 条本地消息远端缺失，将自动补传（不会重复插入）。",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                    if (running) {
+                        item {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                                Text(
+                                    text = opState?.message ?: "执行中…",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            if (report == null) {
+                TextButton(
+                    enabled = !running,
+                    onClick = {
+                        val valid = try {
+                            java.time.LocalDate.parse(cutoff.trim()); true
+                        } catch (e: Exception) { false }
+                        if (valid) {
+                            error = null
+                            vm.reconcileScan(memory, cutoff.trim())
+                        } else {
+                            error = "日期格式应为 yyyy-MM-dd"
+                        }
+                    }
+                ) {
+                    Text("开始扫描")
+                }
+            } else {
+                TextButton(
+                    enabled = !running && report.deletableTotal + report.missing.size > 0,
+                    onClick = { vm.reconcileExecute(memory, report) }
+                ) {
+                    Text("备份并删除 ${report.deletableTotal} 条")
+                }
+            }
+        },
+        dismissButton = {
+            TextButton(
+                enabled = !running,
+                onClick = {
+                    vm.clearReconcileReport()
+                    onDismiss()
+                }
+            ) {
+                Text(if (report == null) "取消" else "关闭")
+            }
+        }
+    )
 }
 
 @Composable
@@ -309,6 +541,7 @@ private fun ExternalMemoryItem(
     onDelete: () -> Unit,
     onTestWrite: () -> Unit,
     onBackfill: () -> Unit,
+    onReconcile: () -> Unit,
 ) {
     var expanded by remember { mutableStateOf(false) }
 
@@ -410,6 +643,14 @@ private fun ExternalMemoryItem(
                         onClick = {
                             expanded = false
                             onBackfill()
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("对账同步（以本地为准）") },
+                        leadingIcon = { Icon(HugeIcons.SecurityCheck, null) },
+                        onClick = {
+                            expanded = false
+                            onReconcile()
                         }
                     )
                     DropdownMenuItem(

@@ -155,6 +155,83 @@ class ExternalMemoryService(
     }
 
     /**
+     * 分页拉取 created_at >= createdAfter 的消息行（带 id，供对账统计与按 id 删除）。
+     * 只拉 assistantIds 内助手的行（or 过滤），保留线之前的行永远不会被本方法触及。
+     *
+     * @param createdAfter "yyyy-MM-dd HH:mm:ss"（含）
+     */
+    suspend fun queryMessagesSince(
+        createdAfter: String,
+        assistantIds: Set<String>,
+        offset: Int = 0,
+        limit: Int = 1000,
+    ): Result<List<ExternalMemoryMessage>> = withContext(Dispatchers.IO) {
+        runCatching {
+            val url = config.supabaseUrl.trimEnd('/')
+            val assistantFilter = if (assistantIds.size == 1) {
+                "assistant_id=eq.${encodeQueryValue(assistantIds.first())}"
+            } else {
+                "or=(" + assistantIds.joinToString(",") {
+                    "assistant_id.eq.${encodeQueryValue(it)}"
+                } + ")"
+            }
+            val query = "select=id,assistant_id,conversation_id,role,content,created_at" +
+                "&$assistantFilter" +
+                "&created_at=gte.${encodeQueryValue(createdAfter)}" +
+                "&order=created_at.asc&id.asc&limit=$limit&offset=$offset"
+            val endpoint = URL("$url/rest/v1/${config.tableName}?$query")
+
+            val connection = (endpoint.openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                setRequestProperty("apikey", config.supabaseKey)
+                setRequestProperty("Authorization", "Bearer ${config.supabaseKey}")
+                setRequestProperty("Accept", "application/json")
+                connectTimeout = 15000
+                readTimeout = 15000
+            }
+
+            val responseCode = connection.responseCode
+            if (responseCode !in 200..299) {
+                val errorBody = connection.errorStream?.bufferedReader()?.readText() ?: "Unknown error"
+                Log.e(TAG, "queryMessagesSince HTTP $responseCode body=$errorBody")
+                throw SupabaseHttpException(responseCode, "Supabase API error ($responseCode): $errorBody")
+            }
+
+            parseMessages(connection.inputStream.bufferedReader().readText())
+        }
+    }
+
+    /**
+     * 按主键 id 批量删除消息行（对账清理用）。只允许删除调用方已明确比对的行。
+     */
+    suspend fun deleteMessagesByIds(ids: List<Long>): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            require(ids.isNotEmpty()) { "ids must not be empty" }
+            val url = config.supabaseUrl.trimEnd('/')
+            val idList = ids.joinToString(",", "in.(", ")")
+            val endpoint = URL("$url/rest/v1/${config.tableName}?id=${URLEncoder.encode(idList, "UTF-8")}")
+
+            val connection = (endpoint.openConnection() as HttpURLConnection).apply {
+                requestMethod = "DELETE"
+                setRequestProperty("apikey", config.supabaseKey)
+                setRequestProperty("Authorization", "Bearer ${config.supabaseKey}")
+                setRequestProperty("Prefer", "return=minimal")
+                connectTimeout = 15000
+                readTimeout = 15000
+            }
+
+            val responseCode = connection.responseCode
+            if (responseCode !in 200..299) {
+                val errorBody = connection.errorStream?.bufferedReader()?.readText() ?: "Unknown error"
+                Log.e(TAG, "deleteMessagesByIds HTTP $responseCode body=$errorBody")
+                throw SupabaseHttpException(responseCode, "Supabase API error ($responseCode): $errorBody")
+            }
+            Log.d(TAG, "Deleted ${ids.size} messages from ${config.tableName}")
+            Unit
+        }
+    }
+
+    /**
      * 向消息表发送 POST（单行 JSON 或 JSON 数组均可），失败抛出带状态码的异常
      */
     private fun postToMessagesTable(body: String) {

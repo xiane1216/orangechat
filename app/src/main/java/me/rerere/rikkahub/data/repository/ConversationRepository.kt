@@ -609,6 +609,65 @@ class ConversationRepository(
     }
 
     /**
+     * 本地聊天快照（对账同步用）。
+     * 与 getBackfillMessages 的区别：包含所有节点的全部消息（含未选中的重新生成变体——
+     * 只要还留在本地就不算被删除，远端对应行应保留），且不做日期过滤。
+     * content 提取规则与实时保存完全一致，保证五元组能对上。
+     */
+    suspend fun getLocalChatSnapshot(): LocalChatSnapshot = withContext(Dispatchers.IO) {
+        val messages = mutableListOf<BackfillMessage>()
+        val conversationAssistants = mutableMapOf<String, String>()
+        val conversationTitles = mutableMapOf<String, String>()
+
+        for (conversationId in conversationDAO.getAllIds()) {
+            val conversation = try {
+                conversationDAO.getConversationById(conversationId) ?: continue
+            } catch (e: Exception) {
+                Log.e(TAG, "getLocalChatSnapshot: failed to get conversation, id=$conversationId", e)
+                continue
+            }
+            val assistantId = conversation.assistantId
+            conversationAssistants[conversationId] = assistantId
+            conversationTitles[conversationId] = conversation.title
+
+            val nodes = try {
+                loadMessageNodes(conversationId)
+            } catch (e: Exception) {
+                Log.e(TAG, "getLocalChatSnapshot: failed to load nodes, conversationId=$conversationId", e)
+                continue
+            }
+
+            for (node in nodes) {
+                for (message in node.messages) {
+                    val role = message.role.name.lowercase()
+                    if (role != "user" && role != "assistant") continue
+                    val content = if (role == "user") {
+                        message.parts.filterIsInstance<UIMessagePart.Text>().joinToString("\n") { it.text }
+                    } else {
+                        message.toText()
+                    }
+                    if (content.isBlank()) continue
+                    messages.add(
+                        BackfillMessage(
+                            assistantId = assistantId,
+                            conversationId = conversationId,
+                            role = role,
+                            content = content,
+                            createdAt = me.rerere.rikkahub.data.service.formatSupabaseTimestamp(message.createdAt),
+                        )
+                    )
+                }
+            }
+        }
+
+        LocalChatSnapshot(
+            messages = messages.sortedBy { it.createdAt },
+            conversationAssistants = conversationAssistants,
+            conversationTitles = conversationTitles,
+        )
+    }
+
+    /**
      * 获取指定日期范围内、可直接补传到外置记忆库（进阶记忆/Supabase）的消息。
      *
      * - 只包含 user / assistant 角色
@@ -678,6 +737,15 @@ data class BackfillMessage(
     val role: String,
     val content: String,
     val createdAt: String,
+)
+
+/**
+ * 本地聊天快照（对账同步用）
+ */
+data class LocalChatSnapshot(
+    val messages: List<BackfillMessage>,
+    val conversationAssistants: Map<String, String>,
+    val conversationTitles: Map<String, String>,
 )
 
 /**
