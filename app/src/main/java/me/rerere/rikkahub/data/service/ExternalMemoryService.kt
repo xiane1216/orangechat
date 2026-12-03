@@ -204,9 +204,10 @@ class ExternalMemoryService(
     /**
      * 按主键 id 批量删除消息行（对账清理用）。只允许删除调用方已明确比对的行。
      */
-    suspend fun deleteMessagesByIds(ids: List<Int>): Result<Unit> = withContext(Dispatchers.IO) {
+    suspend fun deleteMessagesByIds(ids: List<String>): Result<Unit> = withContext(Dispatchers.IO) {
         runCatching {
             require(ids.isNotEmpty()) { "ids must not be empty" }
+            require(ids.none { it.isBlank() || it.contains(',') || it.contains(')') }) { "invalid id" }
             val url = config.supabaseUrl.trimEnd('/')
             val idList = ids.joinToString(",", "in.(", ")")
             val endpoint = URL("$url/rest/v1/${config.tableName}?id=${URLEncoder.encode(idList, "UTF-8")}")
@@ -626,7 +627,7 @@ class ExternalMemoryService(
                 val obj = array.getJSONObject(i)
                 result.add(
                     ExternalMemoryMessage(
-                        id = obj.optInt("id", 0),
+                        id = if (obj.isNull("id")) "" else obj.optString("id", ""),
                         assistantId = obj.optString("assistant_id", ""),
                         conversationId = obj.optString("conversation_id", ""),
                         role = obj.optString("role", ""),
@@ -669,7 +670,8 @@ class ExternalMemoryService(
 }
 
 data class ExternalMemoryMessage(
-    val id: Int = 0,
+    // chat_messages 主键是 uuid 字符串（不是整数）
+    val id: String = "",
     val assistantId: String = "",
     val conversationId: String = "",
     val role: String = "",

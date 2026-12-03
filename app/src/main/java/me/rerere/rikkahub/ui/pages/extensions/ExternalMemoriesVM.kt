@@ -303,7 +303,7 @@ class ExternalMemoriesVM(
                 var skippedDrift = 0
                 for (row in remoteRows) {
                     // 没有主键或没有会话 id 的行无法可靠比对, 一律保留不动
-                    if (row.id <= 0 || row.conversationId.isBlank()) { kept++; continue }
+                    if (row.id.isBlank() || row.conversationId.isBlank()) { kept++; continue }
                     if (row.content.isBlank()) { kept++; continue }
                     val convExists = snapshot.conversationAssistants.containsKey(row.conversationId)
                     if (!convExists) {
