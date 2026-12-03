@@ -204,7 +204,7 @@ class ExternalMemoryService(
     /**
      * 按主键 id 批量删除消息行（对账清理用）。只允许删除调用方已明确比对的行。
      */
-    suspend fun deleteMessagesByIds(ids: List<Long>): Result<Unit> = withContext(Dispatchers.IO) {
+    suspend fun deleteMessagesByIds(ids: List<Int>): Result<Unit> = withContext(Dispatchers.IO) {
         runCatching {
             require(ids.isNotEmpty()) { "ids must not be empty" }
             val url = config.supabaseUrl.trimEnd('/')
