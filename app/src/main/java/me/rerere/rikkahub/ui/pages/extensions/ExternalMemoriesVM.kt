@@ -333,8 +333,10 @@ class ExternalMemoriesVM(
                     remoteExact[k] = (remoteExact[k] ?: 0) + 1
                     remoteFuzzy.add("${r.conversationId}|${r.role}|${r.content}")
                 }
+                // 只补传当前选中的那条；未选中的重新生成变体只用来判定"保留"，不往上传
                 val missing = localMessages.filter { m ->
-                    m.createdAt >= cutoffStart &&
+                    m.selected &&
+                        m.createdAt >= cutoffStart &&
                         (remoteExact[ReconcileKey(m.assistantId, m.conversationId, m.role, m.content, m.createdAt)] ?: 0) == 0 &&
                         !remoteFuzzy.contains("${m.conversationId}|${m.role}|${m.content}")
                 }
@@ -401,26 +403,7 @@ class ExternalMemoriesVM(
                     }
                 } else null
 
-                // 2. 按 id 批量删除
-                var deleted = 0
-                toDelete.map { it.id }.chunked(DELETE_BATCH).forEachIndexed { index, ids ->
-                    _opState.value = ExternalMemoryOpState(
-                        memory.id, ExternalMemoryOpType.Reconcile, running = true,
-                        message = "正在删除 ${deleted + 1}~${deleted + ids.size} / ${toDelete.size} 条…",
-                    )
-                    service.deleteMessagesByIds(ids).getOrElse { e ->
-                        finishOp(
-                            memory.id, ExternalMemoryOpType.Reconcile,
-                            "清理中断：已删 $deleted/${toDelete.size} 条，已删除部分见备份文件：$backupPath\n" +
-                                "错误：${e.message ?: "未知错误"}"
-                        )
-                        return@launch
-                    }
-                    deleted += ids.size
-                    if (index < toDelete.size / DELETE_BATCH) delay(200)
-                }
-
-                // 3. 补传缺失
+                // 2. 先补传缺失（补传失败就不删，避免"删了旧的、新的没上去"）
                 var inserted = 0
                 report.missing.chunked(BATCH_SIZE).forEachIndexed { index, batch ->
                     _opState.value = ExternalMemoryOpState(
@@ -440,12 +423,31 @@ class ExternalMemoriesVM(
                     ).getOrElse { e ->
                         finishOp(
                             memory.id, ExternalMemoryOpType.Reconcile,
-                            "删除已完成（$deleted 条，备份：$backupPath），但补传中断：${e.message ?: "未知错误"}"
+                            "对账中止：补传中断（已补传 $inserted 条），未删除任何内容。错误：${e.message ?: "未知错误"}"
                         )
                         return@launch
                     }
                     inserted += batch.size
                     delay(200)
+                }
+
+                // 3. 补传成功后再按 id 批量删除
+                var deleted = 0
+                toDelete.map { it.id }.chunked(DELETE_BATCH).forEachIndexed { index, ids ->
+                    _opState.value = ExternalMemoryOpState(
+                        memory.id, ExternalMemoryOpType.Reconcile, running = true,
+                        message = "正在删除 ${deleted + 1}~${deleted + ids.size} / ${toDelete.size} 条…",
+                    )
+                    service.deleteMessagesByIds(ids).getOrElse { e ->
+                        finishOp(
+                            memory.id, ExternalMemoryOpType.Reconcile,
+                            "清理中断：已删 $deleted/${toDelete.size} 条，已删除部分见备份文件：$backupPath\n" +
+                                "错误：${e.message ?: "未知错误"}"
+                        )
+                        return@launch
+                    }
+                    deleted += ids.size
+                    if (index < toDelete.size / DELETE_BATCH) delay(200)
                 }
 
                 _reconcileReport.value = null

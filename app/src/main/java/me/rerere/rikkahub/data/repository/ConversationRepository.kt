@@ -619,34 +619,40 @@ class ConversationRepository(
         val conversationAssistants = mutableMapOf<String, String>()
         val conversationTitles = mutableMapOf<String, String>()
 
+        // 严格模式：任何一个会话读不全，整次快照失败（抛异常），由调用方中止对账。
+        // 否则读崩/被跳过的会话会被当成"空会话"或"已删除会话"，远端整段记录被误列入拟删。
         for (conversationId in conversationDAO.getAllIds()) {
             val conversation = try {
-                conversationDAO.getConversationById(conversationId) ?: continue
+                conversationDAO.getConversationById(conversationId)
             } catch (e: Exception) {
-                Log.e(TAG, "getLocalChatSnapshot: failed to get conversation, id=$conversationId", e)
-                continue
-            }
+                throw IllegalStateException("读取会话失败（id=${conversationId.take(8)}）：${e.message}", e)
+            } ?: throw IllegalStateException("会话列表与会话表不一致（id=${conversationId.take(8)}），请稍后重试")
             val assistantId = conversation.assistantId
+            val title = conversation.title.ifBlank { conversationId.take(8) }
+
+            val totalCount = messageNodeDAO.getNodeCountOfConversation(conversationId)
+            val nodes = try {
+                loadMessageNodes(conversationId)
+            } catch (e: Throwable) {
+                throw IllegalStateException("会话「$title」读取消息失败：${e.message}", e)
+            }
+            if (nodes.size != totalCount) {
+                // loadMessageNodes 会跳过超大行/坏页，这里必须发现并中止
+                throw IllegalStateException("会话「$title」有 ${totalCount - nodes.size} 个消息节点读不出来（超大或损坏），为防误删已中止")
+            }
             conversationAssistants[conversationId] = assistantId
             conversationTitles[conversationId] = conversation.title
 
-            val nodes = try {
-                loadMessageNodes(conversationId)
-            } catch (e: Exception) {
-                Log.e(TAG, "getLocalChatSnapshot: failed to load nodes, conversationId=$conversationId", e)
-                continue
-            }
-
             for (node in nodes) {
-                for (message in node.messages) {
+                node.messages.forEachIndexed { index, message ->
                     val role = message.role.name.lowercase()
-                    if (role != "user" && role != "assistant") continue
+                    if (role != "user" && role != "assistant") return@forEachIndexed
                     val content = if (role == "user") {
                         message.parts.filterIsInstance<UIMessagePart.Text>().joinToString("\n") { it.text }
                     } else {
                         message.toText()
                     }
-                    if (content.isBlank()) continue
+                    if (content.isBlank()) return@forEachIndexed
                     messages.add(
                         BackfillMessage(
                             assistantId = assistantId,
@@ -654,6 +660,7 @@ class ConversationRepository(
                             role = role,
                             content = content,
                             createdAt = me.rerere.rikkahub.data.service.formatSupabaseTimestamp(message.createdAt),
+                            selected = index == node.selectIndex,
                         )
                     )
                 }
@@ -737,6 +744,8 @@ data class BackfillMessage(
     val role: String,
     val content: String,
     val createdAt: String,
+    /** 是否是该节点当前选中的那条（对账补传只传选中的，未选中的重新生成变体只用于"保留"判定） */
+    val selected: Boolean = true,
 )
 
 /**

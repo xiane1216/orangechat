@@ -178,7 +178,7 @@ class ExternalMemoryService(
             val query = "select=id,assistant_id,conversation_id,role,content,created_at" +
                 "&$assistantFilter" +
                 "&created_at=gte.${encodeQueryValue(createdAfter)}" +
-                "&order=created_at.asc&id.asc&limit=$limit&offset=$offset"
+                "&order=created_at.asc,id.asc&limit=$limit&offset=$offset"
             val endpoint = URL("$url/rest/v1/${config.tableName}?$query")
 
             val connection = (endpoint.openConnection() as HttpURLConnection).apply {
