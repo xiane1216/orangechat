@@ -636,8 +636,10 @@ class ConversationRepository(
             } catch (e: Throwable) {
                 throw IllegalStateException("会话「$title」读取消息失败：${e.message}", e)
             }
-            if (nodes.size != totalCount) {
-                // loadMessageNodes 会跳过超大行/坏页，这里必须发现并中止
+            if (nodes.size < totalCount) {
+                // loadMessageNodes 会跳过超大行/坏页，读出来的比库里少必须发现并中止；
+                // 反过来 nodes.size > totalCount 只是读取期间有新消息写入（监测提醒/主动消息并发），
+                // 多读出来只会更安全，不能当成错误误报中止
                 throw IllegalStateException("会话「$title」有 ${totalCount - nodes.size} 个消息节点读不出来（超大或损坏），为防误删已中止")
             }
             conversationAssistants[conversationId] = assistantId
