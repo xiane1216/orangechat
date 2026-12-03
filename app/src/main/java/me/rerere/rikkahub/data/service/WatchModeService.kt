@@ -17,9 +17,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ServiceInfo
 import android.os.Build
-import android.os.Handler
 import android.os.IBinder
-import android.os.Looper
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
@@ -32,6 +30,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import java.util.concurrent.ConcurrentHashMap
 import me.rerere.ai.ui.UIMessagePart
 import me.rerere.rikkahub.DEVICE_EVENT_NOTIFICATION_CHANNEL_ID
 import me.rerere.rikkahub.R
@@ -49,10 +48,13 @@ private const val TAG = "WatchModeService"
 /**
  * 监测模式独立前台服务（与激进模式的 DeviceEventAiTriggerService 完全分开，互不影响）：
  * - 每 3 秒轮询 UsageStatsManager.queryEvents 检测前台应用变化
+ * - 只有相对上一状态的"前台变化"才算一次打开：同一包名的重复前台事件
+ *   （应用内新开 Activity / 轮询窗口重叠重报）不算重新打开，防止停留时反复触发
  * - 名单内应用被打开后开始 5 秒停留确认，期间切走/熄屏/回桌面则取消
  * - 确认停留后检查双重条件，都满足才触发：
- *   1) 距上次提醒至少 5 分钟（绝对冷却）
- *   2) 触发过后曾连续离开该应用超过 3 分钟（短暂切走回消息不算"重新打开"）
+ *   1) 距上次提醒至少 10 分钟（绝对冷却，与设置页文案一致）
+ *   2) 上次触发之后曾真正离开过该应用（切走/熄屏）且离开超过 3 分钟
+ *      （一直停在应用里刷 → 永不重复提醒）
  *   "[监测提醒] 宝宝打开了「X」。" —— 走正常聊天 sendMessage 链路：
  *   消息留痕进历史、AI 自动回复、App 不在前台时回复完成发系统通知，全程不跳转界面
  */
@@ -63,8 +65,8 @@ class WatchModeService : Service(), KoinComponent {
         private const val POLL_INTERVAL_MS = 3000L
         // 应用需稳定停留多久才触发
         private const val WATCH_STABLE_MS = 5_000L
-        // 同一应用的绝对冷却（两次提醒最短间隔）
-        private const val WATCH_COOLDOWN_MS = 5 * 60_000L
+        // 同一应用的绝对冷却（两次提醒最短间隔，与设置页"10 分钟"文案一致）
+        private const val WATCH_COOLDOWN_MS = 10 * 60_000L
         // 触发过后，需要连续离开该应用这么久才允许再次提醒（短暂切走不算重新打开）
         private const val WATCH_REARM_MS = 3 * 60_000L
 
@@ -106,7 +108,6 @@ class WatchModeService : Service(), KoinComponent {
     private val conversationRepository: ConversationRepository by inject()
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val mainHandler = Handler(Looper.getMainLooper())
 
     private var screenReceiver: BroadcastReceiver? = null
     private var pollJob: Job? = null
@@ -117,13 +118,15 @@ class WatchModeService : Service(), KoinComponent {
     private var lastPollTimeMs: Long = 0L
 
     // 当前停留确认中的候选应用（打开后还没满 5 秒）
+    @Volatile
     private var watchCandidatePkg: String? = null
     private var watchStableJob: Job? = null
 
-    // 每个应用上次触发提醒的时间（内存态：服务被杀重建最多多提醒一次）
-    private val watchLastTriggerAt = mutableMapOf<String, Long>()
+    // 每个应用上次触发提醒的时间（内存态：服务被杀重建最多多提醒一次）。
+    // 熄屏广播在主线程回调、轮询在 IO 线程读写，用 ConcurrentHashMap 保证长跑安全
+    private val watchLastTriggerAt = ConcurrentHashMap<String, Long>()
     // 每个应用最近一次离开前台的时间（用于"离开超过 3 分钟才重新武装"）
-    private val watchLeftAt = mutableMapOf<String, Long>()
+    private val watchLeftAt = ConcurrentHashMap<String, Long>()
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -137,6 +140,9 @@ class WatchModeService : Service(), KoinComponent {
                         cancelWatchCandidate()
                         // 熄屏也算离开：从熄屏时刻开始计"离开时长"
                         lastForegroundPackage?.let { watchLeftAt[it] = System.currentTimeMillis() }
+                        // 清掉前台状态：解锁后回到同一个应用也走一次"打开"流程
+                        // （是否提醒仍由冷却 + 离开时长把关）
+                        lastForegroundPackage = null
                     }
                 }
             }
@@ -179,38 +185,44 @@ class WatchModeService : Service(), KoinComponent {
         pollJob = serviceScope.launch {
             lastPollTimeMs = System.currentTimeMillis()
             while (true) {
+                val now = System.currentTimeMillis()
+                val windowStart = lastPollTimeMs - 5000
+                // 先推进窗口游标：本轮即使抛异常，下一轮的扫描窗也不会越拖越大
+                lastPollTimeMs = now
                 try {
-                    val now = System.currentTimeMillis()
                     val usm = getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager
                     if (usm != null) {
-                        val events = usm.queryEvents(lastPollTimeMs - 5000, now)
+                        val events = usm.queryEvents(windowStart, now)
                         val event = UsageEvents.Event()
-                        var detectedForeground: String? = null
-
+                        // 按时间顺序把事件流当状态机：只有相对上一状态的"前台变化"才算一次打开。
+                        // 同包名的重复 MOVE_TO_FOREGROUND（应用内新开 Activity / 窗口重叠重报）
+                        // 不算重新打开——否则停留在应用里刷也会被反复当成"刚打开"
+                        var fg = lastForegroundPackage
+                        var changedTo: String? = null
                         while (events.hasNextEvent()) {
                             events.getNextEvent(event)
-                            if (event.eventType == UsageEvents.Event.MOVE_TO_FOREGROUND) {
-                                detectedForeground = event.packageName
+                            if (event.eventType == UsageEvents.Event.MOVE_TO_FOREGROUND && event.packageName != fg) {
+                                fg = event.packageName
+                                changedTo = event.packageName
                             }
                         }
-
-                        if (detectedForeground != null && detectedForeground != lastForegroundPackage) {
-                            lastForegroundPackage = detectedForeground
+                        if (fg != lastForegroundPackage) {
+                            lastForegroundPackage = fg
                         }
-
-                        // 每轮读一次设置：UI/AI 工具改了名单后无需重启服务即可生效
-                        val setting = runCatching {
-                            settingsStore.settingsFlowRaw.first().proactiveMessageSetting
-                        }.getOrNull()
-                        if (setting != null && detectedForeground != null) {
-                            handleForegroundChange(
-                                pkg = detectedForeground,
-                                watchEnabled = setting.watchModeEnabled,
-                                watchPackages = setting.watchPackages,
-                            )
+                        if (changedTo != null) {
+                            // 每轮读一次设置：UI/AI 工具改了名单后无需重启服务即可生效
+                            val setting = runCatching {
+                                settingsStore.settingsFlowRaw.first().proactiveMessageSetting
+                            }.getOrNull()
+                            if (setting != null) {
+                                handleForegroundChange(
+                                    pkg = changedTo,
+                                    watchEnabled = setting.watchModeEnabled,
+                                    watchPackages = setting.watchPackages,
+                                )
+                            }
                         }
                     }
-                    lastPollTimeMs = now
                 } catch (e: Exception) {
                     Log.w(TAG, "App poll error", e)
                 }
@@ -239,16 +251,14 @@ class WatchModeService : Service(), KoinComponent {
     }
 
     /**
-     * 前台应用变化时刷新监测候选。只盯"打开"：
+     * 真正的前台应用变化时刷新监测候选。只盯"打开"：
      * 名单内应用进入前台后开始 5 秒停留确认，期间切走/熄屏/回桌面则取消。
-     * pkg 为 null 表示本轮轮询没有前台变化，不动候选。
      */
     private fun handleForegroundChange(
-        pkg: String?,
+        pkg: String,
         watchEnabled: Boolean,
         watchPackages: List<String>,
     ) {
-        if (pkg == null) return
         val now = System.currentTimeMillis()
         // 前台切到 pkg：其余名单应用都记一次"离开"，离开时长从这里起算
         watchPackages.forEach { a -> if (a != pkg) watchLeftAt[a] = now }
@@ -293,14 +303,20 @@ class WatchModeService : Service(), KoinComponent {
                 return
             }
             val now = System.currentTimeMillis()
-            // 双重条件：绝对冷却 + 触发过后需真正离开过（>3 分钟）才重新提醒
+            // 双重条件：绝对冷却 + 上次触发后必须真正离开过（>3 分钟）才重新提醒
             val last = watchLastTriggerAt[pkg] ?: 0L
             if (now - last < WATCH_COOLDOWN_MS) {
                 Log.d(TAG, "Watch cooldown, skip $pkg (${(now - last) / 1000}s since last)")
                 return
             }
             if (last > 0L) {
+                // leftAt 只在切走/熄屏时更新：一直停留在应用里时 leftAt <= last（从未离开），
+                // 直接不提醒——这是"刷同一个应用隔几分钟又提醒"的关键防线
                 val leftAt = watchLeftAt[pkg] ?: 0L
+                if (leftAt <= last) {
+                    Log.d(TAG, "Watch never left since last trigger, skip $pkg")
+                    return
+                }
                 val awayFor = now - leftAt
                 if (awayFor < WATCH_REARM_MS) {
                     Log.d(TAG, "Watch not rearmed, skip $pkg (away ${(awayFor / 1000)}s < ${WATCH_REARM_MS / 1000}s)")
