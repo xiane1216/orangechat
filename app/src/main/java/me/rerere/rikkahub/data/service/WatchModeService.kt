@@ -30,7 +30,13 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import androidx.work.CoroutineWorker
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.WorkerParameters
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.TimeUnit
 import me.rerere.ai.ui.UIMessagePart
 import me.rerere.rikkahub.DEVICE_EVENT_NOTIFICATION_CHANNEL_ID
 import me.rerere.rikkahub.R
@@ -69,6 +75,17 @@ class WatchModeService : Service(), KoinComponent {
         private const val WATCH_COOLDOWN_MS = 10 * 60_000L
         // 触发过后，需要连续离开该应用这么久才允许再次提醒（短暂切走不算重新打开）
         private const val WATCH_REARM_MS = 3 * 60_000L
+        // 服务重启后回看多久的事件来恢复"当前前台"感知
+        private const val CATCH_UP_LOOKBACK_MS = 60 * 60_000L
+        // 状态持久化文件与键
+        private const val STATE_PREFS = "watch_mode_state"
+        private const val PREF_WATERMARK = "eventWatermark"
+        private const val WATCHDOG_WORK_NAME = "watch_mode_watchdog"
+
+        // 服务是否存活（看门狗判断用）
+        @Volatile
+        var isRunning = false
+            private set
 
         fun startIfEnabled(context: Context) {
             try {
@@ -95,11 +112,27 @@ class WatchModeService : Service(), KoinComponent {
 
         fun stop(context: Context) {
             try {
+                // 用户主动关闭监测: 连看门狗一起取消, 否则 15 分钟后又被拉起来
+                runCatching { WorkManager.getInstance(context).cancelUniqueWork(WATCHDOG_WORK_NAME) }
                 context.stopService(Intent(context, WatchModeService::class.java))
                 Log.d(TAG, "stop: service stopped")
             } catch (e: Exception) {
                 Log.e(TAG, "stop: failed", e)
             }
+        }
+
+        /**
+         * 看门狗: 15 分钟周期检查服务是否存活, 被系统杀了就重新拉起。
+         * WorkManager 任务独立于进程存活, 服务 onCreate 时注册(KEEP), 用户关闭监测时取消。
+         */
+        fun scheduleWatchdog(context: Context) {
+            runCatching {
+                WorkManager.getInstance(context).enqueueUniquePeriodicWork(
+                    WATCHDOG_WORK_NAME,
+                    ExistingPeriodicWorkPolicy.KEEP,
+                    PeriodicWorkRequestBuilder<WatchModeWatchdogWorker>(15, TimeUnit.MINUTES).build()
+                )
+            }.onFailure { Log.e(TAG, "scheduleWatchdog failed", it) }
         }
     }
 
@@ -122,16 +155,53 @@ class WatchModeService : Service(), KoinComponent {
     private var watchCandidatePkg: String? = null
     private var watchStableJob: Job? = null
 
-    // 每个应用上次触发提醒的时间（内存态：服务被杀重建最多多提醒一次）。
-    // 熄屏广播在主线程回调、轮询在 IO 线程读写，用 ConcurrentHashMap 保证长跑安全
+    // 每个应用上次触发提醒的时间 / 最近一次离开前台的时间。
+    // 熄屏广播在主线程回调、轮询在 IO 线程读写，用 ConcurrentHashMap 保证长跑安全；
+    // 同时持久化到 SharedPreferences，服务被系统杀掉重建后冷却/离开状态不丢
     private val watchLastTriggerAt = ConcurrentHashMap<String, Long>()
-    // 每个应用最近一次离开前台的时间（用于"离开超过 3 分钟才重新武装"）
     private val watchLeftAt = ConcurrentHashMap<String, Long>()
+
+    // 已处理事件的时间水位线：只处理比它新的事件。
+    // 熄屏后轮询窗口重叠会把熄屏前的旧事件重报一次，没有水位线会错误"复活"前台状态
+    @Volatile
+    private var eventWatermark = 0L
+
+    private val statePrefs by lazy {
+        getSharedPreferences(STATE_PREFS, Context.MODE_PRIVATE)
+    }
+
+    private fun loadPersistedState() {
+        runCatching {
+            statePrefs.all.forEach { (key, value) ->
+                val ts = value as? Long ?: return@forEach
+                when {
+                    key.startsWith("lastTrigger.") ->
+                        watchLastTriggerAt[key.removePrefix("lastTrigger.")] = ts
+                    key.startsWith("leftAt.") ->
+                        watchLeftAt[key.removePrefix("leftAt.")] = ts
+                }
+            }
+            eventWatermark = statePrefs.getLong(PREF_WATERMARK, 0L)
+            Log.d(TAG, "Restored state: triggers=${watchLastTriggerAt.size}, lefts=${watchLeftAt.size}, watermark=$eventWatermark")
+        }.onFailure { Log.w(TAG, "loadPersistedState failed", it) }
+    }
+
+    private fun persistTrigger(pkg: String, ts: Long) {
+        statePrefs.edit().putLong("lastTrigger.$pkg", ts).apply()
+    }
+
+    private fun persistLeft(pkg: String, ts: Long) {
+        statePrefs.edit().putLong("leftAt.$pkg", ts).apply()
+    }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onCreate() {
         super.onCreate()
+        isRunning = true
+        // 看门狗: WorkManager 任务独立于进程, 服务被杀后 15 分钟内拉起
+        scheduleWatchdog(this)
+        loadPersistedState()
         try {
             // 熄屏后不存在"停留"一说，注册锁屏广播用于取消未确认的候选
             val receiver = object : BroadcastReceiver() {
@@ -139,7 +209,10 @@ class WatchModeService : Service(), KoinComponent {
                     if (intent?.action == Intent.ACTION_SCREEN_OFF) {
                         cancelWatchCandidate()
                         // 熄屏也算离开：从熄屏时刻开始计"离开时长"
-                        lastForegroundPackage?.let { watchLeftAt[it] = System.currentTimeMillis() }
+                        lastForegroundPackage?.let {
+                            watchLeftAt[it] = System.currentTimeMillis()
+                            persistLeft(it, watchLeftAt[it]!!)
+                        }
                         // 清掉前台状态：解锁后回到同一个应用也走一次"打开"流程
                         // （是否提醒仍由冷却 + 离开时长把关）
                         lastForegroundPackage = null
@@ -168,6 +241,7 @@ class WatchModeService : Service(), KoinComponent {
 
     override fun onDestroy() {
         super.onDestroy()
+        isRunning = false
         try {
             screenReceiver?.let { runCatching { unregisterReceiver(it) } }
             screenReceiver = null
@@ -184,6 +258,45 @@ class WatchModeService : Service(), KoinComponent {
     private fun startPolling() {
         pollJob = serviceScope.launch {
             lastPollTimeMs = System.currentTimeMillis()
+
+            // 重启盲区修复: 服务被系统杀掉后(看门狗/START_STICKY)复活时, 轮询只看"新增前台事件",
+            // 不知道复活那一刻前台是谁——如果复活发生在用户已进入名单应用之后, 只要用户不切走就永远不触发。
+            // 这里回看最近 1 小时事件取最后一条前台事件当作"当前前台", 是名单内应用就走正常的
+            // 5 秒确认 + 冷却/离开检查(状态已从持久化恢复, 不会多提醒)
+            runCatching {
+                val usm = getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager
+                if (usm != null) {
+                    val now0 = System.currentTimeMillis()
+                    val events = usm.queryEvents(now0 - CATCH_UP_LOOKBACK_MS, now0)
+                    val ev = UsageEvents.Event()
+                    var fg: String? = null
+                    while (events.hasNextEvent()) {
+                        events.getNextEvent(ev)
+                        if (ev.eventType == UsageEvents.Event.MOVE_TO_FOREGROUND) fg = ev.packageName
+                    }
+                    // 熄屏中不存在"正在前台"
+                    val pm = getSystemService(Context.POWER_SERVICE) as? android.os.PowerManager
+                    if (pm?.isInteractive != true) fg = null
+                    if (fg != null) {
+                        val setting = runCatching {
+                            settingsStore.settingsFlowRaw.first().proactiveMessageSetting
+                        }.getOrNull()
+                        if (setting != null) {
+                            handleForegroundChange(
+                                pkg = fg,
+                                watchEnabled = setting.watchModeEnabled,
+                                watchPackages = setting.watchPackages,
+                            )
+                        }
+                    }
+                    // 水位线只追到"现在": 历史事件已由上面的追赶消化, 不再重复处理
+                    eventWatermark = now0
+                    statePrefs.edit().putLong(PREF_WATERMARK, now0).apply()
+                    lastPollTimeMs = now0
+                    Log.d(TAG, "Catch-up done: foreground=$fg")
+                }
+            }.onFailure { Log.w(TAG, "Catch-up failed, fallback to normal polling", it) }
+
             while (true) {
                 val now = System.currentTimeMillis()
                 val windowStart = lastPollTimeMs - 5000
@@ -199,12 +312,20 @@ class WatchModeService : Service(), KoinComponent {
                         // 不算重新打开——否则停留在应用里刷也会被反复当成"刚打开"
                         var fg = lastForegroundPackage
                         var changedTo: String? = null
+                        var maxTs = eventWatermark
                         while (events.hasNextEvent()) {
                             events.getNextEvent(event)
+                            if (event.timeStamp > maxTs) maxTs = event.timeStamp
+                            // 水位线之前的事件已处理过, 跳过(防熄屏后窗口重叠重报复活前台状态)
+                            if (event.timeStamp <= eventWatermark) continue
                             if (event.eventType == UsageEvents.Event.MOVE_TO_FOREGROUND && event.packageName != fg) {
                                 fg = event.packageName
                                 changedTo = event.packageName
                             }
+                        }
+                        if (maxTs > eventWatermark) {
+                            eventWatermark = maxTs
+                            statePrefs.edit().putLong(PREF_WATERMARK, maxTs).apply()
                         }
                         if (fg != lastForegroundPackage) {
                             lastForegroundPackage = fg
@@ -261,7 +382,12 @@ class WatchModeService : Service(), KoinComponent {
     ) {
         val now = System.currentTimeMillis()
         // 前台切到 pkg：其余名单应用都记一次"离开"，离开时长从这里起算
-        watchPackages.forEach { a -> if (a != pkg) watchLeftAt[a] = now }
+        watchPackages.forEach { a ->
+            if (a != pkg) {
+                watchLeftAt[a] = now
+                persistLeft(a, now)
+            }
+        }
         val inList = watchEnabled &&
             watchPackages.contains(pkg) &&
             pkg != packageName && // 自己（AI 回复时切屏）不监测
@@ -324,6 +450,7 @@ class WatchModeService : Service(), KoinComponent {
                 }
             }
             watchLastTriggerAt[pkg] = now
+            persistTrigger(pkg, now)
             val appName = getAppName(pkg)
             Log.d(TAG, "Watch trigger: $pkg ($appName)")
 
@@ -382,5 +509,36 @@ class WatchModeService : Service(), KoinComponent {
             .setOnlyAlertOnce(true)
             .setPriority(NotificationCompat.PRIORITY_MIN)
             .build()
+    }
+}
+
+/**
+ * 监测模式看门狗: 15 分钟周期检查服务是否存活, 被系统杀了就重新拉起。
+ * 只在监测开关仍是开启状态时拉起; 用户在设置页关闭时 stop() 会连同取消本任务。
+ */
+class WatchModeWatchdogWorker(
+    appContext: Context,
+    params: WorkerParameters,
+) : CoroutineWorker(appContext, params) {
+
+    override suspend fun doWork(): Result {
+        return try {
+            val settingsStore = GlobalContext.get().get<SettingsStore>()
+            val enabled = runCatching {
+                settingsStore.settingsFlowRaw.first().proactiveMessageSetting.watchModeEnabled
+            }.getOrDefault(false)
+            if (enabled && !WatchModeService.isRunning) {
+                Log.i("WatchModeWatchdog", "Service not running, restarting")
+                ContextCompat.startForegroundService(
+                    applicationContext,
+                    Intent(applicationContext, WatchModeService::class.java)
+                )
+            }
+            Result.success()
+        } catch (e: Exception) {
+            // 下个周期还会再查, 不 retry 轰炸
+            Log.w("WatchModeWatchdog", "watchdog check failed", e)
+            Result.success()
+        }
     }
 }
