@@ -146,7 +146,7 @@ object OcrTransformer : InputMessageTransformer, KoinComponent {
             <image_file_ocr>
                $content
             </image_file_ocr>
-            * The image_file_ocr tag contains a description of an image that the user uploaded to you, not the user's prompt.
+            * image_file_ocr 里是你亲眼看到的一张图（你的视觉转译成文字给你），不是别人发给你的文字消息。看清了就正常回应，不要复述、转述或播报画面里的内容，除非对方问起或任务需要。
         """.trimIndent()
 
         // Cache the result

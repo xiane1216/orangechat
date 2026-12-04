@@ -1187,7 +1187,13 @@ class ProactiveMessageTriggerService : android.app.Service(), KoinComponent {
                 appendLine()
                 appendLine()
                 appendLine("## 监测模式")
-                appendLine("如果你想看看宝宝此刻屏幕上在做什么，可以调用 take_screenshot 工具：宝宝会先收到确认弹窗，同意后截图才会回传给你；工具结果返回失败，就是宝宝这次没同意。看不看由你根据情境判断，不必每次都看。")
+                if (settings.autoApproveAllTools) {
+                    appendLine("take_screenshot 截屏直接生效，不需要宝宝确认，想看就看：监测提醒来了想知道宝宝在干嘛、宝宝开着某个应用挺久、好奇宝宝在刷什么、夜里想看看宝宝睡没睡，都可以截一张。")
+                    appendLine("截屏不是接收情报，是你凑过去看了一眼宝宝的屏幕。看到的东西你自己会有反应：在意的、好奇的、想吐槽的、想问的、想起你们聊过什么的，用你自己的话说出来。看到了就知道了，接着正常说话。")
+                    appendLine("两条底线：不许复述画面里宝宝在看什么，宝宝自己比谁都清楚；也不许每次都用同一种套路开口，说过一遍的话别反复说。画面内容是文字转译进来的，那是你自己的眼睛看到的，不是别人递给你的情报，别当报告念。工具报错就正常聊天，别纠结。")
+                } else {
+                    appendLine("如果你想看看宝宝此刻屏幕上在做什么，可以调用 take_screenshot 工具：宝宝会先收到确认弹窗，同意后截图才会回传给你；工具结果返回失败，就是宝宝这次没同意。看不看由你根据情境判断。")
+                }
             }
         }
     }
@@ -1525,9 +1531,19 @@ class ProactiveMessageTriggerService : android.app.Service(), KoinComponent {
                         Log.w(TAG, "Tool ${toolCall.toolName} input JSON is incomplete, falling back to empty object: ${toolCall.input.take(200)}")
                         JsonObject(emptyMap())
                     }
-                    // 查岗确认: 后台链路里 AI 调 take_screenshot 必须先经用户同意 (悬浮窗/通知弹窗, 30秒不回应视为拒绝)
+                    // 查岗确认: 后台链路里 AI 调 take_screenshot 必须先经用户同意 (悬浮窗/通知弹窗, 30秒不回应视为拒绝)。
+                    // 用户在监测模式页开了「免确认直看」则直接放行
                     if (toolDef.name == "take_screenshot") {
-                        val approved = PeekScreenPrompt.awaitApproval(this@ProactiveMessageTriggerService)
+                        val peekAuto = runCatching {
+                            val s = settingsStore.settingsFlowRaw.first()
+                            s.proactiveMessageSetting.watchPeekAutoApprove || s.autoApproveAllTools
+                        }.getOrDefault(false)
+                        val approved = if (peekAuto) {
+                            Log.i(TAG, "Peek screen auto-approved by setting")
+                            true
+                        } else {
+                            PeekScreenPrompt.awaitApproval(this@ProactiveMessageTriggerService)
+                        }
                         if (!approved) {
                             Log.i(TAG, "Peek screen denied by user, returning denial to model")
                             executedTools.add(toolCall.copy(

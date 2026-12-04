@@ -971,7 +971,14 @@ addAll(localTools.getTools(assistant.localTools, me.rerere.rikkahub.data.ai.tool
                         me.rerere.rikkahub.data.ai.tools.LocalToolOption.ScreenAutomation !in assistant.localTools &&
                         me.rerere.rikkahub.data.ai.tools.SystemToolOption.Screenshot !in systemToolsOptions
                     ) {
-                        add(me.rerere.rikkahub.data.ai.tools.local.takeScreenshotTool(context))
+                        val peekTool = me.rerere.rikkahub.data.ai.tools.local.takeScreenshotTool(context)
+                        // 「免确认直看」开启: 后台查岗/聊天里的截屏都不再等审批
+                        // (否则监测提醒在后台生成时截屏会停在 Pending, 她不在 App 里就永远批不了)
+                        add(
+                            if (settings.proactiveMessageSetting.watchPeekAutoApprove) {
+                                peekTool.copy(needsApproval = false)
+                            } else peekTool
+                        )
                     }
                     addAll(createWorkspaceToolsIfReady(assistant.workspaceId?.toString(), conversation.workspaceCwd))
                     if (assistant.enabledSkills.isNotEmpty()) {

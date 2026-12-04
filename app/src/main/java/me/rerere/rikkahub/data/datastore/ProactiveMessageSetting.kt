@@ -31,4 +31,6 @@ data class ProactiveMessageSetting(
     val watchModeEnabled: Boolean = false,
     // 监测名单（包名列表，上限 10 个，UI 和 AI 工具共同维护）
     val watchPackages: List<String> = emptyList(),
+    // 查岗免确认：开启后 AI 调 take_screenshot 直接执行，不弹确认框（所有场景生效）
+    val watchPeekAutoApprove: Boolean = false,
 )
