@@ -448,7 +448,7 @@ internal fun GuardMiniButton(text: String, filled: Boolean = true, onClick: () -
     }
 }
 
-// 页面内轻量输入框: 小标签 + 底线输入 + 帮助/错误文字
+// 页面内轻量输入框: 小标签 + 底线输入 + 帮助/错误文字 (lines>1 时多行)
 @Composable
 internal fun GuardTextField(
     label: String,
@@ -458,6 +458,7 @@ internal fun GuardTextField(
     isError: Boolean = false,
     errorText: String? = null,
     number: Boolean = false,
+    lines: Int = 1,
     modifier: Modifier = Modifier,
 ) {
     val palette = guardPalette()
@@ -473,7 +474,8 @@ internal fun GuardTextField(
         BasicTextField(
             value = value,
             onValueChange = onValueChange,
-            singleLine = true,
+            singleLine = lines <= 1,
+            maxLines = if (lines <= 1) 1 else lines,
             textStyle = MaterialTheme.typography.bodyLarge.copy(color = cs.onSurface),
             keyboardOptions = KeyboardOptions(keyboardType = if (number) KeyboardType.Number else KeyboardType.Text),
             modifier = Modifier

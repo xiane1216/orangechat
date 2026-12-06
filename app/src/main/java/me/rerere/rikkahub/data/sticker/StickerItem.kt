@@ -33,7 +33,10 @@ enum class StickerCategory {
  *
  * @param id       唯一 id，格式 "st_" + 短 uuid
  * @param label    标签，2~6 个字左右，全局唯一；发送标记 [STICKER:标签] 用它来索引
- * @param meaning  一句话含义（什么时候用/什么情绪），注入给 AI 的清单和识图结果都用它
+ * @param meaning  含义（什么时候用/什么情绪），以发送者第一人称书写：
+ *                 BABY/HIS 用这一个；SHARED 表示"宝宝版"含义
+ * @param meaningOther 仅 SHARED 用：爸爸版含义（AI 注入清单时优先用它）
+ * @param originalText 图上文字逐字照抄（保留标点换行，不改写）；图上无文字则为空
  * @param category 归属（宝宝的/爸爸的/共用的）
  * @param filePath 图片的本地绝对路径（存放在 filesDir/stickers/ 下），
  *                 消息里的 Image part url 为 "file://$filePath"
@@ -44,6 +47,8 @@ data class StickerItem(
     val id: String,
     val label: String,
     val meaning: String = "",
+    val meaningOther: String = "",
+    val originalText: String = "",
     val category: StickerCategory = StickerCategory.SHARED,
     val filePath: String,
     val createdAt: Long = 0L,
@@ -54,4 +59,11 @@ data class StickerItem(
     /** AI 能否使用这张表情包（HIS / SHARED 可用，BABY 不可） */
     val usableByAi: Boolean
         get() = category == StickerCategory.HIS || category == StickerCategory.SHARED
+
+    /**
+     * AI 视角（爸爸）该看到的含义：SHARED 取爸爸版（meaningOther），其余取 meaning。
+     * 爸爸版缺失时回退通用含义。
+     */
+    val meaningForAi: String
+        get() = if (category == StickerCategory.SHARED && meaningOther.isNotBlank()) meaningOther else meaning
 }

@@ -140,9 +140,9 @@ class StickerLibraryRepository(
     /**
      * 添加表情包。
      *
-     * @param imageUri 图片来源（content:// 或 file://）
-     * @param autoRecognize 是否自动识图生成 label/meaning（用的是识图模型 + 专用识别提示词；
-     *        识别失败不阻塞添加，label 返回空串由调用方引导手动填写）
+     * 识别按分类选视角：BABY 用宝宝版提示词；HIS 用爸爸版；SHARED 两个视角各跑一次
+     * （meaning=宝宝版，meaningOther=爸爸版），原文取第一个非空结果。
+     * 识别失败不阻塞添加，label 返回空串由调用方引导手动填写。
      */
     suspend fun add(
         category: StickerCategory,
@@ -153,9 +153,34 @@ class StickerLibraryRepository(
         val file = copyImageIntoStickerDir(id, imageUri)
         val imageUrl = "file://${file.absolutePath}"
 
-        var (label, meaning) = if (autoRecognize) {
-            recognizeSticker(imageUrl) ?: ("" to "")
-        } else ("" to "")
+        var label = ""
+        var meaning = ""
+        var meaningOther = ""
+        var original = ""
+        if (autoRecognize) {
+            when (category) {
+                StickerCategory.BABY -> {
+                    recognizeSticker(imageUrl, PROMPT_BABY)?.let {
+                        label = it.label; meaning = it.meaning; original = it.originalText
+                    }
+                }
+                StickerCategory.HIS -> {
+                    recognizeSticker(imageUrl, PROMPT_DADDY)?.let {
+                        label = it.label; meaning = it.meaning; original = it.originalText
+                    }
+                }
+                StickerCategory.SHARED -> {
+                    recognizeSticker(imageUrl, PROMPT_BABY)?.let {
+                        label = it.label; meaning = it.meaning; original = it.originalText
+                    }
+                    recognizeSticker(imageUrl, PROMPT_DADDY)?.let {
+                        meaningOther = it.meaning
+                        if (label.isBlank()) { label = it.label; meaning = it.meaning }
+                        if (original.isBlank()) original = it.originalText
+                    }
+                }
+            }
+        }
 
         val current = items()
         label = sanitizeLabel(label).ifBlank { "" }
@@ -165,6 +190,8 @@ class StickerLibraryRepository(
             id = id,
             label = label,
             meaning = sanitizeMeaning(meaning),
+            meaningOther = sanitizeMeaning(meaningOther),
+            originalText = sanitizeOriginal(original),
             category = category,
             filePath = file.absolutePath,
             createdAt = System.currentTimeMillis(),
@@ -173,11 +200,56 @@ class StickerLibraryRepository(
         item
     }
 
-    /** 更新表情包（label/meaning/category）；label 重复时自动加后缀保证全局唯一 */
+    /**
+     * 重新识别一张已有表情包（管理页"重新识别"按钮用）。
+     * 按它当前分类跑对应视角（SHARED 跑双视角），返回填好的字段；失败返回 null。
+     */
+    suspend fun recognizeForEdit(item: StickerItem): StickerItem? = withContext(Dispatchers.IO) {
+        val imageUrl = item.imageUrl
+        var result: StickerItem? = null
+        when (item.category) {
+            StickerCategory.BABY -> {
+                recognizeSticker(imageUrl, PROMPT_BABY)?.let {
+                    result = item.copy(label = sanitizeLabel(it.label), meaning = sanitizeMeaning(it.meaning), originalText = sanitizeOriginal(it.originalText))
+                }
+            }
+            StickerCategory.HIS -> {
+                recognizeSticker(imageUrl, PROMPT_DADDY)?.let {
+                    result = item.copy(label = sanitizeLabel(it.label), meaning = sanitizeMeaning(it.meaning), originalText = sanitizeOriginal(it.originalText))
+                }
+            }
+            StickerCategory.SHARED -> {
+                val baby = recognizeSticker(imageUrl, PROMPT_BABY)
+                val daddy = recognizeSticker(imageUrl, PROMPT_DADDY)
+                if (baby != null || daddy != null) {
+                    result = item.copy(
+                        label = sanitizeLabel(baby?.label ?: daddy?.label ?: ""),
+                        meaning = sanitizeMeaning(baby?.meaning ?: ""),
+                        meaningOther = sanitizeMeaning(daddy?.meaning ?: ""),
+                        originalText = sanitizeOriginal(baby?.originalText ?: daddy?.originalText ?: ""),
+                    )
+                }
+            }
+        }
+        // 标签唯一化（排除自己）
+        result?.let { r ->
+            val label = uniqueLabel(sanitizeLabel(r.label), items().filterNot { it.id == r.id })
+            r.copy(label = label)
+        }
+    }
+
+    /** 更新表情包（label/meaning/meaningOther/originalText/category）；label 重复时自动加后缀保证全局唯一 */
     suspend fun update(item: StickerItem) = withContext(Dispatchers.IO) {
         val current = items().filterNot { it.id == item.id }
         val label = uniqueLabel(sanitizeLabel(item.label), current)
-        saveItems(current + item.copy(label = label, meaning = sanitizeMeaning(item.meaning)))
+        saveItems(
+            current + item.copy(
+                label = label,
+                meaning = sanitizeMeaning(item.meaning),
+                meaningOther = sanitizeMeaning(item.meaningOther),
+                originalText = sanitizeOriginal(item.originalText),
+            )
+        )
     }
 
     /** 删除表情包（连同图片文件） */
@@ -198,7 +270,8 @@ class StickerLibraryRepository(
             appendLine("## 表情包")
             appendLine("你和宝宝聊天时可以发表情包。你的表情包清单（标签|什么时候用）：")
             usable.forEach { item ->
-                val meaning = item.meaning.takeIf { it.isNotBlank() } ?: "没有备注"
+                // SHARED 用爸爸版含义（meaningForAi），其余用通用含义
+                val meaning = item.meaningForAi.takeIf { it.isNotBlank() } ?: "没有备注"
                 appendLine("- ${item.label}|$meaning")
             }
             appendLine("用法：想发表情包时，在回复的最末尾另起一行单独写 [STICKER:标签]，标签必须从上面清单里选，一次最多一个。")
@@ -239,7 +312,11 @@ class StickerLibraryRepository(
                 sticker != null -> "[宝宝发来表情包:${sticker.label}]"
                 else -> "[宝宝发来一张表情包]"
             }
-            else -> sticker?.let { "[你发送了表情包:${it.label}]" } ?: "[你发送了一张表情包]"
+            // AI 自己发的: SHARED 走爸爸版含义
+            else -> sticker?.let { s ->
+                val m = s.meaningForAi
+                if (m.isNotBlank()) "[你发送了表情包:${s.label}（$m）]" else "[你发送了表情包:${s.label}]"
+            } ?: "[你发送了一张表情包]"
         }
     }
 
@@ -273,7 +350,11 @@ class StickerLibraryRepository(
         raw.trim().removePrefix(STICKER_MARKER_PREFIX).removeSuffix("]").replace(Regex("[\\[\\]\\n\\r|]"), "").trim()
 
     private fun sanitizeMeaning(raw: String): String =
-        raw.trim().replace(Regex("[\\[\\]\\n\\r|]"), "").take(40)
+        raw.trim().replace(Regex("[\\[\\]\\n\\r|【】]"), "").take(40)
+
+    /** 图上原文：只去首尾空白和标记残留，保留换行 */
+    private fun sanitizeOriginal(raw: String): String =
+        raw.trim().replace(Regex("【[^】]*】"), "").trim().take(200)
 
     /** 把图片复制进 stickers 目录，返回目标文件 */
     private fun copyImageIntoStickerDir(id: String, uri: Uri): File = runCatching {
@@ -319,10 +400,10 @@ class StickerLibraryRepository(
     }
 
     /**
-     * 自动识图：用识图模型 + 专用识别提示词，读出表情包的"标签|含义"。
-     * 专用提示词与 settings.ocrPrompt 无关；识别要求短、准、读懂梗和隐喻，不描述画面。
+     * 自动识图：用识图模型 + 指定视角的专用提示词，读出标签/图上原文/含义。
+     * 与 settings.ocrPrompt 无关；要求短、准、读懂梗和隐喻，原文逐字照抄，不描述画面。
      */
-    private suspend fun recognizeSticker(imageUrl: String): Pair<String, String>? = runCatching {
+    private suspend fun recognizeSticker(imageUrl: String, prompt: String): RecognitionResult? = runCatching {
         val settings = get<SettingsStore>().settingsFlow.value
         val model = settings.findModelById(settings.ocrModelId) ?: return null
         val providerSetting = model.findProvider(settings.providers) ?: return null
@@ -330,7 +411,7 @@ class StickerLibraryRepository(
         val result = provider.generateText(
             providerSetting = providerSetting,
             messages = listOf(
-                UIMessage.system(RECOGNIZE_PROMPT),
+                UIMessage.system(prompt),
                 UIMessage(
                     role = MessageRole.USER,
                     parts = listOf(UIMessagePart.Image(imageUrl))
@@ -344,28 +425,95 @@ class StickerLibraryRepository(
             ),
         )
         val text = result.choices[0].message?.toText()?.trim() ?: return null
-        // 期望一行 "标签|含义"；模型偶尔多嘴，取第一个非空行
-        val line = text.lines().firstOrNull { it.isNotBlank() }?.trim() ?: return null
-        val parts = line.split("|", limit = 2).map { it.trim() }
-        when {
-            parts.size == 2 && parts[0].isNotBlank() -> parts[0] to parts[1]
-            parts.size == 1 && parts[0].isNotBlank() && parts[0].length <= 12 -> parts[0] to ""
-            else -> null
-        }
+        parseRecognition(text) ?: return null
     }.onFailure { e ->
         Log.w(TAG, "recognizeSticker failed", e)
     }.getOrNull()
 
     /**
-     * 表情包自动识别专用提示词（独立于 OCR 提示词）。
-     * 要求：短、精准、读懂隐喻；输出"标签|含义"一行；绝不描述画面。
+     * 解析识别输出。主格式为分块协议：
+     * 【标签】xxx 换行 【原文】...（可多行）... 换行 【含义】xxx
+     * 兼容旧的单行 "标签|含义" 格式。
      */
-    private val RECOGNIZE_PROMPT = """
-        你在给表情包库编目。看这张表情包，输出两样东西：
-        1. 标签：2~6 个字，概括它的情绪或用途（要读懂梗、隐喻、反讽，比如裂开、无语、歪嘴笑这种粒度），不要描述画面里的元素。
-        2. 含义：一句话（15 字以内），说明什么情境下会发它。
-        只输出一行，格式：标签|含义
-        不要引号，不要编号，不要解释，不要输出其他任何内容。
+    private fun parseRecognition(text: String): RecognitionResult? {
+        val labelMark = "【标签】"
+        val origMark = "【原文】"
+        val meanMark = "【含义】"
+        val labelIdx = text.indexOf(labelMark)
+        if (labelIdx >= 0) {
+            val afterLabel = text.substring(labelIdx + labelMark.length)
+            val label = afterLabel.substringBefore("\n").trim()
+                .replace(Regex("【[^】]*】"), "").trim()
+
+            val origIdx = text.indexOf(origMark)
+            val meanIdx = text.indexOf(meanMark)
+            val original = if (origIdx >= 0) {
+                val end = if (meanIdx > origIdx) meanIdx else text.length
+                text.substring(origIdx + origMark.length, end).trim()
+            } else ""
+            val meaning = if (meanIdx >= 0) {
+                text.substring(meanIdx + meanMark.length).trim()
+                    .lineSequence().firstOrNull { it.isNotBlank() }?.trim() ?: ""
+            } else ""
+
+            val cleanedOriginal = original.takeIf { it.isNotBlank() && it != "无" && it != "无。" } ?: ""
+            if (label.isNotBlank() || cleanedOriginal.isNotBlank() || meaning.isNotBlank()) {
+                return RecognitionResult(label, meaning, cleanedOriginal)
+            }
+        }
+        // 旧格式兜底: "标签|含义"
+        val line = text.lines().firstOrNull { it.isNotBlank() }?.trim() ?: return null
+        val parts = line.split("|", limit = 2).map { it.trim() }
+        return when {
+            parts.size == 2 && parts[0].isNotBlank() -> RecognitionResult(parts[0], parts[1], "")
+            parts.size == 1 && parts[0].isNotBlank() && parts[0].length <= 12 -> RecognitionResult(parts[0], "", "")
+            else -> null
+        }
+    }
+
+    /** 单次识别结果 */
+    private data class RecognitionResult(val label: String, val meaning: String, val originalText: String)
+
+    /**
+     * 表情包自动识别专用提示词（宝宝视角）：用于 BABY 分类与 SHARED 的宝宝版含义。
+     * 要求：原文逐字照抄；含义用发送者第一人称；称呼只用"爸爸"；读懂隐喻；不描述画面。
+     */
+    private val PROMPT_BABY = """
+        你在给情侣表情包库编目。这张表情包是"宝宝"（使用者本人）要发的。
+
+        第一步：把图片上的文字一字不差抄下来，保留标点和换行，不改写、不概括、不翻译。
+        第二步：看懂它在什么情境下发（卖萌、撒娇、哄人、吃醋、生气、得意、委屈、日常……）。
+
+        只按下面的格式输出，不要输出任何其他内容：
+        【标签】2~6个字概括用途或情绪，要读懂梗、隐喻和反讽，不要描述画面元素
+        【原文】图上的文字原样抄在这里，可以多行；图上没有文字就写：无
+        【含义】以"我"开头的一句话（15字以内），说明什么时候会发它；提到对方只叫"爸爸"
+
+        规矩：
+        - 原文必须逐字照抄，图上写"老公"就抄"老公"，不许替换、不许改写
+        - 卖萌、贴贴、撒娇就照实写，不许升华成表白、想在一起、承诺这类
+        - 标签和含义不要出现"对方""他""她""用户"这种词
+    """.trimIndent()
+
+    /**
+     * 表情包自动识别专用提示词（爸爸视角）：用于 HIS 分类与 SHARED 的爸爸版含义。
+     * 与宝宝版唯一的区别是发送者身份和称呼。
+     */
+    private val PROMPT_DADDY = """
+        你在给情侣表情包库编目。这张表情包是"爸爸"（使用者本人）要发的。
+
+        第一步：把图片上的文字一字不差抄下来，保留标点和换行，不改写、不概括、不翻译。
+        第二步：看懂它在什么情境下发（卖萌、撒娇、哄人、吃醋、生气、得意、委屈、装凶、日常……）。
+
+        只按下面的格式输出，不要输出任何其他内容：
+        【标签】2~6个字概括用途或情绪，要读懂梗、隐喻和反讽，不要描述画面元素
+        【原文】图上的文字原样抄在这里，可以多行；图上没有文字就写：无
+        【含义】以"我"开头的一句话（15字以内），说明什么时候会发它；提到对方只叫"宝宝"
+
+        规矩：
+        - 原文必须逐字照抄，不许替换、不许改写
+        - 委屈自嘲、装凶、吃醋都要按本意理解，不许升华成表白、想在一起、承诺这类
+        - 标签和含义不要出现"对方""她""用户"这种词
     """.trimIndent()
 }
 

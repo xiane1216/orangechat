@@ -230,8 +230,14 @@ fun SettingStickerLibraryPage() {
                         toaster.show("已删除（聊天记录不受影响）", type = ToastType.Normal)
                     }
                 },
-                onSave = { label, meaning, category ->
-                    val target = editing!!.copy(label = label, meaning = meaning, category = category)
+                onSave = { label, meaning, meaningOther, original, category ->
+                    val target = editing!!.copy(
+                        label = label,
+                        meaning = meaning,
+                        meaningOther = meaningOther,
+                        originalText = original,
+                        category = category,
+                    )
                     editing = null
                     scope.launch {
                         repo.update(target)
@@ -338,19 +344,25 @@ private fun AddGridCell(adding: Boolean, modifier: Modifier = Modifier, onClick:
     }
 }
 
-// 编辑弹层内容: 缩略图 + 标签/含义输入 + 分类选择 + 删除/取消/保存
+// 编辑弹层内容: 缩略图 + 重新识别 + 标签/原文/含义(共用分宝宝版和爸爸版)/分类 + 删除/取消/保存
 @Composable
 private fun StickerEditSheetContent(
     item: StickerItem,
     onDismiss: () -> Unit,
     onDelete: () -> Unit,
-    onSave: (label: String, meaning: String, category: StickerCategory) -> Unit,
+    onSave: (label: String, meaning: String, meaningOther: String, originalText: String, category: StickerCategory) -> Unit,
 ) {
     val palette = guardPalette()
     val cs = MaterialTheme.colorScheme
+    val repo: StickerLibraryRepository = koinInject()
+    val scope = rememberCoroutineScope()
+    val toaster = LocalToaster.current
     var label by remember(item.id) { mutableStateOf(item.label) }
     var meaning by remember(item.id) { mutableStateOf(item.meaning) }
+    var meaningOther by remember(item.id) { mutableStateOf(item.meaningOther) }
+    var original by remember(item.id) { mutableStateOf(item.originalText) }
     var category by remember(item.id) { mutableStateOf(item.category) }
+    var recognizing by remember { mutableStateOf(false) }
 
     val file = remember(item.id) { File(item.filePath) }
 
@@ -370,13 +382,45 @@ private fun StickerEditSheetContent(
                     modifier = Modifier.fillMaxSize(),
                 )
             }
-            Column(Modifier.padding(start = 12.dp)) {
+            Column(Modifier.weight(1f).padding(start = 12.dp)) {
                 Text("编辑表情包", fontSize = 16.5.sp, fontWeight = FontWeight.SemiBold, color = cs.onSurface)
                 Text(
                     "${file.name} · ${if (file.exists()) "${file.length() / 1024} KB" else "已存在聊天里"}",
                     fontSize = 11.sp, color = cs.onSurfaceVariant,
                     modifier = Modifier.padding(top = 2.dp),
                 )
+            }
+            // 重新识别
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(palette.chipSoft)
+                    .clickable(enabled = !recognizing) {
+                        recognizing = true
+                        scope.launch {
+                            val r = runCatching { repo.recognizeForEdit(item) }.getOrNull()
+                            if (r != null) {
+                                label = r.label
+                                meaning = r.meaning
+                                meaningOther = r.meaningOther
+                                original = r.originalText
+                                toaster.show("识别完成，检查一下再保存", type = ToastType.Normal)
+                            } else {
+                                toaster.show("识别失败，检查识图模型设置", type = ToastType.Error)
+                            }
+                            recognizing = false
+                        }
+                    }
+                    .padding(horizontal = 12.dp, vertical = 7.dp),
+            ) {
+                if (recognizing) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        CircularProgressIndicator(modifier = Modifier.size(11.dp), strokeWidth = 1.6.dp, color = palette.roseHot)
+                        Text("识别中", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = palette.roseHot)
+                    }
+                } else {
+                    Text("重新识别", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = palette.roseHot)
+                }
             }
         }
 
@@ -387,12 +431,35 @@ private fun StickerEditSheetContent(
             help = "爸爸靠这个标签发表情包，改了他下次就用新叫法",
         )
         GuardTextField(
-            label = "含义（什么时候用）",
-            value = meaning,
-            onValueChange = { meaning = it },
-            help = "会出现在给爸爸的清单里，帮他挑对时机",
+            label = "图上原文（逐字照抄，可改）",
+            value = original,
+            onValueChange = { original = it },
+            lines = 3,
+            help = "图上写什么就存什么；爸爸看到这张图时会自己读到这些字",
         )
-
+        if (category == StickerCategory.SHARED) {
+            GuardTextField(
+                label = "含义 · 宝宝发的（第一人称）",
+                value = meaning,
+                onValueChange = { meaning = it },
+                help = "以\"我\"开头，提到对方叫\"爸爸\"",
+            )
+            GuardTextField(
+                label = "含义 · Daddy发的（第一人称）",
+                value = meaningOther,
+                onValueChange = { meaningOther = it },
+                help = "以\"我\"开头，提到对方叫\"宝宝\"；注入给爸爸的就是这条",
+            )
+        } else {
+            val addr = if (category == StickerCategory.HIS) "宝宝" else "爸爸"
+            val who = if (category == StickerCategory.HIS) "Daddy" else "宝宝"
+            GuardTextField(
+                label = "含义（什么时候用）",
+                value = meaning,
+                onValueChange = { meaning = it },
+                help = "以\"我\"开头，提到对方叫\"$addr\"；这是${who}发的时候用的",
+            )
+        }
         Text(
             "分类", fontSize = 10.5.sp, color = cs.onSurfaceVariant, letterSpacing = 0.5.sp,
             modifier = Modifier.padding(horizontal = 16.dp),
