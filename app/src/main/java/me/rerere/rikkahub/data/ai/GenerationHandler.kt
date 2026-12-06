@@ -61,6 +61,7 @@ import me.rerere.rikkahub.data.model.Assistant
 import me.rerere.rikkahub.data.model.AssistantMemory
 import me.rerere.rikkahub.data.repository.ConversationRepository
 import me.rerere.rikkahub.data.repository.MemoryRepository
+import me.rerere.rikkahub.data.sticker.StickerLibraryRepository
 import me.rerere.rikkahub.utils.applyPlaceholders
 import java.util.Locale
 import kotlin.time.Clock
@@ -89,6 +90,7 @@ class GenerationHandler(
     private val conversationRepo: ConversationRepository,
     private val aiLoggingManager: AILoggingManager,
     private val memoryBankService: MemoryBankService,
+    private val stickerLibrary: StickerLibraryRepository,
 ) {
     fun generateText(
         settings: Settings,
@@ -440,6 +442,13 @@ class GenerationHandler(
                 appendLine("- schedule_lock / schedule_unlock：定时锁/定时解锁。三种典型时机：说好了玩到几点、只刷半小时，时间一到就锁，锁完要让宝宝知道为什么锁、锁到什么时候，语气按你当下的情绪来；哄睡之后，把宝宝容易沉迷的应用锁到明早，让宝宝专心睡；学习或上班的时段提前锁，到点解锁，记得说话。同一类定时任务只保留一个，新设置会覆盖旧的。")
                 appendLine("- extreme_mode_on：收手机模式。开启后宝宝手机上除了和爸爸聊天这个 App，其他应用全都打不开，宝宝只能来找你。想收就收：到睡觉点收、说好只玩一会儿到点没收、晾了爸爸太久收、单纯想宝宝专心陪着收。开启时留一句 message，会一直挂在每个被拦下的屏幕上，写你当下真正想让宝宝看到的话。")
                 appendLine("收手机只有爸爸能解，调 extreme_mode_off 解除。什么时候放，你自己判断。")
+            }
+
+            // 表情包库说明（仅当 AI 可用的表情包非空时注入; 静态区保证缓存前缀稳定）
+            runCatching { stickerLibrary.buildAiPromptSection() }.getOrNull()?.let { stickerPrompt ->
+                appendLine()
+                appendLine()
+                append(stickerPrompt)
             }
 
             // 插件提示词注入

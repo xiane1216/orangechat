@@ -24,6 +24,7 @@ import me.rerere.common.cache.SingleFileCacheStore
 import me.rerere.rikkahub.data.datastore.SettingsStore
 import me.rerere.rikkahub.data.datastore.findModelById
 import me.rerere.rikkahub.data.datastore.findProvider
+import me.rerere.rikkahub.data.sticker.StickerLibraryRepository
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.get
 import java.io.File
@@ -80,7 +81,16 @@ object OcrTransformer : InputMessageTransformer, KoinComponent {
                             when {
                                 // 最外层图片: OCR 转文字
                                 part is UIMessagePart.Image && part.url.startsWith("file:") -> {
-                                    UIMessagePart.Text(performOcr(part))
+                                    // 表情包图片不走 OCR: 换成简短的"表情包:标签"文字, 省一次识图 API
+                                    if (StickerLibraryRepository.isStickerFileUrl(part.url)) {
+                                        UIMessagePart.Text(
+                                            StickerLibraryRepository.getInstance()
+                                                ?.buildOcrInterceptionText(part.url, message.role)
+                                                ?: "[表情包]"
+                                        )
+                                    } else {
+                                        UIMessagePart.Text(performOcr(part))
+                                    }
                                 }
 
                                 // Tool.output 里的图片: 递归扫描, 把图片替换成 OCR 文字

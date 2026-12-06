@@ -191,8 +191,13 @@ val dataSourceModule = module {
             memoryRepo = get(),
             conversationRepo = get(),
             aiLoggingManager = get(),
-            memoryBankService = get()
+            memoryBankService = get(),
+            stickerLibrary = get()
         )
+    }
+
+    single {
+        me.rerere.rikkahub.data.sticker.StickerLibraryRepository(get())
     }
 
     single<OkHttpClient> {

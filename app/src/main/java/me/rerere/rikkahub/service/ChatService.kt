@@ -87,6 +87,8 @@ import me.rerere.rikkahub.data.ai.transformers.PlaceholderTransformer
 import me.rerere.rikkahub.data.ai.transformers.PromptInjectionTransformer
 import me.rerere.rikkahub.data.ai.transformers.QuoteTransformer
 import me.rerere.rikkahub.data.ai.transformers.RegexOutputTransformer
+import me.rerere.rikkahub.data.ai.transformers.StickerOutputTransformer
+import me.rerere.rikkahub.data.sticker.buildExternalMemoryText
 import me.rerere.rikkahub.data.ai.transformers.InputMessageTransformer
 import me.rerere.rikkahub.data.ai.transformers.TemplateTransformer
 import me.rerere.rikkahub.data.ai.transformers.ThinkTagTransformer
@@ -160,6 +162,7 @@ private val outputTransformers by lazy {
         ThinkTagTransformer,
         Base64ImageToLocalFileTransformer,
         RegexOutputTransformer,
+        StickerOutputTransformer,
     )
 }
 
@@ -479,9 +482,13 @@ class ChatService(
                         mapOf(
                             "assistant_id" to JsonPrimitive(assistant.id.toString()),
                             "conversation_id" to JsonPrimitive(conversationId.toString()),
-                            "message" to JsonPrimitive(processedContent.mapNotNull { part ->
-                                if (part is UIMessagePart.Text) part.text else null
-                            }.joinToString("\n")),
+                            "message" to JsonPrimitive(runCatching {
+                                buildExternalMemoryText(processedContent)
+                            }.getOrElse {
+                                processedContent.mapNotNull { part ->
+                                    if (part is UIMessagePart.Text) part.text else null
+                                }.joinToString("\n")
+                            }),
                             "role" to JsonPrimitive("user"),
                             "timestamp" to JsonPrimitive(System.currentTimeMillis())
                         )
@@ -504,9 +511,12 @@ class ChatService(
                         it.enabled && it.id in assistant.externalMemoryIds && it.autoSaveMessages
                     }
                     if (externalMemoryConfigs.isNotEmpty()) {
-                        val messageText = processedContent.mapNotNull { part ->
-                            if (part is UIMessagePart.Text) part.text else null
-                        }.joinToString("\n")
+                        // 表情包 Image part 转成 "[表情包:标签]" 进记忆库, 不被丢弃
+                        val messageText = runCatching { buildExternalMemoryText(processedContent) }.getOrElse {
+                            processedContent.mapNotNull { part ->
+                                if (part is UIMessagePart.Text) part.text else null
+                            }.joinToString("\n")
+                        }
                         externalMemoryConfigs.forEach { config ->
                             appScope.launch {
                                 // 保存失败（如断网）时入队自动重试，原始时间戳随消息保留
@@ -1169,7 +1179,10 @@ addAll(localTools.getTools(assistant.localTools, me.rerere.rikkahub.data.ai.tool
                 }
                 if (externalMemoryConfigs.isNotEmpty()) {
                     val lastAssistantMessage = finalConversation.currentMessages.lastOrNull { it.role == MessageRole.ASSISTANT }
-                    val messageText = lastAssistantMessage?.toText() ?: ""
+                    // 表情包 Image part 转成 "[表情包:标签]" 进记忆库, 不被丢弃
+                    val messageText = lastAssistantMessage?.let { aiMsg ->
+                        runCatching { buildExternalMemoryText(aiMsg.parts) }.getOrElse { aiMsg.toText() }
+                    } ?: ""
                     val assistantMessageCreatedAt = lastAssistantMessage?.let {
                         me.rerere.rikkahub.data.service.formatSupabaseTimestamp(it.createdAt)
                     }

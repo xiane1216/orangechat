@@ -57,6 +57,8 @@ import me.rerere.rikkahub.data.ai.transformers.OcrTransformer
 import me.rerere.rikkahub.data.ai.transformers.ThinkTagTransformer
 import me.rerere.rikkahub.data.ai.transformers.Base64ImageToLocalFileTransformer
 import me.rerere.rikkahub.data.ai.transformers.RegexOutputTransformer
+import me.rerere.rikkahub.data.ai.transformers.StickerOutputTransformer
+import me.rerere.rikkahub.data.sticker.buildExternalMemoryText
 import me.rerere.rikkahub.data.ai.transformers.transforms
 import me.rerere.rikkahub.data.ai.transformers.visualTransforms
 import me.rerere.rikkahub.data.ai.transformers.onGenerationFinish
@@ -532,6 +534,7 @@ class ProactiveMessageTriggerService : android.app.Service(), KoinComponent {
             ThinkTagTransformer,
             Base64ImageToLocalFileTransformer,
             RegexOutputTransformer,
+            StickerOutputTransformer,
         )
     }
 
@@ -964,10 +967,13 @@ class ProactiveMessageTriggerService : android.app.Service(), KoinComponent {
                     // 同步保存 AI 主动消息 / 激进模式回复到外置记忆库（Supabase）
                     // 保证日记总结（DiarySummaryService 只读 Supabase chat_messages 表）和记忆召回能看到这部分内容
                     try {
+                        // 表情包 Image part 转成 "[表情包:标签]" 进记忆库, 不被丢弃; 文字部分与 replyText 一致
+                        val memoryContent = runCatching { buildExternalMemoryText(aiMessage.parts) }
+                            .getOrNull()?.takeIf { it.isNotBlank() } ?: replyText
                         val externalMemoryConfigs = settings.externalMemories.filter {
                             it.enabled && it.id in assistant.externalMemoryIds && it.autoSaveMessages
                         }
-                        if (externalMemoryConfigs.isNotEmpty() && replyText.isNotBlank()) {
+                        if (externalMemoryConfigs.isNotEmpty() && memoryContent.isNotBlank()) {
                             // 使用消息自身的创建时间作为远端 created_at，失败时入队自动重试
                             val proactiveCreatedAt = formatSupabaseTimestamp(aiMessage.createdAt)
                             kotlinx.coroutines.coroutineScope {
@@ -979,7 +985,7 @@ class ProactiveMessageTriggerService : android.app.Service(), KoinComponent {
                                                 assistantId = assistant.id.toString(),
                                                 conversationId = conversationId.toString(),
                                                 role = "assistant",
-                                                content = replyText,
+                                                content = memoryContent,
                                                 originalCreatedAt = proactiveCreatedAt,
                                             ).getOrThrow()
                                         }
@@ -995,7 +1001,7 @@ class ProactiveMessageTriggerService : android.app.Service(), KoinComponent {
                                                     assistantId = assistant.id.toString(),
                                                     conversationId = conversationId.toString(),
                                                     role = "assistant",
-                                                    content = replyText,
+                                                    content = memoryContent,
                                                     originalCreatedAt = proactiveCreatedAt,
                                                 )
                                             }.onFailure {
