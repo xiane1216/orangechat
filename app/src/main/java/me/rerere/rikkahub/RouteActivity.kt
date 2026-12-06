@@ -1111,6 +1111,8 @@ sealed interface Screen : NavKey {
 
     @Serializable
     data object SettingAppLockSchedule : Screen
+
+    @Serializable
     data object SettingStickerLibrary : Screen
 
     @Serializable
