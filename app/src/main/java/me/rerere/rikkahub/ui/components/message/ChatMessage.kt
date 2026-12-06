@@ -897,6 +897,15 @@ private fun MessageContentBlock(
                         .background(MaterialTheme.colorScheme.surfaceVariant)
                         .shimmer(isLoading = true)
                 )
+            } else if (me.rerere.rikkahub.data.sticker.StickerLibraryRepository.isStickerFileUrl(part.url)) {
+                // 表情包: 固定方图, 不拉伸
+                ZoomableAsyncImage(
+                    model = part.url,
+                    contentDescription = null,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(12.dp))
+                        .size(96.dp)
+                )
             } else {
                 ZoomableAsyncImage(
                     model = part.url,

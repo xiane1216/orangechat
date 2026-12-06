@@ -23,6 +23,8 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
@@ -204,6 +206,8 @@ fun ChatInput(
     }
 
     var expand by remember { mutableStateOf(ExpandState.Collapsed) }
+    // 表情包面板: 顶替键盘, 显示在输入框下方
+    var stickerOpen by remember { mutableStateOf(false) }
     var showInjectionSheet by remember { mutableStateOf(false) }
     var showCompressDialog by remember { mutableStateOf(false) }
     fun dismissExpand() {
@@ -606,6 +610,7 @@ fun ChatInput(
         if (imeVisile && !showInjectionSheet && !showCompressDialog) {
             dismissExpand()
         }
+        if (imeVisile) stickerOpen = false
     }
 
     // Load input background image
@@ -1003,6 +1008,17 @@ fun ChatInput(
                                 TextInputRow(
                                     state = state,
                                     onSendMessage = { sendMessage() },
+                                    stickerOpen = stickerOpen,
+                                    onToggleSticker = {
+                                        if (stickerOpen) {
+                                            stickerOpen = false
+                                        } else {
+                                            dismissExpand()
+                                            focusManager.clearFocus(force = true)
+                                            keyboardController?.hide()
+                                            stickerOpen = true
+                                        }
+                                    },
                                     modifier = Modifier.weight(1f),
                                 )
                             }
@@ -1056,9 +1072,10 @@ fun ChatInput(
                                         .size(30.dp)
                                         .clip(CircleShape)
                                         .combinedClickable(
-                                            enabled = loading || !state.isEmpty(),
+                                            enabled = loading || !state.isEmpty() || state.stickerPart() != null,
                                             onClick = {
                                                 dismissExpand()
+                                                stickerOpen = false
                                                 sendMessage()
                                             }, onLongClick = {
                                                 dismissExpand()
@@ -1069,12 +1086,12 @@ fun ChatInput(
                                     // 定稿: 就绪=深色圆钮(亮色模式)/浅色(暗色模式), 空内容=灰色 dim
                                     val containerColor = when {
                                         loading -> MaterialTheme.colorScheme.errorContainer
-                                        state.isEmpty() -> MaterialTheme.colorScheme.surfaceContainerHigh
+                                        state.isEmpty() && state.stickerPart() == null -> MaterialTheme.colorScheme.surfaceContainerHigh
                                         else -> MaterialTheme.colorScheme.inverseSurface
                                     }
                                     val contentColor = when {
                                         loading -> MaterialTheme.colorScheme.onErrorContainer
-                                        state.isEmpty() -> MaterialTheme.colorScheme.onSurfaceVariant
+                                        state.isEmpty() && state.stickerPart() == null -> MaterialTheme.colorScheme.onSurfaceVariant
                                         else -> MaterialTheme.colorScheme.inverseOnSurface
                                     }
                                     Surface(
@@ -1102,6 +1119,52 @@ fun ChatInput(
                             }
                         }
                     }
+                }
+            }
+
+            // 表情包面板 (输入框下方, 顶替键盘位置)
+            AnimatedVisibility(
+                visible = stickerOpen,
+                enter = expandVertically() + fadeIn(),
+                exit = shrinkVertically() + fadeOut(),
+            ) {
+                BackHandler(enabled = stickerOpen) { stickerOpen = false }
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(22.dp))
+                        .then(
+                            if (glassMode) Modifier.hazeEffect(
+                                state = hazeState,
+                                style = HazeMaterials.ultraThin(containerColor = inputColor)
+                            ) else Modifier
+                        ),
+                    shape = RoundedCornerShape(22.dp),
+                    tonalElevation = 0.dp,
+                    color = if (glassMode) Color.Transparent else inputColor,
+                ) {
+                    StickerPanel(
+                        partnerTitle = effectiveDisplay.partnerTitle,
+                        onPick = { item -> state.putSticker(item) },
+                        onSendNow = { item ->
+                            // 长按单发: 暂存输入框里的字和其它附件, 只发这张表情包, 发完放回去
+                            val keepText = state.textContent.text.toString()
+                            val keepParts = state.messageContent.filterNot {
+                                it is UIMessagePart.Image && me.rerere.rikkahub.data.sticker.StickerLibraryRepository.isStickerFileUrl(it.url)
+                            }
+                            val wasEditing = state.isEditing()
+                            if (wasEditing || loading) {
+                                toaster.show(if (loading) "等${effectiveDisplay.partnerTitle}说完再发" else "编辑中不能单发", type = ToastType.Normal)
+                            } else {
+                                state.setMessageText("")
+                                state.messageContent = listOf(UIMessagePart.Image(url = item.imageUrl))
+                                onSendClick()
+                                state.setMessageText(keepText)
+                                state.messageContent = keepParts
+                            }
+                        },
+                        onToast = { msg -> toaster.show(msg, type = ToastType.Normal) },
+                    )
                 }
             }
         }
@@ -1132,6 +1195,8 @@ private fun ActionIconButton(
 private fun TextInputRow(
     state: ChatInputState,
     onSendMessage: () -> Unit,
+    stickerOpen: Boolean,
+    onToggleSticker: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val displaySettings = LocalDisplaySettings.current
@@ -1169,7 +1234,6 @@ private fun TextInputRow(
         }
 
         var isFocused by remember { mutableStateOf(false) }
-        var isFullScreen by remember { mutableStateOf(false) }
         // 内层小胶囊颜色: 自定义输入框颜色的半透明版, 未设置时保持主题默认
         val customFieldColor = displaySettings.inputFieldColor?.let { it.toComposeColor() }?.copy(alpha = 0.5f)
             ?: MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.6f)
@@ -1248,7 +1312,7 @@ private fun TextInputRow(
                 // 全屏按钮不再用 trailingIcon (它强制 48dp 高, 会把输入框撑高、文字偏上),
                 // 改为叠在右侧的小按钮, 并给文字右侧让出位置
                 contentPadding = PaddingValues(
-                    start = 14.dp, end = if (isFocused) 40.dp else 14.dp, top = 9.dp, bottom = 9.dp
+                    start = 14.dp, end = 40.dp, top = 9.dp, bottom = 9.dp
                 ),
                 leadingIcon = if (quickMessages.isNotEmpty()) {
                     {
@@ -1256,23 +1320,20 @@ private fun TextInputRow(
                     }
                 } else null,
             )
-            if (isFocused) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.CenterEnd)
-                        .padding(end = 6.dp)
-                        .size(30.dp)
-                        .clip(CircleShape)
-                        .clickable { isFullScreen = !isFullScreen },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(HugeIcons.FullScreen, null, modifier = Modifier.size(20.dp))
-                }
-            }
-        }
-        if (isFullScreen) {
-            FullScreenEditor(state = state) {
-                isFullScreen = false
+            // 表情包键 (原全屏键的位置, 常驻)
+            Box(
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .padding(end = 6.dp)
+                    .size(30.dp)
+                    .clip(CircleShape)
+                    .clickable { onToggleSticker() },
+                contentAlignment = Alignment.Center,
+            ) {
+                SmileIcon(
+                    tint = if (stickerOpen) Color(0xFFE8A1B2)
+                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
     }

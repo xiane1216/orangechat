@@ -7,6 +7,7 @@
 package me.rerere.rikkahub.ui.components.ai
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -78,7 +79,36 @@ internal fun MediaFileInputRow(
     ) {
         state.messageContent.fastForEach { part ->
             when (part) {
-                is UIMessagePart.Image -> {
+                is UIMessagePart.Image -> if (me.rerere.rikkahub.data.sticker.StickerLibraryRepository.isStickerFileUrl(part.url)) {
+                    // 表情包: 只显示小方图 + 右上角小叉 (不显示文件名), 删掉时不删表情包库里的原图
+                    Box(modifier = Modifier.size(48.dp)) {
+                        AsyncImage(
+                            model = part.url,
+                            contentDescription = null,
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier
+                                .padding(top = 4.dp, end = 4.dp)
+                                .size(44.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                        )
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .size(17.dp)
+                                .clip(CircleShape)
+                                .background(androidx.compose.ui.graphics.Color(0xFF777777))
+                                .clickable { state.messageContent = state.messageContent.filterNot { it == part } },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = HugeIcons.Cancel01,
+                                contentDescription = "移除表情包",
+                                tint = androidx.compose.ui.graphics.Color.White,
+                                modifier = Modifier.size(10.dp)
+                            )
+                        }
+                    }
+                } else {
                     AttachmentChip(
                         title = attachmentNameFromUrl(
                             url = part.url,

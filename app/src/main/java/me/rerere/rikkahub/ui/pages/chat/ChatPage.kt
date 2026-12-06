@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
@@ -687,62 +688,45 @@ private fun TopBar(
 // 引用回复允许的文本最大长度, 超出截断
 private const val QUOTE_TEXT_MAX_LENGTH = 500
 
-// 引用条: 输入框上方展示待引用消息, 顶部玫瑰粉细条 + 浅粉底
+// 引用条 (微信式): 输入框上方一行灰色小条「名字：内容」, 右边小叉取消
 @Composable
 private fun QuoteBar(
     quote: UIMessagePart.Quote,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(modifier = modifier.fillMaxWidth()) {
-        // 顶部玫瑰粉细条
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(start = 14.dp, end = 14.dp, bottom = 6.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .background(Color.Black.copy(alpha = 0.28f))
+            .padding(start = 10.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = "${quote.quotedAuthor}：${quote.quotedText.replace('\n', ' ')}",
+            color = Color.White.copy(alpha = 0.62f),
+            fontSize = 12.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
         Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .height(2.dp)
-                .background(Color(0xFFD3A9A3))
-        )
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(Color(0xFFD3A9A3).copy(alpha = 0.10f))
-                .padding(horizontal = 12.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
+                .padding(start = 8.dp)
+                .size(18.dp)
+                .clip(CircleShape)
+                .background(Color.White.copy(alpha = 0.18f))
+                .clickable(onClick = onClose),
+            contentAlignment = Alignment.Center,
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "引用 ${quote.quotedAuthor}",
-                    color = Color(0xFF9A6F68),
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    text = quote.quotedText.take(QUOTE_TEXT_MAX_LENGTH),
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
-                    fontSize = 11.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            // 关闭按钮
-            Box(
-                modifier = Modifier
-                    .padding(start = 8.dp)
-                    .size(17.dp)
-                    .clip(CircleShape)
-                    .background(Color.Gray.copy(alpha = 0.25f))
-                    .clickable(onClick = onClose),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = HugeIcons.Cancel01,
-                    contentDescription = "取消引用",
-                    modifier = Modifier.size(8.dp),
-                    tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
-                )
-            }
+            Icon(
+                imageVector = HugeIcons.Cancel01,
+                contentDescription = "取消引用",
+                modifier = Modifier.size(9.dp),
+                tint = Color.White.copy(alpha = 0.8f),
+            )
         }
     }
 }

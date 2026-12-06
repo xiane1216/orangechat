@@ -86,6 +86,8 @@ class ChatInputState {
             }
             return if (text.isBlank()) messageContent else listOf(UIMessagePart.Text(text)) + messageContent
         }
+        // 只有附件 (比如单发表情包) 时不带空文字, 免得出现空气泡
+        if (text.isBlank() && messageContent.isNotEmpty()) return messageContent
         return listOf(UIMessagePart.Text(text)) + messageContent
     }
 
