@@ -528,7 +528,7 @@ private fun StickerEditSheetContent(
                     .weight(1f)
                     .clip(RoundedCornerShape(50))
                     .background(palette.chipSoft)
-                    .clickable { onSave(label.trim(), meaning.trim(), category) }
+                    .clickable { onSave(label.trim(), meaning.trim(), meaningOther.trim(), original.trim(), category) }
                     .padding(vertical = 12.dp),
                 contentAlignment = Alignment.Center,
             ) {
