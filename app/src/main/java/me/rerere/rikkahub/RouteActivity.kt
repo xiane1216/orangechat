@@ -709,6 +709,10 @@ entry<Screen.Extensions> {
                                 me.rerere.rikkahub.ui.pages.setting.SettingAppLockSchedulePage()
                             }
 
+                            entry<Screen.SettingStickerLibrary> {
+                                me.rerere.rikkahub.ui.pages.setting.SettingStickerLibraryPage()
+                            }
+
                             entry<Screen.SettingHeartbeat> {
                                 SettingHeartbeatPage()
                             }
@@ -1107,6 +1111,7 @@ sealed interface Screen : NavKey {
 
     @Serializable
     data object SettingAppLockSchedule : Screen
+    data object SettingStickerLibrary : Screen
 
     @Serializable
     data object SettingHeartbeat : Screen

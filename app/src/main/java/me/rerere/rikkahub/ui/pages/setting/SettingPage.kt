@@ -307,6 +307,12 @@ fun SettingPage(vm: SettingVM = koinViewModel()) {
                         headlineContent = { Text("应用锁") },
                     )
                     item(
+                        onClick = { navController.navigate(Screen.SettingStickerLibrary) },
+                        leadingContent = { Icon(HugeIcons.InLove, null) },
+                        supportingContent = { Text("管理宝宝和 Daddy 的表情包：加图、改标签、删除") },
+                        headlineContent = { Text("表情包库") },
+                    )
+                    item(
                         onClick = { navController.navigate(Screen.SettingAnniversary) },
                         leadingContent = { Icon(HugeIcons.InLove, null) },
                         supportingContent = { Text("让 AI 记得农历/阳历生日、在一起天数、节日和节气") },
