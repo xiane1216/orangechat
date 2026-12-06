@@ -182,63 +182,32 @@ fun SettingStickerLibraryPage() {
                 }
             }
 
-            // 列表卡片
+            // 表情包网格: 4 个一行 (与聊天面板同款排版), 轻点编辑
             item {
                 val filtered = all.filter { filter == 0 || it.category == filterToCategory(filter) }
                     .sortedBy { it.createdAt }
                 Column(Modifier.padding(top = 10.dp)) {
                     GuardCard {
-                        if (filtered.isEmpty()) {
-                            Text(
-                                if (filter == 0) "还没有表情包，点下面添加" else "这个分类还没有表情包",
-                                fontSize = 12.5.sp,
-                                color = cs.onSurfaceVariant.copy(alpha = 0.6f),
-                                modifier = Modifier.fillMaxWidth().padding(vertical = 26.dp),
-                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                            )
-                        } else {
-                            filtered.forEachIndexed { index, item ->
-                                if (index > 0) GuardRowDivider()
-                                StickerRow(item = item, onClick = { editing = item })
+                        filtered.chunked(4).forEachIndexed { rowIndex, rowItems ->
+                            if (rowIndex > 0) GuardRowDivider()
+                            Row(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+                                rowItems.forEach { item ->
+                                    StickerGridCell(item = item, modifier = Modifier.weight(1f)) { editing = item }
+                                }
+                                repeat(4 - rowItems.size) { Spacer(Modifier.weight(1f)) }
                             }
                         }
-                    }
-                }
-            }
-
-            // 添加按钮
-            item {
-                val catName = when (addCategory) {
-                    StickerCategory.BABY -> "宝宝的"
-                    StickerCategory.HIS -> "Daddy的"
-                    StickerCategory.SHARED -> "共用"
-                }
-                Box(
-                    modifier = Modifier
-                        .padding(horizontal = 14.dp, vertical = 16.dp)
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(50))
-                        .background(palette.chipSoft)
-                        .clickable(enabled = !adding) { picker.launch("image/*") }
-                        .padding(vertical = 13.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (adding) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = palette.roseHot,
-                            )
-                            Text("识别中…", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = palette.roseHot, letterSpacing = 0.3.sp)
-                        } else {
-                            Text("＋", fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = palette.roseHot)
-                            Text("添加表情包（到${catName}）", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = palette.roseHot, letterSpacing = 0.3.sp)
+                        // 添加格子放最后 (跟聊天面板一致)
+                        Row(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+                            AddGridCell(adding = adding, modifier = Modifier.weight(1f)) { picker.launch("image/*") }
+                            repeat(3) { Spacer(Modifier.weight(1f)) }
                         }
                     }
                 }
             }
 
             item {
-                GuardFootnote("也可以在聊天面板的\"＋\"里快速添加；这里能改标签、含义、分类和删除。删除只影响以后发送，聊天记录里的表情包不受影响。")
+                GuardFootnote("轻点表情包编辑标签、含义、分类，删除在编辑弹层里；删除只影响以后发送，聊天记录不受影响。聊天面板的\"＋\"里也能快速添加。")
             }
         }
     }
@@ -297,22 +266,22 @@ private fun foldLine(cap: String, body: String, palette: GuardPalette) {
     }
 }
 
-// 列表行: 缩略图 + 标签 + 分类小标签 + 含义 + 箭头
+// 网格格子: 56dp 缩略图 + 底下小字标签, 轻点编辑
 @Composable
-private fun StickerRow(item: StickerItem, onClick: () -> Unit) {
+private fun StickerGridCell(item: StickerItem, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val cs = MaterialTheme.colorScheme
     val palette = guardPalette()
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(14.dp))
             .clickable { onClick() }
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .padding(horizontal = 4.dp, vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(
             modifier = Modifier
-                .size(46.dp)
-                .clip(RoundedCornerShape(11.dp))
+                .size(56.dp)
+                .clip(RoundedCornerShape(12.dp))
                 .background(palette.foldBg),
             contentAlignment = Alignment.Center,
         ) {
@@ -323,34 +292,49 @@ private fun StickerRow(item: StickerItem, onClick: () -> Unit) {
                 modifier = Modifier.fillMaxSize(),
             )
         }
-        Column(
-            Modifier
-                .weight(1f)
-                .padding(start = 12.dp),
+        Text(
+            item.label.ifBlank { "未命名" },
+            fontSize = 11.sp,
+            color = if (item.label.isBlank()) cs.onSurfaceVariant.copy(alpha = 0.5f) else cs.onSurfaceVariant,
+            maxLines = 1, overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = 5.dp),
+        )
+    }
+}
+
+// 网格里的添加格子: 虚线感方框 + "添加"
+@Composable
+private fun AddGridCell(adding: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    val palette = guardPalette()
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(14.dp))
+            .clickable(enabled = !adding) { onClick() }
+            .padding(horizontal = 4.dp, vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(56.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .border(1.dp, palette.line, RoundedCornerShape(12.dp)),
+            contentAlignment = Alignment.Center,
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(
-                    item.label.ifBlank { "未命名" },
-                    fontSize = 15.sp, fontWeight = FontWeight.Medium, color = cs.onSurface,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+            if (adding) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = palette.roseHot,
                 )
-                val (tagName, tagStyle) = when (item.category) {
-                    StickerCategory.BABY -> "宝宝的" to GuardTagStyle.Rose
-                    StickerCategory.SHARED -> "共用" to GuardTagStyle.Blue
-                    StickerCategory.HIS -> "Daddy的" to GuardTagStyle.Warn
-                }
-                GuardTag(text = tagName, style = tagStyle)
+            } else {
+                Text("＋", fontSize = 22.sp, color = cs.onSurfaceVariant.copy(alpha = 0.55f))
             }
-            Spacer(Modifier.height(3.dp))
-            Text(
-                item.meaning.ifBlank { "还没写含义，点进来补一句" },
-                fontSize = 12.sp,
-                color = if (item.meaning.isBlank()) cs.onSurfaceVariant.copy(alpha = 0.5f) else cs.onSurfaceVariant,
-                maxLines = 1, overflow = TextOverflow.Ellipsis,
-            )
         }
-        Spacer(Modifier.width(8.dp))
-        Text("›", fontSize = 15.sp, color = cs.onSurfaceVariant.copy(alpha = 0.5f))
+        Text(
+            if (adding) "识别中" else "添加",
+            fontSize = 11.sp,
+            color = cs.onSurfaceVariant.copy(alpha = 0.5f),
+            modifier = Modifier.padding(top = 5.dp),
+        )
     }
 }
 
