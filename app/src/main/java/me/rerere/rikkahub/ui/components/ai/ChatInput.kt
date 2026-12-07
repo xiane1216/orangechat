@@ -1334,7 +1334,9 @@ private fun TextInputRow(
                 contentAlignment = Alignment.Center,
             ) {
                 SmileIcon(
-                    tint = if (stickerOpen) Color(0xFFE8A1B2)
+                    // 打开时跟随「我的消息气泡」颜色
+                    tint = if (stickerOpen) (displaySettings.userBubbleColor?.toComposeColor()?.copy(alpha = 1f)
+                        ?: MaterialTheme.colorScheme.primary)
                     else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }

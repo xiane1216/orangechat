@@ -78,6 +78,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -286,6 +287,19 @@ private fun ChatListNormal(
 
     // 自动跟随键盘滚动
     ImeLazyListAutoScroller(lazyListState = state)
+
+    // 底栏变高 (表情包面板弹出 / 引用条出现 / 输入框变多行) 时, 列表跟着往上推同样的高度,
+    // 不让面板盖住最后几条消息; 键盘那部分已由 ImeLazyListAutoScroller 处理, 这里扣掉
+    val imeInsets = androidx.compose.foundation.layout.WindowInsets.ime
+    val barNoImePx = with(density) {
+        (innerPadding.calculateBottomPadding().toPx() - imeInsets.getBottom(density)).coerceAtLeast(0f)
+    }
+    var lastBarNoImePx by remember { mutableFloatStateOf(barNoImePx) }
+    LaunchedEffect(barNoImePx) {
+        val delta = barNoImePx - lastBarNoImePx
+        lastBarNoImePx = barNoImePx
+        if (delta > 0.5f) state.scrollBy(delta)
+    }
 
     // 对话大小警告对话框
     val sizeInfo = rememberConversationSizeInfo(conversation)
