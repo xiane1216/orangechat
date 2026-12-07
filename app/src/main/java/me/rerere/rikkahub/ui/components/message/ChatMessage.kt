@@ -63,6 +63,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
@@ -898,13 +899,23 @@ private fun MessageContentBlock(
                         .shimmer(isLoading = true)
                 )
             } else if (me.rerere.rikkahub.data.sticker.StickerLibraryRepository.isStickerFileUrl(part.url)) {
-                // 表情包: 固定方图, 不拉伸
-                ZoomableAsyncImage(
-                    model = part.url,
+                // 表情包: 按图片真实比例定框 (长边 100dp), 圆角裁的是图片本身,
+                // 不再是 96dp 方框里留白 (长方形图以前上下空一截, 四角也不圆)
+                val stickerPainter = coil3.compose.rememberAsyncImagePainter(model = part.url)
+                val intrinsic = stickerPainter.intrinsicSize
+                val ratio = if (intrinsic.isSpecified && intrinsic.width > 0f && intrinsic.height > 0f) {
+                    intrinsic.width / intrinsic.height
+                } else 1f
+                val maxSide = 100.dp
+                val stickerW = if (ratio >= 1f) maxSide else maxSide * ratio
+                val stickerH = if (ratio >= 1f) maxSide / ratio else maxSide
+                androidx.compose.foundation.Image(
+                    painter = stickerPainter,
                     contentDescription = null,
+                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
                     modifier = Modifier
+                        .size(width = stickerW, height = stickerH)
                         .clip(RoundedCornerShape(12.dp))
-                        .size(96.dp)
                 )
             } else {
                 ZoomableAsyncImage(
