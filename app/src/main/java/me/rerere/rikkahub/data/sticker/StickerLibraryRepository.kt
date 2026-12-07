@@ -268,11 +268,20 @@ class StickerLibraryRepository(
         if (usable.isEmpty()) return null
         return buildString {
             appendLine("## 表情包")
-            appendLine("你和宝宝聊天时可以发表情包。你的表情包清单（标签|什么时候用）：")
+            appendLine("你和宝宝聊天时可以发表情包。你的表情包清单（每行：标签|什么时候用|图上的字）：")
             usable.forEach { item ->
                 // SHARED 用爸爸版含义（meaningForAi），其余用通用含义
                 val meaning = item.meaningForAi.takeIf { it.isNotBlank() } ?: "没有备注"
-                appendLine("- ${item.label}|$meaning")
+                // 带上图上的字，让他知道贴纸上写了什么（单行收纳，过长截断）
+                val original = item.originalText.trim()
+                    .takeIf { it.isNotBlank() }
+                    ?.replace(Regex("\\s+"), " ")
+                    ?.take(40)
+                if (original != null) {
+                    appendLine("- ${item.label}|$meaning|图上的字：$original")
+                } else {
+                    appendLine("- ${item.label}|$meaning")
+                }
             }
             appendLine("用法：想发表情包时，在回复的最末尾另起一行单独写 [STICKER:标签]，标签必须从上面清单里选，一次最多一个。")
             appendLine("标记会变成真正的表情包图片发出去，宝宝看不到那行字。想文字加表情包一起发，就把想说的话写在前面，标记放最后一行。")
@@ -302,21 +311,29 @@ class StickerLibraryRepository(
 
     /**
      * 表情包图片在 OCR 拦截时的替身文字（模型不支持视觉模态时，OcrTransformer 会把图片换成本文字，
-     * 表情包因此免去一次识图 API 调用）。按消息角色区分措辞，让模型知道自己是在收还是在发。
+     * 表情包因此免去一次识图 API 调用）。按消息角色区分措辞，让模型知道自己是在收还是在发；
+     * 带上"图上的字"，让模型能读到贴纸上写了什么。
      */
     suspend fun buildOcrInterceptionText(url: String, role: MessageRole): String {
         val sticker = findByPath(url)
+        val original = sticker?.originalText?.takeIf { it.isNotBlank() }
+        fun body(prefix: String, meaning: String?): String = buildString {
+            append(
+                if (!meaning.isNullOrBlank()) "$prefix${sticker!!.label}（$meaning）]"
+                else "$prefix${sticker!!.label}]"
+            )
+            if (original != null) append("\n图上的字：").append(original)
+        }
         return when (role) {
             MessageRole.USER -> when {
-                sticker != null && sticker.meaning.isNotBlank() -> "[宝宝发来表情包:${sticker.label}（${sticker.meaning}）]"
-                sticker != null -> "[宝宝发来表情包:${sticker.label}]"
+                sticker != null -> body("[宝宝发来表情包:", sticker.meaning)
                 else -> "[宝宝发来一张表情包]"
             }
             // AI 自己发的: SHARED 走爸爸版含义
-            else -> sticker?.let { s ->
-                val m = s.meaningForAi
-                if (m.isNotBlank()) "[你发送了表情包:${s.label}（$m）]" else "[你发送了表情包:${s.label}]"
-            } ?: "[你发送了一张表情包]"
+            else -> when {
+                sticker != null -> body("[你发送了表情包:", sticker.meaningForAi)
+                else -> "[你发送了一张表情包]"
+            }
         }
     }
 
