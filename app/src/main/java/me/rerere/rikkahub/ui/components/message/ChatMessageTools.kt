@@ -142,6 +142,7 @@ import me.rerere.rikkahub.ui.components.ui.Favicon
 import me.rerere.rikkahub.ui.components.ui.FaviconRow
 import me.rerere.rikkahub.ui.components.ui.FormItem
 import me.rerere.rikkahub.ui.context.LocalDisplaySettings
+import me.rerere.rikkahub.ui.components.ui.toComposeColor
 import me.rerere.rikkahub.ui.context.LocalTTSState
 import me.rerere.rikkahub.ui.hooks.CustomTtsState
 import me.rerere.rikkahub.ui.modifier.shimmer
@@ -363,16 +364,19 @@ fun ChainOfThoughtScope.ChatMessageToolStep(
             val toolName = ToolNaming.toDisplayName(tool.toolName)
             val fontSizeRatio = LocalDisplaySettings.current.fontSizeRatio
             if (loading) {
+                // 跟随「思考链爱心颜色」, 没设就是原来的裸粉
+                val chipColor = LocalDisplaySettings.current.thinkingHeartColor?.let { it.toComposeColor() }
+                    ?: Color(0xFFD3A9A3)
                 Row(
                     modifier = Modifier
                         .clip(RoundedCornerShape(999.dp))
-                        .background(Color(0xFFD3A9A3).copy(alpha = 0.12f))
-                        .border(0.5.dp, Color(0xFFD3A9A3).copy(alpha = 0.4f), RoundedCornerShape(999.dp))
+                        .background(chipColor.copy(alpha = 0.12f))
+                        .border(0.5.dp, chipColor.copy(alpha = 0.4f), RoundedCornerShape(999.dp))
                         .padding(horizontal = 10.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    ToolSpinner()
+                    ToolSpinner(color = chipColor)
                     Text(
                         text = if (tool.toolName == ToolNames.TTS) "正在生成语音" else "正在$toolName",
                         fontSize = 11.5.sp * fontSizeRatio,
@@ -1600,7 +1604,7 @@ private fun WorkspaceShellExitStatus(content: JsonElement, style: TextStyle) {
 
 // 工具执行中的 10dp 转圈 (粉色)
 @Composable
-private fun ToolSpinner(modifier: Modifier = Modifier) {
+private fun ToolSpinner(modifier: Modifier = Modifier, color: Color = Color(0xFFD3A9A3)) {
     val transition = rememberInfiniteTransition(label = "toolSpinner")
     val angle by transition.animateFloat(
         initialValue = 0f,
@@ -1617,11 +1621,11 @@ private fun ToolSpinner(modifier: Modifier = Modifier) {
     ) {
         val stroke = Stroke(width = 1.5.dp.toPx(), cap = StrokeCap.Round)
         drawCircle(
-            color = Color(0xFFD3A9A3).copy(alpha = 0.25f),
+            color = color.copy(alpha = 0.25f),
             style = stroke,
         )
         drawArc(
-            color = Color(0xFFD3A9A3),
+            color = color,
             startAngle = -90f,
             sweepAngle = 120f,
             useCenter = false,

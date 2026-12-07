@@ -1077,14 +1077,17 @@ private fun MessageQuoteBlock(
 // ChatList 的独立等待项与消息内等待态共用, 保证两处样式完全一致
 @Composable
 internal fun BouncingLoadingDots(modifier: Modifier = Modifier) {
+    // 跟随「思考链爱心颜色」, 没设就是原来的裸粉
+    val dotColor = LocalDisplaySettings.current.thinkingHeartColor?.let { it.toComposeColor() }
+        ?: Color(0xFFD3A9A3)
     Row(
         modifier = modifier,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        BouncingLoadingDot(delayMillis = 0)
-        BouncingLoadingDot(delayMillis = 150)
-        BouncingLoadingDot(delayMillis = 300)
+        BouncingLoadingDot(delayMillis = 0, color = dotColor)
+        BouncingLoadingDot(delayMillis = 150, color = dotColor)
+        BouncingLoadingDot(delayMillis = 300, color = dotColor)
     }
 }
 
@@ -1093,6 +1096,7 @@ internal fun BouncingLoadingDots(modifier: Modifier = Modifier) {
 private fun BouncingLoadingDot(
     delayMillis: Int,
     modifier: Modifier = Modifier,
+    color: Color = Color(0xFFD3A9A3),
 ) {
     val transition = rememberInfiniteTransition(label = "bouncingDot")
     val offsetY by transition.animateFloat(
@@ -1110,7 +1114,7 @@ private fun BouncingLoadingDot(
             .offset(y = offsetY.dp)
             .size(6.dp)
             .clip(CircleShape)
-            .background(Color(0xFFD3A9A3)),
+            .background(color),
     )
 }
 

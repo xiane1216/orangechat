@@ -47,6 +47,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import me.rerere.rikkahub.ui.components.ui.toComposeColor
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -65,7 +66,14 @@ import me.rerere.rikkahub.data.sticker.StickerLibraryRepository
 import me.rerere.rikkahub.ui.hooks.ChatInputState
 import org.koin.compose.koinInject
 
-private val StickerPink = Color(0xFFE8A1B2)
+private val StickerPinkDefault = Color(0xFFE8A1B2)
+
+/** 跟随「我的消息气泡」颜色, 没设就是原来的粉 */
+private val StickerPink: Color
+    @androidx.compose.runtime.Composable get() =
+        me.rerere.rikkahub.ui.context.LocalDisplaySettings.current.userBubbleColor
+            ?.toComposeColor()?.copy(alpha = 1f)
+            ?: StickerPinkDefault
 
 /** 输入框里的笑脸按钮图标 (自绘, 不依赖图标库) */
 @Composable

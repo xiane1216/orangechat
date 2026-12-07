@@ -91,6 +91,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -1084,13 +1085,16 @@ fun ChatInput(
                                         )
                                 ) {
                                     // 定稿: 就绪=深色圆钮(亮色模式)/浅色(暗色模式), 空内容=灰色 dim
+                                    // 生成中的停止键: 跟随「我的消息气泡」颜色, 没设就是原来的浅红
+                                    val myBubble = effectiveDisplay.userBubbleColor?.toComposeColor()?.copy(alpha = 1f)
                                     val containerColor = when {
-                                        loading -> MaterialTheme.colorScheme.errorContainer
+                                        loading -> myBubble ?: MaterialTheme.colorScheme.errorContainer
                                         state.isEmpty() && state.stickerPart() == null -> MaterialTheme.colorScheme.surfaceContainerHigh
                                         else -> MaterialTheme.colorScheme.inverseSurface
                                     }
                                     val contentColor = when {
-                                        loading -> MaterialTheme.colorScheme.onErrorContainer
+                                        loading -> myBubble?.let { if (it.luminance() > 0.5f) Color(0xFF3A2A33) else Color.White }
+                                            ?: MaterialTheme.colorScheme.onErrorContainer
                                         state.isEmpty() && state.stickerPart() == null -> MaterialTheme.colorScheme.onSurfaceVariant
                                         else -> MaterialTheme.colorScheme.inverseOnSurface
                                     }
