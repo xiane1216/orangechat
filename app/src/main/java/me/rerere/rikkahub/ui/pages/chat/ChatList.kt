@@ -48,6 +48,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -290,7 +292,7 @@ private fun ChatListNormal(
 
     // 底栏变高 (表情包面板弹出 / 引用条出现 / 输入框变多行) 时, 列表跟着往上推同样的高度,
     // 不让面板盖住最后几条消息; 键盘那部分已由 ImeLazyListAutoScroller 处理, 这里扣掉
-    val imeInsets = androidx.compose.foundation.layout.WindowInsets.ime
+    val imeInsets = WindowInsets.ime
     val barNoImePx = with(density) {
         (innerPadding.calculateBottomPadding().toPx() - imeInsets.getBottom(density)).coerceAtLeast(0f)
     }
