@@ -219,7 +219,10 @@ fun ChainOfThoughtScope.ChatMessageReasoningStep(
     // 思考链字体颜色: 自定义设置优先, null 时头部用主题灰, 玫瑰粉仅作为心形兜底色
     val customThinkingColor = LocalDisplaySettings.current.thinkingTextColor?.let { it.toComposeColor() }
     val headerColor = customThinkingColor ?: MaterialTheme.colorScheme.onSurfaceVariant
-    val heartColor = customThinkingColor ?: Color(0xFFD3A9A3)
+    // 爱心颜色: 专属设置 > 思考链字体颜色 > 默认裸粉
+    val heartColor = LocalDisplaySettings.current.thinkingHeartColor?.let { it.toComposeColor() }
+        ?: customThinkingColor
+        ?: Color(0xFFD3A9A3)
     // 头部字号跟随全局字号比例
     val headerFontSize = 12.sp * LocalDisplaySettings.current.fontSizeRatio
 

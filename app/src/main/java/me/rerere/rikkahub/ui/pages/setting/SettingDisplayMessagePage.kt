@@ -29,6 +29,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -43,6 +44,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.io.File
+import kotlin.math.roundToInt
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.datastore.ChatFontFamily
 import me.rerere.rikkahub.data.datastore.DisplaySetting
@@ -255,27 +257,30 @@ fun SettingDisplayMessagePage(vm: SettingVM = koinViewModel()) {
                         headlineContent = { Text(stringResource(R.string.setting_display_page_font_size_title)) },
                         supportingContent = {
                             Column {
+                                // 无级字号: 拖动时只改本地状态实时预览, 松手才写入设置 (避免逐帧写盘)
+                                var fontRatio by remember { mutableStateOf(displaySetting.fontSizeRatio) }
+                                LaunchedEffect(displaySetting.fontSizeRatio) { fontRatio = displaySetting.fontSizeRatio }
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 ) {
                                     Slider(
-                                        value = displaySetting.fontSizeRatio,
-                                        onValueChange = {
-                                            updateDisplaySetting(displaySetting.copy(fontSizeRatio = it))
+                                        value = fontRatio,
+                                        onValueChange = { fontRatio = it },
+                                        onValueChangeFinished = {
+                                            updateDisplaySetting(displaySetting.copy(fontSizeRatio = fontRatio))
                                         },
                                         valueRange = 0.5f..2f,
-                                        steps = 11,
                                         modifier = Modifier.weight(1f)
                                     )
-                                    Text(text = "${(displaySetting.fontSizeRatio * 100).toInt()}%")
+                                    Text(text = "${(fontRatio * 100).roundToInt()}%")
                                 }
                                 MarkdownBlock(
                                     content = stringResource(R.string.setting_display_page_font_size_preview),
                                     style = LocalTextStyle.current.copy(
-                                        fontSize = LocalTextStyle.current.fontSize * displaySetting.fontSizeRatio,
-                                        lineHeight = LocalTextStyle.current.lineHeight * displaySetting.fontSizeRatio,
+                                        fontSize = LocalTextStyle.current.fontSize * fontRatio,
+                                        lineHeight = LocalTextStyle.current.lineHeight * fontRatio,
                                         fontFamily = when (displaySetting.chatFontFamily) {
                                             ChatFontFamily.DEFAULT -> FontFamily.Default
                                             ChatFontFamily.SERIF -> FontFamily.Serif
@@ -295,16 +300,18 @@ fun SettingDisplayMessagePage(vm: SettingVM = koinViewModel()) {
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
+                                var thinkRatio by remember { mutableStateOf(displaySetting.thinkingFontSizeRatio) }
+                                LaunchedEffect(displaySetting.thinkingFontSizeRatio) { thinkRatio = displaySetting.thinkingFontSizeRatio }
                                 Slider(
-                                    value = displaySetting.thinkingFontSizeRatio,
-                                    onValueChange = {
-                                        updateDisplaySetting(displaySetting.copy(thinkingFontSizeRatio = it))
+                                    value = thinkRatio,
+                                    onValueChange = { thinkRatio = it },
+                                    onValueChangeFinished = {
+                                        updateDisplaySetting(displaySetting.copy(thinkingFontSizeRatio = thinkRatio))
                                     },
                                     valueRange = 0.5f..2.0f,
-                                    steps = 5,
                                     modifier = Modifier.weight(1f)
                                 )
-                                Text(text = "${(displaySetting.thinkingFontSizeRatio * 100).toInt()}%")
+                                Text(text = "${(thinkRatio * 100).roundToInt()}%")
                             }
                         }
                     )

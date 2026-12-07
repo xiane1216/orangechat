@@ -119,6 +119,7 @@ fun SettingDisplayColorPage(vm: SettingVM = koinViewModel()) {
     var showAssistantBubbleColorPicker by remember { mutableStateOf(false) }
     var showThinkingBubbleColorPicker by remember { mutableStateOf(false) }
     var showThinkingTextColorPicker by remember { mutableStateOf(false) }
+    var showThinkingHeartColorPicker by remember { mutableStateOf(false) }
     var showChatBackgroundColorPicker by remember { mutableStateOf(false) }
     var showPrimaryColorPicker by remember { mutableStateOf(false) }
     var showInputFieldColorPicker by remember { mutableStateOf(false) }
@@ -178,6 +179,15 @@ fun SettingDisplayColorPage(vm: SettingVM = koinViewModel()) {
             defaultColor = MaterialTheme.colorScheme.secondary,
             onConfirm = { updateEditBase(editBase.copy(thinkingTextColor = it)) },
             onDismiss = { showThinkingTextColorPicker = false }
+        )
+    }
+    if (showThinkingHeartColorPicker) {
+        // 爱心颜色是全局项 (不进深浅色方案), 直接写全局; 默认色跟随当前思考链字体颜色
+        ColorPickerDialog(
+            initialColor = editBase.thinkingHeartColor,
+            defaultColor = editBase.thinkingTextColor?.let { it.toComposeColor() } ?: Color(0xFFD3A9A3),
+            onConfirm = { updateDisplaySetting(displaySetting.copy(thinkingHeartColor = it)) },
+            onDismiss = { showThinkingHeartColorPicker = false }
         )
     }
     if (showChatBackgroundColorPicker) {
@@ -444,6 +454,28 @@ fun SettingDisplayColorPage(vm: SettingVM = koinViewModel()) {
                                 TextButton(onClick = { showThinkingTextColorPicker = true }) { Text("自定义") }
                                 if (editBase.thinkingTextColor != null) {
                                     TextButton(onClick = { updateEditBase(editBase.copy(thinkingTextColor = null)) }) { Text("重置") }
+                                }
+                            }
+                        },
+                    )
+                    item(
+                        headlineContent = { Text("思考链爱心颜色") },
+                        supportingContent = { Text("只调 ♡ 线条图标的颜色; 默认跟随思考链字体颜色, 都没设时是裸粉") },
+                        trailingContent = {
+                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(16.dp)
+                                        .background(
+                                            editBase.thinkingHeartColor?.let { it.toComposeColor() }
+                                                ?: editBase.thinkingTextColor?.let { it.toComposeColor() }
+                                                ?: Color(0xFFD3A9A3),
+                                            CircleShape
+                                        )
+                                )
+                                TextButton(onClick = { showThinkingHeartColorPicker = true }) { Text("自定义") }
+                                if (editBase.thinkingHeartColor != null) {
+                                    TextButton(onClick = { updateDisplaySetting(displaySetting.copy(thinkingHeartColor = null)) }) { Text("重置") }
                                 }
                             }
                         },

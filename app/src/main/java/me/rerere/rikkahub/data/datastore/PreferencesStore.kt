@@ -755,6 +755,8 @@ data class DisplaySetting(
     val thinkingBubbleColor: Long? = null,
     // 思考链字体颜色 (♡图标 / "思考了X秒"标题 / 思考内容, null = 跟随主题)
     val thinkingTextColor: Long? = null,
+    // 思考链爱心图标颜色 (仅 ♡ 线条图标, null = 跟随思考链字体颜色, 字体颜色也没设时是默认裸粉 0xFFD3A9A3)
+    val thinkingHeartColor: Long? = null,
     val chatBackgroundColor: Long? = null,
     val primaryColor: Long? = null,
     val inputFieldColor: Long? = null,
