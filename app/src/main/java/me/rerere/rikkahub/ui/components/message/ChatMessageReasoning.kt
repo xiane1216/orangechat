@@ -232,7 +232,8 @@ fun ChainOfThoughtScope.ChatMessageReasoningStep(
             ThinkingHeartIcon(
                 loading = loading,
                 tint = heartColor,
-                modifier = Modifier.size(13.dp),
+                // 和「已深度思考」字一样大
+                modifier = Modifier.size(with(androidx.compose.ui.platform.LocalDensity.current) { headerFontSize.toDp() }),
             )
         },
         label = {

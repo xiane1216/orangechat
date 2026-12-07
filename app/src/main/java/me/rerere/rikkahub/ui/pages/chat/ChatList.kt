@@ -392,10 +392,14 @@ private fun ChatListNormal(
                     // AI 组头像在左 (未分阶段头像的 assistant 组一律带头像), 用户组头像在右
                     // 一轮回复只一个头像: 带工具的组也只画组头像 (消息内部不再分阶段画头像)
                     if (!isUserGroup) {
+                        // 首条回复带思考链时, 头像往下挪, 夹在思考链和第一个气泡中间
+                        val firstHasReasoning = groupNodes.firstOrNull()?.currentMessage?.parts
+                            ?.any { it is me.rerere.ai.ui.UIMessagePart.Reasoning } == true
                         ChatMessageSideAvatar(
                             isUser = false,
                             model = groupModel,
                             assistant = groupAssistant,
+                            modifier = if (firstHasReasoning) Modifier.padding(top = 14.dp) else Modifier,
                         )
                     }
                     Column(

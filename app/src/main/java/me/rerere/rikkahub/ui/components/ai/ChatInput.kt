@@ -1235,8 +1235,11 @@ private fun TextInputRow(
 
         var isFocused by remember { mutableStateOf(false) }
         // 内层小胶囊颜色: 自定义输入框颜色的半透明版, 未设置时保持主题默认
-        val customFieldColor = displaySettings.inputFieldColor?.let { it.toComposeColor() }?.copy(alpha = 0.5f)
-            ?: MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.6f)
+        // 不开液体玻璃/磨砂玻璃时: 内框用实心底色, 和外层胶囊分得开 (仿实心圆角输入框)
+        val glassOn = displaySettings.enableBlurEffect || displaySettings.bubbleGlassEnabled || displaySettings.bubbleLiquidGlassEnabled
+        val customFieldColor = displaySettings.inputFieldColor?.let { it.toComposeColor() }?.copy(alpha = if (glassOn) 0.5f else 1f)
+            ?: if (glassOn) MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.6f)
+            else MaterialTheme.colorScheme.surfaceContainerHighest
         val receiveContentListener = remember(
             displaySettings.pasteLongTextAsFile, displaySettings.pasteLongTextThreshold
         ) {

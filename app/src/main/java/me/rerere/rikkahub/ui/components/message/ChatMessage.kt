@@ -652,9 +652,6 @@ private fun MessageContentBlock(
                                             onClick = { onBubbleClick(segIndex) },
                                             onLongClick = onBubbleLongClick,
                                         ) {
-                                            if (showQuote && segIndex == 0) {
-                                                quotePart?.let { MessageQuoteBlock(quote = it) }
-                                            }
                                             UserMessageTextColor {
                                                 MarkdownBlock(
                                                     content = segment.replaceRegexes(
@@ -680,9 +677,6 @@ private fun MessageContentBlock(
                                 onClick = { onBubbleClick(0) },
                                 onLongClick = onBubbleLongClick,
                             ) {
-                                if (showQuote) {
-                                    quotePart?.let { MessageQuoteBlock(quote = it) }
-                                }
                                 UserMessageTextColor {
                                     MarkdownBlock(
                                         content = displayText.replaceRegexes(
@@ -693,6 +687,18 @@ private fun MessageContentBlock(
                                         onClickCitation = onClickCitation
                                     )
                                 }
+                            }
+                        }
+                        // 引用挂在气泡下面 (微信式灰条, 最多两行)
+                        if (showQuote) {
+                            quotePart?.let {
+                                MessageQuoteBar(
+                                    quote = it,
+                                    modifier = Modifier
+                                        .align(Alignment.End)
+                                        .widthIn(max = maxBubbleWidth)
+                                        .padding(top = 4.dp),
+                                )
                             }
                         }
                     } else if (assistant?.splitBubbleByLine == true) {
@@ -993,6 +999,34 @@ private fun MessageContentBlock(
             // Skip unknown part types (e.g., deprecated ToolCall, ToolResult, Search)
         }
     }
+}
+
+// 用户消息的引用条: 挂在气泡下面, 灰色圆角小条, "名字：原话" 最多两行
+@Composable
+private fun MessageQuoteBar(
+    quote: UIMessagePart.Quote,
+    modifier: Modifier = Modifier,
+) {
+    val nameColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f)
+    val textColor = MaterialTheme.colorScheme.onSurfaceVariant
+    Text(
+        text = androidx.compose.ui.text.buildAnnotatedString {
+            withStyle(androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.SemiBold, color = nameColor)) {
+                append(quote.quotedAuthor)
+                append("：")
+            }
+            append(quote.quotedText.replace(Regex("\\s*\n\\s*"), " "))
+        },
+        fontSize = 13.sp,
+        lineHeight = 19.sp,
+        color = textColor,
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
+        modifier = modifier
+            .clip(RoundedCornerShape(10.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.85f))
+            .padding(horizontal = 10.dp, vertical = 6.dp),
+    )
 }
 
 // 消息内引用块: 正文气泡内顶部展示被引用的消息 (玫瑰粉左边框 + 浅色底)
