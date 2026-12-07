@@ -331,7 +331,8 @@ class StickerLibraryRepository(
             }
             // AI 自己发的: SHARED 走爸爸版含义
             else -> when {
-                sticker != null -> body("[你发送了表情包:", sticker.meaningForAi)
+                // 自己发过的表情包在历史里直接写成正确标记, 免得他照着历史抄出错格式
+                sticker != null -> "[STICKER:${sticker.label}]"
                 else -> "[你发送了一张表情包]"
             }
         }

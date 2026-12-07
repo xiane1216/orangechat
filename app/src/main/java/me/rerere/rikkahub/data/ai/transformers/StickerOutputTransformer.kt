@@ -17,6 +17,16 @@ import org.koin.core.component.KoinComponent
 
 private const val TAG = "StickerOutputTransformer"
 
+/** 模型抄历史抄出来的错格式: [你发送了表情包:标签（含义）] 或 [宝宝发来表情包:...], 后面可能跟一行"图上的字：..." */
+private val ECHO_REGEX = Regex("""\[(?:你发送了|宝宝发来)(?:一张)?表情包[:：]?\s*([^（(\]\n]*?)\s*(?:[（(][^\]\n]*[）)])?\s*](?:\s*\n?\s*图上的字[:：][^\n]*)?""")
+
+/** 把错格式改成 [STICKER:标签], 标签取括号前的部分 */
+private fun normalizeEcho(text: String): String =
+    ECHO_REGEX.replace(text) { m ->
+        val label = m.groupValues[1].trim()
+        if (label.isBlank()) "" else "[STICKER:$label]"
+    }
+
 /**
  * 表情包输出转换器：把 AI 回复末尾的 [STICKER:标签] 标记变成真正的表情包图片。
  *
@@ -36,14 +46,23 @@ object StickerOutputTransformer : OutputMessageTransformer, KoinComponent {
     ): List<UIMessage> {
         // 快路径：整段消息里没有任何标记直接原样返回，避免每个 chunk 都白跑
         val hasMarker = messages.any { message ->
-            message.parts.any { it is UIMessagePart.Text && STICKER_MARKER_REGEX.containsMatchIn(it.text) }
+            message.parts.any {
+                it is UIMessagePart.Text &&
+                    (STICKER_MARKER_REGEX.containsMatchIn(it.text) || ECHO_REGEX.containsMatchIn(it.text))
+            }
         }
         if (!hasMarker) return messages
 
         val repo = StickerLibraryRepository.getInstance()
 
-        return messages.map { message ->
-            if (message.role != MessageRole.ASSISTANT) return@map message
+        return messages.map { original ->
+            if (original.role != MessageRole.ASSISTANT) return@map original
+            // 先把抄错的格式扶正
+            val message = original.copy(parts = original.parts.map { part ->
+                if (part is UIMessagePart.Text && ECHO_REGEX.containsMatchIn(part.text)) {
+                    part.copy(text = normalizeEcho(part.text))
+                } else part
+            })
 
             val fullText = message.parts.filterIsInstance<UIMessagePart.Text>()
                 .joinToString("\n") { it.text }
@@ -53,7 +72,10 @@ object StickerOutputTransformer : OutputMessageTransformer, KoinComponent {
             var hit: StickerItem? = null
             for (match in STICKER_MARKER_REGEX.findAll(fullText)) {
                 val label = match.groupValues[1].trim()
-                val sticker = runCatching { repo?.findByLabel(label) }.getOrNull()
+                // 标签可能带了空格后的含义词, 整串找不到就试第一个词
+                val sticker = runCatching {
+                    repo?.findByLabel(label) ?: repo?.findByLabel(label.split(Regex("\\s+")).first())
+                }.getOrNull()
                 if (sticker != null && sticker.usableByAi) {
                     hit = sticker
                     Log.i(TAG, "Sticker matched: $label -> ${sticker.filePath}")
