@@ -46,6 +46,17 @@ fun AssistantBackground(setting: Settings, hazeState: HazeState? = null) {
         }
         ColorFilter.colorMatrix(matrix)
     }
+    // 浅色模式: 给壁纸蒙一层薄雾 (降饱和 + 往白里提 28%), 花哨的亮色壁纸上灰色小字和磨砂气泡才看得清
+    val lightImageColorFilter = remember {
+        val matrix = ColorMatrix().apply { setToSaturation(0.8f) }
+        for (row in 0 until 3) {
+            for (col in 0 until 4) {
+                matrix.values[row * 5 + col] *= 0.72f
+            }
+            matrix.values[row * 5 + 4] += 255f * 0.28f
+        }
+        ColorFilter.colorMatrix(matrix)
+    }
 
     when {
         assistant.background != null -> {
@@ -58,7 +69,7 @@ fun AssistantBackground(setting: Settings, hazeState: HazeState? = null) {
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 // 在 Image 层直接应用压暗滤镜, haze 磨砂采样到的也是压暗后的背景, 气泡与背景视觉统一
-                colorFilter = if (isDarkMode) darkImageColorFilter else null,
+                colorFilter = if (isDarkMode) darkImageColorFilter else lightImageColorFilter,
                 modifier = Modifier
                     .fillMaxSize()
                     .alpha(backgroundOpacity)
