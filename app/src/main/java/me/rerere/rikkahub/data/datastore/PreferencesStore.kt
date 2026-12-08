@@ -800,6 +800,8 @@ data class ColorOverrideScheme(
     val assistantBubbleColor: Long? = null,
     val thinkingBubbleColor: Long? = null,
     val thinkingTextColor: Long? = null,
+    // 思考链爱心图标颜色 (null = 该方案回退全局颜色)
+    val thinkingHeartColor: Long? = null,
     val chatBackgroundColor: Long? = null,
     val primaryColor: Long? = null,
     val inputFieldColor: Long? = null,
@@ -817,6 +819,7 @@ fun DisplaySetting.applyColorScheme(scheme: ColorOverrideScheme): DisplaySetting
     assistantBubbleColor = scheme.assistantBubbleColor ?: assistantBubbleColor,
     thinkingBubbleColor = scheme.thinkingBubbleColor ?: thinkingBubbleColor,
     thinkingTextColor = scheme.thinkingTextColor ?: thinkingTextColor,
+    thinkingHeartColor = scheme.thinkingHeartColor ?: thinkingHeartColor,
     chatBackgroundColor = scheme.chatBackgroundColor ?: chatBackgroundColor,
     primaryColor = scheme.primaryColor ?: primaryColor,
     inputFieldColor = scheme.inputFieldColor ?: inputFieldColor,

@@ -82,6 +82,7 @@ fun SettingDisplayColorPage(vm: SettingVM = koinViewModel()) {
                         assistantBubbleColor = newBase.assistantBubbleColor,
                         thinkingBubbleColor = newBase.thinkingBubbleColor,
                         thinkingTextColor = newBase.thinkingTextColor,
+                        thinkingHeartColor = newBase.thinkingHeartColor,
                         chatBackgroundColor = newBase.chatBackgroundColor,
                         primaryColor = newBase.primaryColor,
                         inputFieldColor = newBase.inputFieldColor,
@@ -99,6 +100,7 @@ fun SettingDisplayColorPage(vm: SettingVM = koinViewModel()) {
                         assistantBubbleColor = newBase.assistantBubbleColor,
                         thinkingBubbleColor = newBase.thinkingBubbleColor,
                         thinkingTextColor = newBase.thinkingTextColor,
+                        thinkingHeartColor = newBase.thinkingHeartColor,
                         chatBackgroundColor = newBase.chatBackgroundColor,
                         primaryColor = newBase.primaryColor,
                         inputFieldColor = newBase.inputFieldColor,
@@ -182,11 +184,11 @@ fun SettingDisplayColorPage(vm: SettingVM = koinViewModel()) {
         )
     }
     if (showThinkingHeartColorPicker) {
-        // 爱心颜色是全局项 (不进深浅色方案), 直接写全局; 默认色跟随当前思考链字体颜色
+        // 与其他颜色项一致: 方案模式写进对应深浅色方案 (未设置回退全局), 全局模式直接写全局
         ColorPickerDialog(
             initialColor = editBase.thinkingHeartColor,
             defaultColor = editBase.thinkingTextColor?.let { it.toComposeColor() } ?: Color(0xFFD3A9A3),
-            onConfirm = { updateDisplaySetting(displaySetting.copy(thinkingHeartColor = it)) },
+            onConfirm = { updateEditBase(editBase.copy(thinkingHeartColor = it)) },
             onDismiss = { showThinkingHeartColorPicker = false }
         )
     }
@@ -475,7 +477,7 @@ fun SettingDisplayColorPage(vm: SettingVM = koinViewModel()) {
                                 )
                                 TextButton(onClick = { showThinkingHeartColorPicker = true }) { Text("自定义") }
                                 if (editBase.thinkingHeartColor != null) {
-                                    TextButton(onClick = { updateDisplaySetting(displaySetting.copy(thinkingHeartColor = null)) }) { Text("重置") }
+                                    TextButton(onClick = { updateEditBase(editBase.copy(thinkingHeartColor = null)) }) { Text("重置") }
                                 }
                             }
                         },
