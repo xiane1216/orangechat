@@ -76,6 +76,7 @@ private val WORKSPACE_FILE_TOOL_NAMES = setOf("workspace_write_file", "workspace
 internal fun EditedFilesList(
     parts: List<UIMessagePart>,
     assistant: Assistant?,
+    modifier: Modifier = Modifier,
 ) {
     val workspaceId = assistant?.workspaceId?.toString() ?: return
     val editedFiles = remember(parts) {
@@ -115,6 +116,7 @@ internal fun EditedFilesList(
     }
 
     FlowRow(
+        modifier = modifier,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {

@@ -222,7 +222,7 @@ fun ChatMessageAssistantAvatar(
     }
 }
 
-// 组结构用的小头像 (28dp 静态圆形): 用户组在右侧, AI 组在左侧, 由调用方决定摆放位置
+// 组结构用的小头像 (32dp 静态圆形): 用户组在右侧, AI 组在左侧, 由调用方决定摆放位置
 // 定稿 UI: 头像一律静态圆形, 不带加载中的形状旋转/波浪动画 (loading 参数已移除)
 @Composable
 fun ChatMessageSideAvatar(
@@ -233,7 +233,7 @@ fun ChatMessageSideAvatar(
 ) {
     val settings = LocalSettings.current
     Box(
-        modifier = modifier.size(28.dp),
+        modifier = modifier.size(32.dp),
         contentAlignment = Alignment.Center,
     ) {
         if (isUser) {
@@ -247,7 +247,7 @@ fun ChatMessageSideAvatar(
                 offsetX = settings.displaySetting.userAvatarFrameOffsetX,
                 offsetY = settings.displaySetting.userAvatarFrameOffsetY,
                 scale = settings.displaySetting.userAvatarFrameScale,
-                baseSize = 28f,
+                baseSize = 32f,
             )
         } else {
             val useAssistantAvatar = assistant?.useAssistantAvatar == true
@@ -262,14 +262,14 @@ fun ChatMessageSideAvatar(
                     offsetX = settings.displaySetting.aiAvatarFrameOffsetX,
                     offsetY = settings.displaySetting.aiAvatarFrameOffsetY,
                     scale = settings.displaySetting.aiAvatarFrameScale,
-                    baseSize = 28f,
+                    baseSize = 32f,
                 )
             } else if (model != null) {
                 // 模型图标 (静态圆形, 不随加载旋转变形)
                 Box(contentAlignment = Alignment.Center) {
                     AutoAIIcon(
                         name = model.modelId,
-                        modifier = Modifier.size(28.dp),
+                        modifier = Modifier.size(32.dp),
                         loading = false,
                     )
                     AvatarFrameOverlay(
@@ -277,7 +277,7 @@ fun ChatMessageSideAvatar(
                         offsetX = settings.displaySetting.aiAvatarFrameOffsetX,
                         offsetY = settings.displaySetting.aiAvatarFrameOffsetY,
                         scale = settings.displaySetting.aiAvatarFrameScale,
-                        baseSize = 28f,
+                        baseSize = 32f,
                     )
                 }
             } else {
@@ -302,7 +302,7 @@ private fun SideAvatarContent(
 ) {
     Box(
         modifier = modifier
-            .size(28.dp)
+            .size(32.dp)
             .clip(shape)
             .background(MaterialTheme.colorScheme.secondaryContainer),
         contentAlignment = Alignment.Center,
@@ -312,7 +312,7 @@ private fun SideAvatarContent(
                 AsyncImage(
                     model = avatar.url,
                     contentDescription = name,
-                    modifier = Modifier.size(28.dp),
+                    modifier = Modifier.size(32.dp),
                     contentScale = ContentScale.Crop,
                 )
             }

@@ -405,19 +405,8 @@ private fun ChatListNormal(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    // AI 组头像在左 (未分阶段头像的 assistant 组一律带头像), 用户组头像在右
-                    // 一轮回复只一个头像: 带工具的组也只画组头像 (消息内部不再分阶段画头像)
-                    if (!isUserGroup) {
-                        // 首条回复带思考链时, 头像往下挪, 夹在思考链和第一个气泡中间
-                        val firstHasReasoning = groupNodes.firstOrNull()?.currentMessage?.parts
-                            ?.any { it is me.rerere.ai.ui.UIMessagePart.Reasoning } == true
-                        ChatMessageSideAvatar(
-                            isUser = false,
-                            model = groupModel,
-                            assistant = groupAssistant,
-                            modifier = if (firstHasReasoning) Modifier.padding(top = 14.dp) else Modifier,
-                        )
-                    }
+                    // 定稿预览: 头像不再按组只画一个, 而是每个气泡/表情包/语音条旁各带一个,
+                    // 由 ChatMessage 内部逐气泡绘制 (AI 在左, 用户在右, 垂直居中对齐气泡)
                     Column(
                         modifier = Modifier.weight(1f),
                         verticalArrangement = Arrangement.spacedBy(2.dp),
@@ -440,6 +429,8 @@ private fun ChatListNormal(
                             }
                             ListSelectableItem(
                                 key = node.id,
+                                // 同组相邻两条消息的气泡间距 ~12dp (父级已有 2dp)
+                                modifier = if (nodeIndex > 0) Modifier.padding(top = 10.dp) else Modifier,
                                 onSelectChange = {
                                     if (!selectedItems.contains(node.id)) {
                                         selectedItems.add(node.id)
@@ -506,18 +497,11 @@ private fun ChatListNormal(
                                 nodes = groupNodes,
                                 assistant = groupAssistant,
                                 settings = settings,
-                                // 分阶段头像模式下(组内有工具), 头像由阶段块自己绘制,
-                                // meta 行需补一个头像宽度的左偏移, 否则会贴到头像列位置
-                                startPadding = 0.dp,
+                                // 头像在每个气泡旁: meta 行在头像一侧缩进一个头像槽位, 与气泡边缘对齐
+                                startPadding = if (isUserGroup) 0.dp else ChatBubbleAvatarSlot,
+                                endPadding = if (isUserGroup) ChatBubbleAvatarSlot else 0.dp,
                             )
                         }
-                    }
-                    if (isUserGroup && groupHasRealMessage) {
-                        ChatMessageSideAvatar(
-                            isUser = true,
-                            model = groupModel,
-                            assistant = groupAssistant,
-                        )
                     }
                 }
             }
@@ -552,7 +536,8 @@ private fun ChatListNormal(
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
                             ChatMessageSideAvatar(
                                 isUser = false,
@@ -560,7 +545,6 @@ private fun ChatListNormal(
                                 assistant = loadingAssistant,
                             )
                             Row(
-                                modifier = Modifier.padding(top = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 // 三个 6dp 粉点上下跳 (周期 1.1s, 相位差 0.15s), 与消息内等待态共用同一组件
@@ -1049,6 +1033,7 @@ private fun ChatGroupMetaLine(
     assistant: Assistant?,
     settings: Settings,
     startPadding: Dp = 0.dp,
+    endPadding: Dp = 0.dp,
     modifier: Modifier = Modifier,
 ) {
     val isUser = role == MessageRole.USER
@@ -1077,7 +1062,7 @@ private fun ChatGroupMetaLine(
         // 与气泡的 2dp 垂直间距由父级 Column 的 spacedBy(2.dp) 提供, 这里不再叠加 padding
         modifier = modifier
             .fillMaxWidth()
-            .padding(start = startPadding),
+            .padding(start = startPadding, end = endPadding),
         horizontalArrangement = if (isUser) Arrangement.End else Arrangement.Start,
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -1307,3 +1292,6 @@ private fun buildGroups(nodes: List<MessageNode>): List<ChatDisplayGroup> {
     flush()
     return groups
 }
+
+/** 每个气泡旁头像槽位宽度 (32dp 头像 + 12dp 间距), 与 ChatMessage 内部一致 */
+private val ChatBubbleAvatarSlot = 44.dp

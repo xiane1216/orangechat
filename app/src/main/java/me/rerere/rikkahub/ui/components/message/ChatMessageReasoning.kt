@@ -13,6 +13,15 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import me.rerere.hugeicons.HugeIcons
+import me.rerere.hugeicons.stroke.ArrowDown01
+import me.rerere.hugeicons.stroke.ArrowUp01
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -214,6 +223,10 @@ fun ChainOfThoughtScope.ChatMessageReasoningStep(
     fadeHeight: Float = 64f,
     collapsedAdaptiveWidth: Boolean = false,
     onLongClick: (() -> Unit)? = null,
+    // 本条消息的工具调用数: > 0 时标题末尾追加「 · N个动作」
+    toolCount: Int = 0,
+    // 点标题展开/收起时同步通知工具列表 (与思考内容共用同一个展开开关)
+    onToolsExpandedChange: ((Boolean) -> Unit)? = null,
 ) {
     val (state, loading) = rememberReasoningState(reasoning)
     // 思考链字体颜色: 自定义设置优先, null 时头部用主题灰, 玫瑰粉仅作为心形兜底色
@@ -228,7 +241,10 @@ fun ChainOfThoughtScope.ChatMessageReasoningStep(
 
     ControlledChainOfThoughtStep(
         expanded = state.expandState == ReasoningCardState.Expanded,
-        onExpandedChange = { state.onExpandedChange(it, loading) },
+        onExpandedChange = {
+            state.onExpandedChange(it, loading)
+            onToolsExpandedChange?.invoke(it)
+        },
         icon = {
             // Lucide 描边爱心 (镂空字形); 心跳动画隔离在 ThinkingHeartIcon 内部,
             // 只有心形图标自己参与动画, 不会带动思考链行/消息列表重组
@@ -240,12 +256,13 @@ fun ChainOfThoughtScope.ChatMessageReasoningStep(
             )
         },
         label = {
+            val actionsSuffix = if (toolCount > 0) " · ${toolCount}个动作" else ""
             Text(
                 text = if (loading) {
-                    "正在深度思考…"
+                    "正在深度思考…$actionsSuffix"
                 } else {
                     val seconds = state.duration.inWholeSeconds
-                    if (seconds > 0) "已深度思考 · ${seconds}秒" else "已深度思考"
+                    (if (seconds > 0) "已深度思考 · ${seconds}秒" else "已深度思考") + actionsSuffix
                 },
                 fontSize = headerFontSize,
                 color = headerColor,
@@ -306,4 +323,41 @@ private fun ThinkingHeartIcon(
         },
         tint = tint,
     )
+}
+
+/**
+ * 有工具调用但没有思考链时的小标题: 只写「N个动作」, 字号/颜色与思考链标题一致 (不加粗不加深),
+ * 点一下展开/收起工具列表.
+ */
+@Composable
+fun ToolActionsHeader(
+    count: Int,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val displaySettings = LocalDisplaySettings.current
+    val headerColor = displaySettings.thinkingTextColor?.let { it.toComposeColor() }
+        ?: MaterialTheme.colorScheme.onSurfaceVariant
+    val headerFontSize = 12.sp * displaySettings.fontSizeRatio
+    Row(
+        modifier = modifier
+            .clip(RoundedCornerShape(8.dp))
+            .clickable { onToggle() }
+            .padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Text(
+            text = "${count}个动作",
+            fontSize = headerFontSize,
+            color = headerColor,
+        )
+        Icon(
+            imageVector = if (expanded) HugeIcons.ArrowUp01 else HugeIcons.ArrowDown01,
+            contentDescription = null,
+            modifier = Modifier.size(12.dp),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
 }

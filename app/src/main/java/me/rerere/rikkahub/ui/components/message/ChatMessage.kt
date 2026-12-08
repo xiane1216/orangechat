@@ -26,6 +26,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -41,6 +42,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProvideTextStyle
@@ -72,6 +74,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -366,20 +369,26 @@ fun ChatMessage(
                 )
 
                 message.translation?.let { translation ->
-                    CollapsibleTranslationText(
-                        content = translation,
-                        onClickCitation = {}
-                    )
+                    Box(modifier = avatarSideIndent(isUser)) {
+                        CollapsibleTranslationText(
+                            content = translation,
+                            onClickCitation = {}
+                        )
+                    }
                 }
             }
 
             // 多版本消息保留分支切换入口 (仅在有多版本时显示)
             if (node.messages.size > 1) {
-                ChatMessageBranchSelector(node = node, onUpdate = onUpdate)
+                ChatMessageBranchSelector(
+                    node = node,
+                    modifier = avatarSideIndent(isUser),
+                    onUpdate = onUpdate,
+                )
             }
 
             ProvideTextStyle(textStyle) {
-                ChatMessageNerdLine(message = message)
+                ChatMessageNerdLine(message = message, modifier = avatarSideIndent(isUser))
             }
         }
     }
@@ -578,6 +587,7 @@ private fun MessageContentBlock(
     block: MessagePartBlock.ContentBlock,
     role: MessageRole,
     assistant: Assistant?,
+    model: Model?,
     parts: List<UIMessagePart>,
     isLastBlock: Boolean,
     bubbleAlpha: Float,
@@ -592,6 +602,9 @@ private fun MessageContentBlock(
 ) {
     val context = LocalContext.current
     val displaySettings = LocalDisplaySettings.current
+    val isUserRole = role == MessageRole.USER
+    // 无头像内容 (图片/文件/视频/音频) 在头像一侧缩进, 与气泡边缘对齐
+    val sideIndent = avatarSideIndent(isUserRole)
     when (val part = block.part) {
         is UIMessagePart.Text -> {
             // 从显示文本中移除[zip:...]标记
@@ -637,12 +650,14 @@ private fun MessageContentBlock(
                                 displayText.splitIntoBubbleSegments()
                             }
                             Column(
-                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp),
                                 horizontalAlignment = Alignment.End,
                             ) {
                                 bubbleSegments.fastForEachIndexed { segIndex, segment ->
                                     key(segIndex) {
+                                      BubbleAvatarRow(isUser = true, model = model, assistant = assistant) {
                                         BubbleSurface(
+                                            tailOnLeft = false,
                                             imagePath = displaySettings.userBubbleImagePath,
                                             cornerRadius = displaySettings.bubbleCornerRadius.dp,
                                             color = displaySettings.userBubbleColor?.let { it.toComposeColor() } ?: MaterialTheme.colorScheme.secondaryContainer,
@@ -663,11 +678,14 @@ private fun MessageContentBlock(
                                                 )
                                             }
                                         }
+                                      }
                                     }
                                 }
                             }
                         } else {
+                          BubbleAvatarRow(isUser = true, model = model, assistant = assistant) {
                             BubbleSurface(
+                                tailOnLeft = false,
                                 imagePath = displaySettings.userBubbleImagePath,
                                 cornerRadius = displaySettings.bubbleCornerRadius.dp,
                                 color = displaySettings.userBubbleColor?.let { it.toComposeColor() } ?: MaterialTheme.colorScheme.secondaryContainer,
@@ -688,6 +706,7 @@ private fun MessageContentBlock(
                                     )
                                 }
                             }
+                          }
                         }
                         // 引用挂在气泡下面 (微信式灰条, 最多两行)
                         if (showQuote) {
@@ -696,6 +715,7 @@ private fun MessageContentBlock(
                                     quote = it,
                                     modifier = Modifier
                                         .align(Alignment.End)
+                                        .padding(end = BUBBLE_AVATAR_SLOT)
                                         .widthIn(max = maxBubbleWidth)
                                         .padding(top = 4.dp),
                                 )
@@ -708,12 +728,14 @@ private fun MessageContentBlock(
                             displayText.splitIntoBubbleSegments()
                         }
                         Column(
-                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
                             bubbleSegments.fastForEachIndexed { segIndex, segment ->
                                 key(segIndex) {
+                                  BubbleAvatarRow(isUser = false, model = model, assistant = assistant) {
                                     if (displaySettings.showAssistantBubble) {
                                         BubbleSurface(
+                                            tailOnLeft = true,
                                             imagePath = displaySettings.assistantBubbleImagePath,
                                             cornerRadius = displaySettings.bubbleCornerRadius.dp,
                                             color = displaySettings.assistantBubbleColor?.let { it.toComposeColor() } ?: MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -758,12 +780,15 @@ private fun MessageContentBlock(
                                             )
                                         }
                                     }
+                                  }
                                 }
                             }
                         }
                     } else {
+                      BubbleAvatarRow(isUser = false, model = model, assistant = assistant) {
                         if (displaySettings.showAssistantBubble) {
                             BubbleSurface(
+                                tailOnLeft = true,
                                 imagePath = displaySettings.assistantBubbleImagePath,
                                 cornerRadius = displaySettings.bubbleCornerRadius.dp,
                                 color = displaySettings.assistantBubbleColor?.let { it.toComposeColor() } ?: MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -808,6 +833,7 @@ private fun MessageContentBlock(
                                 )
                             }
                         }
+                      }
                     }
                 }
                 // 快捷菜单浮层: 只在锚定的气泡块上渲染
@@ -832,7 +858,7 @@ private fun MessageContentBlock(
                     val chooserIndent = Intent.createChooser(intent, null)
                     context.startActivity(chooserIndent)
                 },
-                modifier = Modifier,
+                modifier = sideIndent,
                 shape = RoundedCornerShape(8.dp),
             ) {
                 Box(modifier = Modifier.size(72.dp), contentAlignment = Alignment.Center) {
@@ -842,7 +868,10 @@ private fun MessageContentBlock(
         }
 
         is UIMessagePart.Audio -> {
-            AudioPlayerBubble(url = part.url, bubbleAlpha = bubbleAlpha)
+            // 音频文件 (如工具返回的语音) 同样是语音条: 带头像 + 同款气泡尾巴
+            BubbleAvatarRow(isUser = isUserRole, model = model, assistant = assistant) {
+                AudioPlayerBubble(url = part.url, bubbleAlpha = bubbleAlpha, isUser = isUserRole)
+            }
         }
 
         is UIMessagePart.VoiceMessage -> {
@@ -851,11 +880,13 @@ private fun MessageContentBlock(
             Column(
                 horizontalAlignment = if (isUserMsg) Alignment.End else Alignment.Start
             ) {
-                VoiceMessageBubble(
-                    voiceMessage = part,
-                    isUser = isUserMsg,
-                    bubbleAlpha = bubbleAlpha,
-                )
+                BubbleAvatarRow(isUser = isUserMsg, model = model, assistant = assistant) {
+                    VoiceMessageBubble(
+                        voiceMessage = part,
+                        isUser = isUserMsg,
+                        bubbleAlpha = bubbleAlpha,
+                    )
+                }
                 val emoLine = buildString {
                     if (part.emotion.isNotBlank()) append(part.emotion)
                     if (part.voiceEvents.isNotBlank()) {
@@ -866,7 +897,7 @@ private fun MessageContentBlock(
                 val hasFoldText = part.transcript.isNotBlank() || emoLine.isNotBlank()
                 // 转写 + 语气默认收起; 展开开关在组末「宝宝 · 时间」小字左边 (见 ChatList 的 meta 行)
                 val foldOpen = VoiceTextFold.open[part.url] == true
-                AnimatedVisibility(visible = foldOpen && hasFoldText) {
+                AnimatedVisibility(visible = foldOpen && hasFoldText, modifier = sideIndent) {
                     Column(horizontalAlignment = if (isUserMsg) Alignment.End else Alignment.Start) {
                         if (part.transcript.isNotBlank()) {
                             Text(
@@ -898,7 +929,7 @@ private fun MessageContentBlock(
                 part.url.isBlank() || part.url.matches(Regex("^data:image/[^;]*;base64,\\s*$"))
             if (isImageLoading) {
                 Box(
-                    modifier = Modifier
+                    modifier = sideIndent
                         .size(72.dp)
                         .clip(MaterialTheme.shapes.medium)
                         .background(MaterialTheme.colorScheme.surfaceVariant)
@@ -915,19 +946,22 @@ private fun MessageContentBlock(
                 val maxSide = 100.dp
                 val stickerW = if (ratio >= 1f) maxSide else maxSide * ratio
                 val stickerH = if (ratio >= 1f) maxSide / ratio else maxSide
-                androidx.compose.foundation.Image(
-                    painter = stickerPainter,
-                    contentDescription = null,
-                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-                    modifier = Modifier
-                        .size(width = stickerW, height = stickerH)
-                        .clip(RoundedCornerShape(12.dp))
-                )
+                // 表情包同样每张旁边带头像 (同样垂直居中), 不套气泡、不带尾巴
+                BubbleAvatarRow(isUser = isUserRole, model = model, assistant = assistant) {
+                    androidx.compose.foundation.Image(
+                        painter = stickerPainter,
+                        contentDescription = null,
+                        contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                        modifier = Modifier
+                            .size(width = stickerW, height = stickerH)
+                            .clip(RoundedCornerShape(12.dp))
+                    )
+                }
             } else {
                 ZoomableAsyncImage(
                     model = part.url,
                     contentDescription = null,
-                    modifier = Modifier
+                    modifier = sideIndent
                         .clip(MaterialTheme.shapes.medium)
                         .height(72.dp)
                 )
@@ -948,7 +982,7 @@ private fun MessageContentBlock(
                     val chooserIndent = Intent.createChooser(intent, null)
                     context.startActivity(chooserIndent)
                 },
-                modifier = Modifier,
+                modifier = sideIndent,
                 shape = RoundedCornerShape(50),
                 color = MaterialTheme.colorScheme.tertiaryContainer
             ) {
@@ -1187,7 +1221,10 @@ private fun MessagePartsBlock(
     // 思考/正文一旦到达, 这里立即消失, 思考链行在同一个头像列原地出现。
     // 独立 loading item 此时已隐藏 (见 ChatList), 保证 "等待 -> 思考 -> 正文" 全程只有一个头像
     if (showStreamingCursor && role == MessageRole.ASSISTANT && !parts.hasVisibleOutput()) {
-        BouncingLoadingDots(modifier = Modifier.padding(top = 10.dp))
+        // 每条气泡都带头像: 等待三粉点同样放在头像旁边
+        BubbleAvatarRow(isUser = false, model = model, assistant = assistant) {
+            BouncingLoadingDots()
+        }
     }
 
     // Render parts in original order (group thinking/tool as chain-of-thought)
@@ -1198,6 +1235,16 @@ private fun MessagePartsBlock(
     // 普通回复 (思考+正文) 一体, 全部排在组头像下方
     val hasToolParts = remember(parts) { parts.any { it is UIMessagePart.Tool } }
     val stageAvatar = showSideAvatar && hasToolParts
+    // 工具调用折叠进思考链标题: 「已深度思考 · 1秒 · N个动作」, 默认收起, 点标题展开工具列表
+    val toolCount = remember(parts) { parts.count { it is UIMessagePart.Tool } }
+    val firstReasoning = remember(parts) { parts.firstOrNull { it is UIMessagePart.Reasoning } as? UIMessagePart.Reasoning }
+    val firstToolBlockIndex = remember(groupedParts) {
+        groupedParts.indexOfFirst { b ->
+            b is MessagePartBlock.ThinkingBlock && b.steps.any { it is ThinkingStep.ToolStep }
+        }
+    }
+    var toolsExpanded by remember { mutableStateOf(false) }
+    val setToolsExpanded: (Boolean) -> Unit = { toolsExpanded = it }
     groupedParts.fastForEachIndexed { blockIndex, block ->
         when (block) {
             is MessagePartBlock.ThinkingBlock -> {
@@ -1216,8 +1263,20 @@ private fun MessagePartsBlock(
                         }
                         runs
                     }
+                    // 收起时隐藏工具条目; 运行中 / 等待审批 / 等待回答的工具始终显示 (需要用户看见或操作)
+                    val shownSteps = block.steps.filter { step ->
+                        when (step) {
+                            is ThinkingStep.ReasoningStep -> true
+                            is ThinkingStep.ToolStep -> toolsExpanded ||
+                                (loading && !step.tool.isExecuted) ||
+                                step.tool.approvalState is me.rerere.ai.ui.ToolApprovalState.Pending
+                        }
+                    }
+                    // 没有思考链但有工具: 在第一个工具块顶部放一个只写「N个动作」的小标题
+                    val showActionsOnlyHeader = toolCount > 0 && firstReasoning == null &&
+                        blockIndex == firstToolBlockIndex
                     val segments: List<List<ThinkingStep>> =
-                        if (stageAvatar) stageRuns.map { it.second } else listOf(block.steps)
+                        if (stageAvatar) stageRuns.map { it.second } else listOf(shownSteps)
                     // 分头像结构 (定稿 v4): 每个环节 (思考/工具/第二段思考) 各带一个头像,
                     // 环节之间留出呼吸间距, 像微信语音序列那样一列排下来
                     val stageGap = 12.dp
@@ -1231,12 +1290,16 @@ private fun MessagePartsBlock(
                                 when (step) {
                                     is ThinkingStep.ReasoningStep -> {
                                         key(step.reasoning.createdAt) {
+                                            val isHeaderReasoning = firstReasoning != null &&
+                                                step.reasoning.createdAt == firstReasoning.createdAt
                                             ChatMessageReasoningStep(
                                                 reasoning = step.reasoning,
                                                 model = model,
                                                 assistant = assistant,
                                                 collapsedAdaptiveWidth = isReasoningOnlyBlock,
                                                 onLongClick = onBubbleLongClick,
+                                                toolCount = if (isHeaderReasoning) toolCount else 0,
+                                                onToolsExpandedChange = if (isHeaderReasoning && toolCount > 0) setToolsExpanded else null,
                                             )
                                         }
                                     }
@@ -1284,7 +1347,23 @@ private fun MessagePartsBlock(
                                     }
                                 }
                             }
-                            else -> segmentContent()
+                            else -> {
+                                // 思考链/工具不带头像, 缩进到与气泡左缘对齐
+                                if (steps.isNotEmpty() || showActionsOnlyHeader) {
+                                    Column(modifier = Modifier.padding(start = BUBBLE_AVATAR_SLOT)) {
+                                        if (showActionsOnlyHeader) {
+                                            ToolActionsHeader(
+                                                count = toolCount,
+                                                expanded = toolsExpanded,
+                                                onToggle = { toolsExpanded = !toolsExpanded },
+                                            )
+                                        }
+                                        if (steps.isNotEmpty()) {
+                                            segmentContent()
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -1315,17 +1394,26 @@ private fun MessagePartsBlock(
                         text = block.text,
                         bubbleAlpha = bubbleAlpha,
                         maxBubbleWidth = maxBubbleWidth,
+                        model = model,
+                        assistant = assistant,
+                        modifier = Modifier.padding(
+                            top = if (groupedParts.hasVisibleBlockBefore(blockIndex)) 8.dp else 0.dp
+                        ),
                     )
                 }
             }
 
-            is MessagePartBlock.ContentBlock -> {
+            is MessagePartBlock.ContentBlock -> { if (block.part.isRenderedContentPart()) {
+                // 气泡之间 ~12dp: 外层 Column 已有 4dp, 前面有可见内容时再补 8dp
+                val contentTopGap = if (groupedParts.hasVisibleBlockBefore(blockIndex)) 8.dp else 0.dp
                 val content: @Composable () -> Unit = {
                     key(block.index) {
+                      Box(modifier = Modifier.padding(top = contentTopGap)) {
                         MessageContentBlock(
                             block = block,
                             role = role,
                             assistant = assistant,
+                            model = model,
                             parts = parts,
                             isLastBlock = blockIndex == groupedParts.lastIndex,
                             bubbleAlpha = bubbleAlpha,
@@ -1337,6 +1425,7 @@ private fun MessagePartsBlock(
                             showBubbleMenu = showBubbleMenu && blockIndex == menuBlockIndex,
                             bubbleMenu = bubbleMenu,
                         )
+                      }
                     }
                 }
                 if (stageAvatar) {
@@ -1357,14 +1446,14 @@ private fun MessagePartsBlock(
                 } else {
                     content()
                 }
-            }
+            } }
         }
     }
  
     // Annotations (always rendered at the end)
     if (annotations.isNotEmpty()) {
         Column(
-            modifier = Modifier.animateContentSize(),
+            modifier = avatarSideIndent(role == MessageRole.USER).animateContentSize(),
         ) {
             var expand by remember { mutableStateOf(false) }
             if (expand) {
@@ -1422,7 +1511,11 @@ private fun MessagePartsBlock(
     // workspace_edit_file 写入/编辑的文件, 点击可导出/分享。
     // 仅在归属工作区的 assistant 消息中渲染, 不影响用户消息和其它布局。
     if (role == MessageRole.ASSISTANT) {
-        EditedFilesList(parts = parts, assistant = assistant)
+        EditedFilesList(
+            parts = parts,
+            assistant = assistant,
+            modifier = Modifier.padding(start = BUBBLE_AVATAR_SLOT),
+        )
     }
 }
  
@@ -1437,8 +1530,26 @@ private fun BubbleSurface(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
+    // 非 null 时使用带小尾巴的 18dp 气泡形状 (true = 尾巴在左下, AI; false = 尾巴在右下, 用户),
+    // 内边距改为 水平 16dp / 垂直 9dp; null 时保持原来的圆角与 8dp 内边距
+    tailOnLeft: Boolean? = null,
     content: @Composable () -> Unit,
 ) {
+    val bubbleShape: Shape = if (tailOnLeft != null) {
+        BubbleTailShape(cornerRadius = BUBBLE_TAIL_RADIUS, tailOnLeft = tailOnLeft)
+    } else {
+        RoundedCornerShape(cornerRadius)
+    }
+    val contentPadding: PaddingValues = if (tailOnLeft != null) {
+        PaddingValues(
+            start = if (tailOnLeft) 16.dp + BUBBLE_TAIL_OVERHANG else 16.dp,
+            end = if (tailOnLeft) 16.dp else 16.dp + BUBBLE_TAIL_OVERHANG,
+            top = 9.dp,
+            bottom = 9.dp,
+        )
+    } else {
+        PaddingValues(8.dp)
+    }
     // 点按弹快捷菜单, 长按打开完整操作面板
     val clickableModifier = if (onClick != null || onLongClick != null) {
         Modifier.combinedClickable(
@@ -1453,7 +1564,7 @@ private fun BubbleSurface(
         Box(
             modifier = modifier
                 .animateContentSize()
-                .clip(RoundedCornerShape(cornerRadius))
+                .clip(bubbleShape)
                 .then(clickableModifier)
         ) {
             AsyncImage(
@@ -1469,7 +1580,7 @@ private fun BubbleSurface(
                         .background(color.copy(alpha = bubbleAlpha))
                 )
             }
-            Column(modifier = Modifier.padding(8.dp)) { content() }
+            Column(modifier = Modifier.padding(contentPadding)) { content() }
         }
     } else {
         // 气泡磨砂玻璃 (iMessage 风格): 模糊透出背景颜色, 不发白不发黑
@@ -1483,7 +1594,7 @@ private fun BubbleSurface(
         val liquid = displaySettings.bubbleLiquidGlassEnabled
         if (liquid) {
             // 液体玻璃: 轻模糊透出背景 + 细内描边 + 顶部柔光, 底色 = 气泡色 × 用户透明度
-            val shape = RoundedCornerShape(cornerRadius)
+            val shape = bubbleShape
             Box(
                 modifier = modifier
                     .animateContentSize()
@@ -1501,7 +1612,7 @@ private fun BubbleSurface(
                     .liquidGlassEdge(shape)
                     .then(clickableModifier)
             ) {
-                Column(modifier = Modifier.padding(8.dp)) { content() }
+                Column(modifier = Modifier.padding(contentPadding)) { content() }
             }
         } else if (glass) {
             // 磨砂模式: 用普通 Box 而非 Surface(onClick), 去掉 48dp 最小触摸尺寸撑高,
@@ -1510,7 +1621,7 @@ private fun BubbleSurface(
                 modifier = modifier
                     .animateContentSize()
                     // 先裁圆角再模糊: 磨砂层不会溢出气泡圆角
-                    .clip(RoundedCornerShape(cornerRadius))
+                    .clip(bubbleShape)
                     .then(
                         Modifier.hazeEffect(
                             state = hazeState!!,
@@ -1523,22 +1634,150 @@ private fun BubbleSurface(
                     )
                     .then(clickableModifier)
             ) {
-                Column(modifier = Modifier.padding(8.dp)) { content() }
+                Column(modifier = Modifier.padding(contentPadding)) { content() }
             }
         } else {
             Box(
                 modifier = modifier
                     .animateContentSize()
-                    .clip(RoundedCornerShape(cornerRadius))
+                    .clip(bubbleShape)
                     .background(color.copy(alpha = bubbleAlpha))
                     .then(clickableModifier)
             ) {
-                Column(modifier = Modifier.padding(8.dp)) { content() }
+                Column(modifier = Modifier.padding(contentPadding)) { content() }
             }
         }
     }
 }
  
+/**
+ * 每条气泡一行: 头像 (32dp 圆) + 12dp 间距 + 气泡, 头像与气泡垂直居中;
+ * AI 头像在左, 用户头像在右. 气泡用 weight(fill = false) 收在剩余宽度内.
+ */
+@Composable
+private fun BubbleAvatarRow(
+    isUser: Boolean,
+    model: Model?,
+    assistant: Assistant?,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(BUBBLE_AVATAR_GAP),
+    ) {
+        if (!isUser) {
+            ChatMessageSideAvatar(isUser = false, model = model, assistant = assistant)
+        }
+        Box(modifier = Modifier.weight(1f, fill = false)) {
+            content()
+        }
+        if (isUser) {
+            ChatMessageSideAvatar(isUser = true, model = model, assistant = assistant)
+        }
+    }
+}
+
+/** 当前块前面是否已有可见内容 (思考/语音条/正文/媒体), 用于在气泡之间补间距 */
+private fun List<MessagePartBlock>.hasVisibleBlockBefore(index: Int): Boolean {
+    if (index <= 0) return false
+    return take(index).any { b ->
+        when (b) {
+            is MessagePartBlock.ThinkingBlock -> b.steps.isNotEmpty()
+            is MessagePartBlock.TtsBlock -> true
+            is MessagePartBlock.ContentBlock -> b.part.isRenderedContentPart() &&
+                ((b.part as? UIMessagePart.Text)?.text?.isNotBlank() ?: true)
+        }
+    }
+}
+
+/** MessageContentBlock 实际会画东西的 part 类型 (其余类型如 Quote 在那里直接跳过) */
+private fun UIMessagePart.isRenderedContentPart(): Boolean = when (this) {
+    is UIMessagePart.Text,
+    is UIMessagePart.Image,
+    is UIMessagePart.Video,
+    is UIMessagePart.Audio,
+    is UIMessagePart.VoiceMessage,
+    is UIMessagePart.Document -> true
+    else -> false
+}
+
+/** 无头像内容 (思考链/工具/图片/文件等) 在头像一侧的缩进, 与气泡边缘对齐 */
+private fun avatarSideIndent(isUser: Boolean): Modifier =
+    if (isUser) Modifier.padding(end = BUBBLE_AVATAR_SLOT) else Modifier.padding(start = BUBBLE_AVATAR_SLOT)
+
+/** 语音条内的小播放三角 / 暂停双竖条 (实心, 约 12dp) */
+@Composable
+private fun VoiceGlyph(isPlaying: Boolean, color: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier.size(12.dp)) {
+        if (isPlaying) {
+            val barW = size.width * 0.28f
+            val top = size.height * 0.12f
+            val h = size.height * 0.76f
+            drawRoundRect(
+                color = color,
+                topLeft = Offset(size.width * 0.14f, top),
+                size = Size(barW, h),
+                cornerRadius = CornerRadius(barW / 3f, barW / 3f),
+            )
+            drawRoundRect(
+                color = color,
+                topLeft = Offset(size.width * 0.86f - barW, top),
+                size = Size(barW, h),
+                cornerRadius = CornerRadius(barW / 3f, barW / 3f),
+            )
+        } else {
+            val path = androidx.compose.ui.graphics.Path().apply {
+                moveTo(size.width * 0.18f, size.height * 0.08f)
+                lineTo(size.width * 0.92f, size.height * 0.5f)
+                lineTo(size.width * 0.18f, size.height * 0.92f)
+                close()
+            }
+            drawPath(path = path, color = color)
+        }
+    }
+}
+
+/** 语音条波形: 细竖条 (3dp 宽 / 3dp 间距, 高 6~18dp), 按 seed 确定性生成, 条数随时长 6~10 根 */
+@Composable
+private fun VoiceWave(seed: String, durationSec: Int, color: Color, modifier: Modifier = Modifier) {
+    val barCount = (5 + durationSec / 2).coerceIn(6, 10)
+    val heights = remember(seed, barCount) {
+        val rnd = java.util.Random(seed.hashCode().toLong())
+        List(barCount) { 6f + rnd.nextFloat() * 12f }
+    }
+    val barW = 3.dp
+    val gap = 3.dp
+    Canvas(
+        modifier = modifier
+            .width(barW * barCount + gap * (barCount - 1))
+            .height(18.dp)
+    ) {
+        val wPx = barW.toPx()
+        val gPx = gap.toPx()
+        heights.forEachIndexed { i, hDp ->
+            val h = hDp.dp.toPx()
+            drawRoundRect(
+                color = color,
+                topLeft = Offset(i * (wPx + gPx), (size.height - h) / 2f),
+                size = Size(wPx, h),
+                cornerRadius = CornerRadius(wPx / 2f, wPx / 2f),
+            )
+        }
+    }
+}
+
+/** 气泡内文字颜色: 用户气泡跟随用户字体颜色设置, 否则跟随聊天文字颜色 / 当前内容色 */
+@Composable
+private fun bubbleTextColor(isUser: Boolean): Color {
+    val displaySettings = LocalDisplaySettings.current
+    val userColor = if (isUser) displaySettings.userMessageFontColor?.let { it.toComposeColor() } else null
+    if (userColor != null) return userColor
+    val styleColor = LocalTextStyle.current.color
+    return if (styleColor != Color.Unspecified) styleColor else LocalContentColor.current
+}
+
 /** 液体玻璃模糊半径: 比磨砂轻很多, 背景纹理仍可辨 */
 internal val LIQUID_GLASS_BLUR = 6.dp
 
@@ -1562,6 +1801,7 @@ internal fun Modifier.liquidGlassEdge(shape: androidx.compose.ui.graphics.Shape)
 internal fun AudioPlayerBubble(
     url: String,
     bubbleAlpha: Float = 1f,
+    isUser: Boolean = false,
 ) {
     val context = LocalContext.current
     val displaySettings = LocalDisplaySettings.current
@@ -1645,98 +1885,57 @@ internal fun AudioPlayerBubble(
         }
     }
 
-    // 外壳与 AI 气泡完全同款: 毛玻璃/背景图/颜色/透明度全部跟随气泡设置
-    BubbleSurface(
-        imagePath = displaySettings.assistantBubbleImagePath,
-        cornerRadius = displaySettings.bubbleCornerRadius.dp,
-        color = displaySettings.assistantBubbleColor?.let { it.toComposeColor() }
-            ?: MaterialTheme.colorScheme.surfaceContainerHigh,
-        overlayEnabled = displaySettings.bubbleImageOverlayEnabled,
-        bubbleAlpha = bubbleAlpha,
-        modifier = Modifier.widthIn(max = barWidth),
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                // 高度对齐单行文字气泡: 去掉上下额外留白, 播放钮 32→24dp
-                .padding(start = 0.dp, end = 6.dp)
+    // 定稿预览: 与文字气泡同款形状 + 小尾巴 + 颜色; AI 侧 ▶ / 波形 / 秒数, 用户侧镜像
+    val voiceTextColor = bubbleTextColor(isUser)
+    val displaySec = if (isPlaying || currentMs > 0) {
+        ((durationMs - currentMs) / 1000).coerceAtLeast(0)
+    } else {
+        durationMs / 1000
+    }
+    Column(horizontalAlignment = if (isUser) Alignment.End else Alignment.Start) {
+        BubbleSurface(
+            imagePath = if (isUser) displaySettings.userBubbleImagePath else displaySettings.assistantBubbleImagePath,
+            cornerRadius = displaySettings.bubbleCornerRadius.dp,
+            color = if (isUser) displaySettings.userBubbleColor?.let { it.toComposeColor() }
+                ?: MaterialTheme.colorScheme.secondaryContainer
+            else displaySettings.assistantBubbleColor?.let { it.toComposeColor() }
+                ?: MaterialTheme.colorScheme.surfaceContainerHigh,
+            overlayEnabled = displaySettings.bubbleImageOverlayEnabled,
+            bubbleAlpha = bubbleAlpha,
+            tailOnLeft = !isUser,
+            onClick = { toggle() },
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    modifier = Modifier
-                        .size(24.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.primary)
-                        .clickable { toggle() },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = if (isPlaying) HugeIcons.PauseCircle else HugeIcons.PlayCircle,
-                        contentDescription = if (isPlaying) "Pause" else "Play",
-                        tint = MaterialTheme.colorScheme.onPrimary,
-                        modifier = Modifier.size(14.dp)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                val secondsText: @Composable () -> Unit = {
+                    Text(
+                        text = "${displaySec}\"",
+                        fontSize = 13.sp,
+                        color = voiceTextColor.copy(alpha = 0.85f),
+                        maxLines = 1,
                     )
                 }
-
-                Spacer(modifier = Modifier.width(8.dp))
-
-                Canvas(
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(20.dp)
-                        .pointerInput(durationMs) {
-                            detectTapGestures { offset ->
-                                if (durationMs > 0) {
-                                    val ratio = (offset.x / size.width).coerceIn(0f, 1f)
-                                    val target = (ratio * durationMs).toInt()
-                                    mediaPlayer?.seekTo(target)
-                                    currentMs = target
-                                }
-                            }
-                        }
-                ) {
-                    val barW = 2.dp.toPx()
-                    val gap = 2.5.dp.toPx()
-                    val n = ((size.width + gap) / (barW + gap)).toInt().coerceIn(6, 48)
-                    val playedCount = (progress * n).toInt()
-                    for (i in 0 until n) {
-                        val barHeight = size.height * waveformBars[i % waveformBars.size].coerceIn(0.15f, 1f)
-                        drawRoundRect(
-                            color = if (i < playedCount) playedColor else idleColor,
-                            topLeft = Offset(i * (barW + gap), (size.height - barHeight) / 2f),
-                            size = Size(barW, barHeight),
-                            cornerRadius = CornerRadius(barW / 2f, barW / 2f)
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.width(6.dp))
-
-                val displaySec = if (isPlaying || currentMs > 0) {
-                    ((durationMs - currentMs) / 1000).coerceAtLeast(0)
+                if (isUser) {
+                    secondsText()
+                    VoiceWave(seed = url, durationSec = durationMs / 1000, color = voiceTextColor.copy(alpha = 0.8f))
+                    VoiceGlyph(isPlaying = isPlaying, color = voiceTextColor)
                 } else {
-                    durationMs / 1000
+                    VoiceGlyph(isPlaying = isPlaying, color = voiceTextColor)
+                    VoiceWave(seed = url, durationSec = durationMs / 1000, color = voiceTextColor.copy(alpha = 0.8f))
+                    secondsText()
                 }
-                Text(
-                    text = String.format(
-                        java.util.Locale.US, "%d:%02d", displaySec / 60, displaySec % 60
-                    ),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
-                    fontSize = 12.sp,
-                    modifier = Modifier.width(34.dp),
-                    textAlign = TextAlign.End
-                )
             }
-            if (errorMsg != null) {
-                Text(
-                    text = errorMsg ?: "",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.error,
-                    fontSize = 10.sp,
-                    modifier = Modifier.padding(top = 3.dp)
-                )
-            }
+        }
+        if (errorMsg != null) {
+            Text(
+                text = errorMsg ?: "",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.error,
+                fontSize = 10.sp,
+                modifier = Modifier.padding(top = 3.dp)
+            )
         }
     }
 }
@@ -1808,6 +2007,9 @@ private fun TtsMessageBubble(
     text: String,
     bubbleAlpha: Float = 1f,
     maxBubbleWidth: Dp,
+    model: Model? = null,
+    assistant: Assistant? = null,
+    modifier: Modifier = Modifier,
 ) {
     val displaySettings = LocalDisplaySettings.current
     val ttsState = LocalTTSState.current
@@ -1888,88 +2090,52 @@ private fun TtsMessageBubble(
         }
     }
 
-    Column(modifier = Modifier.widthIn(max = maxBubbleWidth)) {
-        // 外壳与 AI 气泡完全同款: 毛玻璃/背景图/颜色/透明度全部跟随气泡设置
-        BubbleSurface(
-            imagePath = displaySettings.assistantBubbleImagePath,
-            cornerRadius = displaySettings.bubbleCornerRadius.dp,
-            color = displaySettings.assistantBubbleColor?.let { it.toComposeColor() }
-                ?: MaterialTheme.colorScheme.surfaceContainerHigh,
-            overlayEnabled = displaySettings.bubbleImageOverlayEnabled,
-            bubbleAlpha = bubbleAlpha,
-            // 宽度按时长走 (微信式): 2 秒约 140dp, 每秒 +6dp, 最长不超过气泡上限
-            modifier = Modifier.width(
-                (128 + estimatedSec * 6).dp.coerceAtMost(maxBubbleWidth)
-            ),
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(24.dp)
-                        .clip(CircleShape)
-                        .background(playColor)
-                        .clickable {
-                            when {
-                                // 只有"正在播本条"才是暂停键; 别人的内容在播时点本条 = 重新播本条
-                                playing -> ttsState.pause()
-                                pausedMine -> ttsState.resume()
-                                else -> ttsState.speak(text, emotion = null, tag = myTag)
-                            }
-                        },
-                    contentAlignment = Alignment.Center
-                ) {
+    Column(modifier = modifier.widthIn(max = maxBubbleWidth + BUBBLE_AVATAR_SLOT)) {
+        // 定稿预览: 与文字气泡同款形状 + 小尾巴 + 颜色, 里面是 ▶ / 波形 / 秒数 (AI 侧顺序)
+        val voiceTextColor = bubbleTextColor(isUser = false)
+        BubbleAvatarRow(isUser = false, model = model, assistant = assistant) {
+            BubbleSurface(
+                imagePath = displaySettings.assistantBubbleImagePath,
+                cornerRadius = displaySettings.bubbleCornerRadius.dp,
+                color = displaySettings.assistantBubbleColor?.let { it.toComposeColor() }
+                    ?: MaterialTheme.colorScheme.surfaceContainerHigh,
+                overlayEnabled = displaySettings.bubbleImageOverlayEnabled,
+                bubbleAlpha = bubbleAlpha,
+                tailOnLeft = true,
+                onClick = {
                     when {
-                        buffering -> CircularProgressIndicator(
-                            color = MaterialTheme.colorScheme.onPrimary,
-                            strokeWidth = 2.dp,
+                        // 只有"正在播本条"才是暂停键; 别人的内容在播时点本条 = 重新播本条
+                        playing -> ttsState.pause()
+                        pausedMine -> ttsState.resume()
+                        else -> ttsState.speak(text, emotion = null, tag = myTag)
+                    }
+                },
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    if (buffering) {
+                        CircularProgressIndicator(
+                            color = voiceTextColor,
+                            strokeWidth = 1.5.dp,
                             modifier = Modifier.size(12.dp),
                         )
-                        else -> Icon(
-                            imageVector = if (playing) HugeIcons.PauseCircle else HugeIcons.PlayCircle,
-                            contentDescription = if (playing) "Pause" else "Play",
-                            tint = MaterialTheme.colorScheme.onPrimary,
-                            modifier = Modifier.size(14.dp)
-                        )
+                    } else {
+                        VoiceGlyph(isPlaying = playing, color = voiceTextColor)
                     }
+                    VoiceWave(
+                        seed = text,
+                        durationSec = estimatedSec,
+                        color = voiceTextColor.copy(alpha = 0.8f),
+                    )
+                    Text(
+                        text = "${displaySec}\"",
+                        fontSize = 13.sp,
+                        color = voiceTextColor.copy(alpha = 0.85f),
+                        maxLines = 1,
+                    )
                 }
-
-                Spacer(modifier = Modifier.width(8.dp))
-
-                Canvas(
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(18.dp)
-                ) {
-                    val barW = 2.dp.toPx()
-                    val gap = 2.5.dp.toPx()
-                    val n = ((size.width + gap) / (barW + gap)).toInt().coerceIn(6, 48)
-                    val playedCount = (progress * n).toInt()
-                    for (i in 0 until n) {
-                        val barHeight = size.height * waveformBars[i % waveformBars.size].coerceIn(0.15f, 1f)
-                        drawRoundRect(
-                            color = if (i < playedCount) playColor else idleColor,
-                            topLeft = Offset(i * (barW + gap), (size.height - barHeight) / 2f),
-                            size = Size(barW, barHeight),
-                            cornerRadius = CornerRadius(barW / 2f, barW / 2f)
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.width(6.dp))
-
-                Text(
-                    text = String.format(
-                        java.util.Locale.US, "%d:%02d", displaySec / 60, displaySec % 60
-                    ),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
-                    fontSize = 12.sp,
-                    modifier = Modifier.width(34.dp),
-                    textAlign = TextAlign.End
-                )
             }
         }
 
@@ -1981,7 +2147,7 @@ private fun TtsMessageBubble(
                 lineHeight = 14.sp * fontSizeRatio,
                 color = MaterialTheme.colorScheme.error.copy(alpha = 0.85f),
                 modifier = Modifier
-                    .padding(start = 4.dp, top = 2.dp)
+                    .padding(start = BUBBLE_AVATAR_SLOT + 4.dp, top = 2.dp)
                     .clickable { ttsState.speak(text, tag = myTag) },
             )
         }
@@ -1993,6 +2159,7 @@ private fun TtsMessageBubble(
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
+                    .padding(start = BUBBLE_AVATAR_SLOT)
                     .clickable { ttsRetryKey++ }
                     .padding(start = 4.dp, top = 2.dp),
             ) {
@@ -2041,7 +2208,7 @@ private fun TtsMessageBubble(
                 lineHeight = 14.sp * fontSizeRatio,
                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                 modifier = Modifier
-                    .padding(start = 4.dp, top = 2.dp)
+                    .padding(start = BUBBLE_AVATAR_SLOT + 4.dp, top = 2.dp)
                     .widthIn(max = maxBubbleWidth),
             )
         }
@@ -2098,8 +2265,11 @@ internal fun VoiceMessageBubble(
         }
     }
  
+    // 定稿预览: 与文字气泡同款形状 + 小尾巴 + 颜色;
+    // AI 侧顺序 ▶ / 波形 / 秒数, 用户侧镜像为 秒数 / 波形 / ▶
+    val voiceTextColor = bubbleTextColor(isUser)
     BubbleSurface(
-        imagePath = displaySettings.userBubbleImagePath,
+        imagePath = if (isUser) displaySettings.userBubbleImagePath else displaySettings.assistantBubbleImagePath,
         cornerRadius = displaySettings.bubbleCornerRadius.dp,
         color = if (isUser) displaySettings.userBubbleColor?.let { it.toComposeColor() }
         ?: MaterialTheme.colorScheme.secondaryContainer
@@ -2107,6 +2277,7 @@ internal fun VoiceMessageBubble(
         ?: MaterialTheme.colorScheme.surfaceContainerHigh,
         overlayEnabled = displaySettings.bubbleImageOverlayEnabled,
         bubbleAlpha = bubbleAlpha,
+        tailOnLeft = !isUser,
         onClick = {
             if (isPlaying) {
                 mediaPlayer?.let {
@@ -2134,42 +2305,33 @@ internal fun VoiceMessageBubble(
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.padding(horizontal = 4.dp)
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-                // 细线播放/暂停图标 (比 HugeIcons 实心圆更精致)
-                VoicePlayIcon(
-                    isPlaying = isPlaying,
-                    color = userContentColor,
-                    modifier = Modifier.size(24.dp)
-                )
-                // Waveform bars
-                val waveformBars = remember(voiceMessage.url) {
-                    val rnd = java.util.Random(voiceMessage.url.hashCode().toLong())
-                    List(24) { 0.2f + rnd.nextFloat() * 0.8f }
-                }
-                val waveformColor = userContentColor.copy(alpha = 0.5f)
-                Canvas(modifier = Modifier.width(60.dp).height(24.dp)) {
-                    val barCount = waveformBars.size
-                    val barWidth = 2.5f
-                    val gap = (size.width - barWidth * barCount) / (barCount - 1).coerceAtLeast(1)
-                    waveformBars.forEachIndexed { index, barRatio ->
-                        val barHeight = size.height * barRatio.coerceIn(0.2f, 1f)
-                        val x = index * (barWidth + gap)
-                        val y = (size.height - barHeight) / 2f
-                        drawRoundRect(
-                            color = waveformColor,
-                            topLeft = androidx.compose.ui.geometry.Offset(x, y),
-                            size = Size(barWidth, barHeight),
-                            cornerRadius = androidx.compose.ui.geometry.CornerRadius(1.5f, 1.5f)
-                        )
-                    }
-                }
+            val secondsText: @Composable () -> Unit = {
                 Text(
-                    text = "${durationSec}″",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = userContentColor,
+                    text = "${durationSec}\"",
+                    fontSize = 13.sp,
+                    color = voiceTextColor.copy(alpha = 0.85f),
+                    maxLines = 1,
                 )
+            }
+            if (isUser) {
+                secondsText()
+                VoiceWave(
+                    seed = voiceMessage.url,
+                    durationSec = durationSec.toInt(),
+                    color = voiceTextColor.copy(alpha = 0.8f),
+                )
+                VoiceGlyph(isPlaying = isPlaying, color = voiceTextColor)
+            } else {
+                VoiceGlyph(isPlaying = isPlaying, color = voiceTextColor)
+                VoiceWave(
+                    seed = voiceMessage.url,
+                    durationSec = durationSec.toInt(),
+                    color = voiceTextColor.copy(alpha = 0.8f),
+                )
+                secondsText()
+            }
         }
     }
 }
