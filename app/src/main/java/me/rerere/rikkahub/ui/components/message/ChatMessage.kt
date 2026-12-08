@@ -1125,6 +1125,35 @@ internal fun BouncingLoadingDots(modifier: Modifier = Modifier) {
     }
 }
 
+// 他在打字: AI 头像 (32dp) + 带尾巴的 AI 气泡 (同色同透明度), 气泡里是三个跳动粉点。
+// ChatList 的独立等待项 和 消息内等待态 (思考中尚无正文) 共用, 正文到达后由第一个文字气泡原位接替
+@Composable
+internal fun AssistantTypingBubble(
+    model: Model?,
+    assistant: Assistant?,
+    modifier: Modifier = Modifier,
+) {
+    val displaySettings = LocalDisplaySettings.current
+    val bubbleAlpha = 1f - displaySettings.chatBubbleTransparency / 100f
+    BubbleAvatarRow(isUser = false, model = model, assistant = assistant, modifier = modifier) {
+        if (displaySettings.showAssistantBubble) {
+            BubbleSurface(
+                tailOnLeft = true,
+                imagePath = displaySettings.assistantBubbleImagePath,
+                cornerRadius = displaySettings.bubbleCornerRadius.dp,
+                color = displaySettings.assistantBubbleColor?.let { it.toComposeColor() } ?: MaterialTheme.colorScheme.surfaceContainerHigh,
+                overlayEnabled = displaySettings.bubbleImageOverlayEnabled,
+                bubbleAlpha = bubbleAlpha,
+            ) {
+                // 跳点上跳 6dp, 上下各留一点空间, 气泡高度与单行文字气泡接近
+                BouncingLoadingDots(modifier = Modifier.padding(horizontal = 2.dp, vertical = 6.dp))
+            }
+        } else {
+            BouncingLoadingDots()
+        }
+    }
+}
+
 // 单个跳动粉点: 6dp 圆点, 550ms 上跳 + 550ms 回落 (一个周期 1.1s), 用 StartOffset 做相位差
 @Composable
 private fun BouncingLoadingDot(
@@ -1220,12 +1249,7 @@ private fun MessagePartsBlock(
     // (无思考/工具/正文文本/媒体附件) 时, 在本消息自己的内容列顶部显示三粉点;
     // 思考/正文一旦到达, 这里立即消失, 思考链行在同一个头像列原地出现。
     // 独立 loading item 此时已隐藏 (见 ChatList), 保证 "等待 -> 思考 -> 正文" 全程只有一个头像
-    if (showStreamingCursor && role == MessageRole.ASSISTANT && !parts.hasVisibleOutput()) {
-        // 每条气泡都带头像: 等待三粉点同样放在头像旁边
-        BubbleAvatarRow(isUser = false, model = model, assistant = assistant) {
-            BouncingLoadingDots()
-        }
-    }
+    // (等待跳点改为画在各内容块之后, 见下方 showTypingBubble: 思考链出现后跳点气泡仍留在其下方)
 
     // Render parts in original order (group thinking/tool as chain-of-thought)
     val groupedParts = remember(parts) { parts.groupMessageParts() }
@@ -1243,6 +1267,18 @@ private fun MessagePartsBlock(
             b is MessagePartBlock.ThinkingBlock && b.steps.any { it is ThinkingStep.ToolStep }
         }
     }
+    // 等待跳点气泡: 正在生成的 assistant 消息还没有可见正文 (文字/语音条/媒体) 时,
+    // 在思考链/工具下方显示 头像 + 带尾巴的三点气泡; 第一段正文到达后由文字气泡原位接替,
+    // 头像全程不消失。还没有任何输出时它就是唯一内容 (等同原来的顶部跳点)
+    val showTypingBubble = showStreamingCursor && role == MessageRole.ASSISTANT &&
+        groupedParts.none { b ->
+            when (b) {
+                is MessagePartBlock.ThinkingBlock -> false
+                is MessagePartBlock.TtsBlock -> true
+                is MessagePartBlock.ContentBlock -> b.part.isRenderedContentPart() &&
+                    ((b.part as? UIMessagePart.Text)?.text?.isNotBlank() ?: true)
+            }
+        }
     var toolsExpanded by remember { mutableStateOf(false) }
     val setToolsExpanded: (Boolean) -> Unit = { toolsExpanded = it }
     groupedParts.fastForEachIndexed { blockIndex, block ->
@@ -1403,7 +1439,9 @@ private fun MessagePartsBlock(
                 }
             }
 
-            is MessagePartBlock.ContentBlock -> { if (block.part.isRenderedContentPart()) {
+            // 等待跳点气泡显示期间, 空白正文 (流式刚建出的空 Text) 不画空气泡, 由跳点气泡占位
+            is MessagePartBlock.ContentBlock -> { if (block.part.isRenderedContentPart() &&
+                !(showTypingBubble && (block.part as? UIMessagePart.Text)?.text?.isBlank() == true)) {
                 // 气泡之间 ~12dp: 外层 Column 已有 4dp, 前面有可见内容时再补 8dp
                 val prevIsThinking = blockIndex > 0 && groupedParts[blockIndex - 1] is MessagePartBlock.ThinkingBlock
                 val contentTopGap = if (!prevIsThinking && groupedParts.hasVisibleBlockBefore(blockIndex)) 8.dp else 0.dp
@@ -1449,6 +1487,14 @@ private fun MessagePartsBlock(
                 }
             } }
         }
+    }
+
+    if (showTypingBubble) {
+        AssistantTypingBubble(
+            model = model,
+            assistant = assistant,
+            modifier = Modifier.padding(top = if (stageAvatar) 12.dp else 0.dp),
+        )
     }
  
     // Annotations (always rendered at the end)

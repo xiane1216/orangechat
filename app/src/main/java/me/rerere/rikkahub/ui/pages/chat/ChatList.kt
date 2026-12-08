@@ -127,6 +127,7 @@ import me.rerere.rikkahub.data.model.Assistant
 import me.rerere.rikkahub.data.model.Conversation
 import me.rerere.rikkahub.data.model.MessageNode
 import me.rerere.rikkahub.service.ChatError
+import me.rerere.rikkahub.ui.components.message.AssistantTypingBubble
 import me.rerere.rikkahub.ui.components.message.BouncingLoadingDots
 import me.rerere.rikkahub.ui.components.message.ChatMessage
 import me.rerere.rikkahub.ui.components.message.ChatMessageSideAvatar
@@ -490,8 +491,11 @@ private fun ChatListNormal(
                             SendStatusLine(
                                 phase = groupSendVisual.phase,
                                 fontSizeRatio = settings.displaySetting.fontSizeRatio,
+                                // 右对齐到用户气泡右缘 (与 meta 小字一样让出头像槽位), 不再落在头像列下
+                                modifier = Modifier.padding(end = ChatBubbleAvatarSlot),
                             )
-                        } else if (groupHasRealMessage) {
+                        } else if (groupHasRealMessage && (isUserGroup || !(loading && isLastGroup))) {
+                            // AI 组正在生成/流式时不显示「名字 · 时间」和小喇叭, 回复完成后才出现
                             ChatGroupMetaLine(
                                 role = group.role,
                                 nodes = groupNodes,
@@ -536,19 +540,16 @@ private fun ChatListNormal(
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            ChatMessageSideAvatar(
-                                isUser = false,
+                            // AI 头像 + 带尾巴的三点气泡, 与消息内等待态共用同一组件 (assistant 消息建出后原位接替)
+                            AssistantTypingBubble(
                                 model = loadingModel,
                                 assistant = loadingAssistant,
                             )
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                // 三个 6dp 粉点上下跳 (周期 1.1s, 相位差 0.15s), 与消息内等待态共用同一组件
-                                BouncingLoadingDots()
                                 AnimatedVisibility(
                                     visible = processingStatus != null,
                                     modifier = Modifier.padding(start = 4.dp),
