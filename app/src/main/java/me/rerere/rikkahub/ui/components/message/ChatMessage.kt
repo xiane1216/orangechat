@@ -1405,7 +1405,8 @@ private fun MessagePartsBlock(
 
             is MessagePartBlock.ContentBlock -> { if (block.part.isRenderedContentPart()) {
                 // 气泡之间 ~12dp: 外层 Column 已有 4dp, 前面有可见内容时再补 8dp
-                val contentTopGap = if (groupedParts.hasVisibleBlockBefore(blockIndex)) 8.dp else 0.dp
+                val prevIsThinking = blockIndex > 0 && groupedParts[blockIndex - 1] is MessagePartBlock.ThinkingBlock
+                val contentTopGap = if (!prevIsThinking && groupedParts.hasVisibleBlockBefore(blockIndex)) 8.dp else 0.dp
                 val content: @Composable () -> Unit = {
                     key(block.index) {
                       Box(modifier = Modifier.padding(top = contentTopGap)) {
@@ -1542,10 +1543,10 @@ private fun BubbleSurface(
     }
     val contentPadding: PaddingValues = if (tailOnLeft != null) {
         PaddingValues(
-            start = if (tailOnLeft) 16.dp + BUBBLE_TAIL_OVERHANG else 16.dp,
-            end = if (tailOnLeft) 16.dp else 16.dp + BUBBLE_TAIL_OVERHANG,
-            top = 9.dp,
-            bottom = 9.dp,
+            start = if (tailOnLeft) 10.dp + BUBBLE_TAIL_OVERHANG else 10.dp,
+            end = if (tailOnLeft) 10.dp else 10.dp + BUBBLE_TAIL_OVERHANG,
+            top = 6.dp,
+            bottom = 6.dp,
         )
     } else {
         PaddingValues(8.dp)
