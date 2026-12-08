@@ -1253,13 +1253,17 @@ private fun MessagePartsBlock(
     // (等待跳点改为画在各内容块之后, 见下方 showTypingBubble: 思考链出现后跳点气泡仍留在其下方)
 
     // Render parts in original order (group thinking/tool as chain-of-thought)
-    val groupedParts = remember(parts) { parts.groupMessageParts() }
     // 气泡最大宽度: 0.75 屏宽
     val maxBubbleWidth = (LocalConfiguration.current.screenWidthDp * 0.75).dp
     // 分头像规则: 只有消息里实际用了工具时才分阶段头像 (思考/工具/回复各带一个);
     // 普通回复 (思考+正文) 一体, 全部排在组头像下方
     val hasToolParts = remember(parts) { parts.any { it is UIMessagePart.Tool } }
     val stageAvatar = showSideAvatar && hasToolParts
+    // 非分头像模式: 回复后面单独出现的动作并进前面的思考标题 (「已深度思考 · N秒 · M个动作」)
+    val groupedParts = remember(parts, stageAvatar) {
+        val g = parts.groupMessageParts()
+        if (stageAvatar) g else g.hoistToolOnlyBlocks()
+    }
     // 工具调用折叠进思考链标题: 「已深度思考 · 1秒 · N个动作」, 默认收起, 点标题展开工具列表
     val toolCount = remember(parts) { parts.count { it is UIMessagePart.Tool } }
     val firstReasoning = remember(parts) { parts.firstOrNull { it is UIMessagePart.Reasoning } as? UIMessagePart.Reasoning }

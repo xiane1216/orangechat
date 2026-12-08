@@ -105,3 +105,26 @@ internal fun List<UIMessagePart>.hasVisibleOutput(): Boolean {
         }
     }
 }
+
+// 动作并进思考标题: 只有动作、没有思考的块 (例如先回复再调语音工具),
+// 把它的动作并入前面最近一个带思考的块, 原位置不再单独显示「N个动作」。
+// 前面没有带思考的块时保持原样。
+fun List<MessagePartBlock>.hoistToolOnlyBlocks(): List<MessagePartBlock> {
+    val out = mutableListOf<MessagePartBlock>()
+    var lastReasoningIdx = -1
+    for (b in this) {
+        if (b is MessagePartBlock.ThinkingBlock) {
+            val hasReasoning = b.steps.any { it is ThinkingStep.ReasoningStep }
+            if (!hasReasoning && lastReasoningIdx >= 0) {
+                val target = out[lastReasoningIdx] as MessagePartBlock.ThinkingBlock
+                out[lastReasoningIdx] = MessagePartBlock.ThinkingBlock(target.steps + b.steps)
+                continue
+            }
+            out.add(b)
+            if (hasReasoning) lastReasoningIdx = out.lastIndex
+        } else {
+            out.add(b)
+        }
+    }
+    return out
+}
