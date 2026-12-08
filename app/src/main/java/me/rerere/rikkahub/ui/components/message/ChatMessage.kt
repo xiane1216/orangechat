@@ -641,7 +641,8 @@ private fun MessageContentBlock(
                 }
             ) {
                 SelectionContainer {
-                    Column {
+                    // 用户消息整列靠右: 引用条比气泡宽时, 气泡也贴右边, 不会跑到中间
+                    Column(horizontalAlignment = if (role == MessageRole.USER) Alignment.End else Alignment.Start) {
                     if (role == MessageRole.USER) {
                         if (assistant?.splitUserBubbleByLine == true) {
                             // 分气泡: 按用户输入的换行 (\n) 拆成多个独立气泡,
