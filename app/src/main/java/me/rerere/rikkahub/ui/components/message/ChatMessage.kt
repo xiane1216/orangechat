@@ -1282,6 +1282,14 @@ private fun MessagePartsBlock(
         }
     var toolsExpanded by remember { mutableStateOf(false) }
     val setToolsExpanded: (Boolean) -> Unit = { toolsExpanded = it }
+    // 思考链合并 (非分头像模式): 每个思考块 (挨着的思考+动作) 只显示一行标题,
+    // 展开状态按块记; 中间夹了回复就是另一个块, 第二个起标题叫「又想了想」
+    val blockExpanded = remember { androidx.compose.runtime.mutableStateMapOf<Int, Boolean>() }
+    val firstReasoningBlockIndex = remember(groupedParts) {
+        groupedParts.indexOfFirst { b ->
+            b is MessagePartBlock.ThinkingBlock && b.steps.any { it is ThinkingStep.ReasoningStep }
+        }
+    }
     groupedParts.fastForEachIndexed { blockIndex, block ->
         when (block) {
             is MessagePartBlock.ThinkingBlock -> {
@@ -1300,18 +1308,42 @@ private fun MessagePartsBlock(
                         }
                         runs
                     }
+                    // 本块的标题思考 (块内第一段思考) / 本块动作数 / 其余思考的耗时 (加到标题秒数里)
+                    val blockHeader = remember(block.steps) {
+                        block.steps.firstOrNull { it is ThinkingStep.ReasoningStep }
+                            ?.let { (it as ThinkingStep.ReasoningStep).reasoning }
+                    }
+                    val blockToolCount = remember(block.steps) { block.steps.count { it is ThinkingStep.ToolStep } }
+                    val blockExtraDuration = remember(block.steps) {
+                        block.steps.filterIsInstance<ThinkingStep.ReasoningStep>()
+                            .map { it.reasoning }
+                            .filter { blockHeader == null || it.createdAt != blockHeader.createdAt }
+                            .fold(kotlin.time.Duration.ZERO) { acc, r ->
+                                acc + ((r.finishedAt ?: kotlin.time.Clock.System.now()) - r.createdAt)
+                            }
+                    }
+                    // 本块还在进行: 正在生成且它是最后一块 (后面还没有正文)
+                    val blockLive = loading && blockIndex == groupedParts.lastIndex
+                    val thisBlockExpanded = blockExpanded[blockIndex] == true
+                    val blockTitle = if (blockIndex == firstReasoningBlockIndex) "已深度思考" else "又想了想"
                     // 收起时隐藏工具条目; 运行中 / 等待审批 / 等待回答的工具始终显示 (需要用户看见或操作)
                     val shownSteps = block.steps.filter { step ->
                         when (step) {
-                            is ThinkingStep.ReasoningStep -> true
-                            is ThinkingStep.ToolStep -> toolsExpanded ||
+                            // 块内第二段起的思考: 展开或正在吐字时才显示 (挂在同一行标题下)
+                            is ThinkingStep.ReasoningStep -> blockHeader == null ||
+                                step.reasoning.createdAt == blockHeader.createdAt ||
+                                thisBlockExpanded || step.reasoning.finishedAt == null
+                            is ThinkingStep.ToolStep -> thisBlockExpanded ||
                                 (loading && !step.tool.isExecuted) ||
                                 step.tool.approvalState is me.rerere.ai.ui.ToolApprovalState.Pending
                         }
                     }
                     // 没有思考链但有工具: 在第一个工具块顶部放一个只写「N个动作」的小标题
-                    val showActionsOnlyHeader = toolCount > 0 && firstReasoning == null &&
-                        blockIndex == firstToolBlockIndex
+                    val showActionsOnlyHeader = if (stageAvatar) {
+                        toolCount > 0 && firstReasoning == null && blockIndex == firstToolBlockIndex
+                    } else {
+                        blockToolCount > 0 && blockHeader == null
+                    }
                     val segments: List<List<ThinkingStep>> =
                         if (stageAvatar) stageRuns.map { it.second } else listOf(shownSteps)
                     // 分头像结构 (定稿 v4): 每个环节 (思考/工具/第二段思考) 各带一个头像,
@@ -1327,17 +1359,35 @@ private fun MessagePartsBlock(
                                 when (step) {
                                     is ThinkingStep.ReasoningStep -> {
                                         key(step.reasoning.createdAt) {
-                                            val isHeaderReasoning = firstReasoning != null &&
-                                                step.reasoning.createdAt == firstReasoning.createdAt
-                                            ChatMessageReasoningStep(
-                                                reasoning = step.reasoning,
-                                                model = model,
-                                                assistant = assistant,
-                                                collapsedAdaptiveWidth = isReasoningOnlyBlock,
-                                                onLongClick = onBubbleLongClick,
-                                                toolCount = if (isHeaderReasoning) toolCount else 0,
-                                                onToolsExpandedChange = if (isHeaderReasoning && toolCount > 0) setToolsExpanded else null,
-                                            )
+                                            if (stageAvatar) {
+                                                val isHeaderReasoning = firstReasoning != null &&
+                                                    step.reasoning.createdAt == firstReasoning.createdAt
+                                                ChatMessageReasoningStep(
+                                                    reasoning = step.reasoning,
+                                                    model = model,
+                                                    assistant = assistant,
+                                                    collapsedAdaptiveWidth = isReasoningOnlyBlock,
+                                                    onLongClick = onBubbleLongClick,
+                                                    toolCount = if (isHeaderReasoning) toolCount else 0,
+                                                    onToolsExpandedChange = if (isHeaderReasoning && toolCount > 0) setToolsExpanded else null,
+                                                )
+                                            } else {
+                                                val isBlockHeader = blockHeader != null &&
+                                                    step.reasoning.createdAt == blockHeader.createdAt
+                                                ChatMessageReasoningStep(
+                                                    reasoning = step.reasoning,
+                                                    model = model,
+                                                    assistant = assistant,
+                                                    collapsedAdaptiveWidth = isReasoningOnlyBlock,
+                                                    onLongClick = onBubbleLongClick,
+                                                    toolCount = if (isBlockHeader) blockToolCount else 0,
+                                                    onToolsExpandedChange = if (isBlockHeader) ({ v: Boolean -> blockExpanded[blockIndex] = v }) else null,
+                                                    titlePrefix = if (isBlockHeader) blockTitle else "再想想",
+                                                    groupLoading = if (isBlockHeader) blockLive else null,
+                                                    extraDuration = if (isBlockHeader) blockExtraDuration else kotlin.time.Duration.ZERO,
+                                                    showSeconds = isBlockHeader,
+                                                )
+                                            }
                                         }
                                     }
 
@@ -1390,9 +1440,9 @@ private fun MessagePartsBlock(
                                     Column(modifier = Modifier.padding(start = BUBBLE_AVATAR_SLOT)) {
                                         if (showActionsOnlyHeader) {
                                             ToolActionsHeader(
-                                                count = toolCount,
-                                                expanded = toolsExpanded,
-                                                onToggle = { toolsExpanded = !toolsExpanded },
+                                                count = blockToolCount,
+                                                expanded = thisBlockExpanded,
+                                                onToggle = { blockExpanded[blockIndex] = !thisBlockExpanded },
                                             )
                                         }
                                         if (steps.isNotEmpty()) {

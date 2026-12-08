@@ -227,8 +227,16 @@ fun ChainOfThoughtScope.ChatMessageReasoningStep(
     toolCount: Int = 0,
     // 点标题展开/收起时同步通知工具列表 (与思考内容共用同一个展开开关)
     onToolsExpandedChange: ((Boolean) -> Unit)? = null,
+    // 合并标题用: 标题前缀 (已深度思考 / 又想了想 / 再想想)
+    titlePrefix: String = "已深度思考",
+    // 整块是否还在进行 (覆盖这一段自己的 loading, 只影响标题和爱心); null = 用自己的
+    groupLoading: Boolean? = null,
+    // 同块其余思考的耗时, 加进标题秒数
+    extraDuration: Duration = Duration.ZERO,
+    showSeconds: Boolean = true,
 ) {
     val (state, loading) = rememberReasoningState(reasoning)
+    val live = groupLoading ?: loading
     // 思考链字体颜色: 自定义设置优先, null 时头部用主题灰, 玫瑰粉仅作为心形兜底色
     val customThinkingColor = LocalDisplaySettings.current.thinkingTextColor?.let { it.toComposeColor() }
     val headerColor = customThinkingColor ?: MaterialTheme.colorScheme.onSurfaceVariant
@@ -249,7 +257,7 @@ fun ChainOfThoughtScope.ChatMessageReasoningStep(
             // Lucide 描边爱心 (镂空字形); 心跳动画隔离在 ThinkingHeartIcon 内部,
             // 只有心形图标自己参与动画, 不会带动思考链行/消息列表重组
             ThinkingHeartIcon(
-                loading = loading,
+                loading = live,
                 tint = heartColor,
                 // 和「已深度思考」字一样大
                 modifier = Modifier.size(with(androidx.compose.ui.platform.LocalDensity.current) { headerFontSize.toDp() }),
@@ -258,11 +266,11 @@ fun ChainOfThoughtScope.ChatMessageReasoningStep(
         label = {
             val actionsSuffix = if (toolCount > 0) " · ${toolCount}个动作" else ""
             Text(
-                text = if (loading) {
+                text = if (live) {
                     "正在深度思考…$actionsSuffix"
                 } else {
-                    val seconds = state.duration.inWholeSeconds
-                    (if (seconds > 0) "已深度思考 · ${seconds}秒" else "已深度思考") + actionsSuffix
+                    val seconds = (state.duration + extraDuration).inWholeSeconds
+                    (if (showSeconds && seconds > 0) "$titlePrefix · ${seconds}秒" else titlePrefix) + actionsSuffix
                 },
                 fontSize = headerFontSize,
                 color = headerColor,
