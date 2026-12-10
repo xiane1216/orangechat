@@ -157,24 +157,9 @@ class KeepAliveService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         Log.d(TAG, "onStartCommand")
 
-        // 设置里关了保活（看门狗/系统重启误拉起）时自决退出
-        val enabled = try {
-            val settingsStore = org.koin.core.context.GlobalContext.get()
-                .get<me.rerere.rikkahub.data.datastore.SettingsStore>()
-            kotlinx.coroutines.runBlocking {
-                settingsStore.settingsFlowRaw.first().keepAliveEnabled
-            }
-        } catch (e: Exception) {
-            Log.w(TAG, "读取保活开关失败，默认继续运行", e)
-            true
-        }
-        if (!enabled) {
-            Log.d(TAG, "保活开关已关闭，服务自决退出")
-            cancelWatchdog(this)
-            stopSelf()
-            return START_NOT_STICKY
-        }
-
+        // 2026-12-11：先进前台再读开关。startForegroundService 之后必须尽快 startForeground，
+        // 原先先 runBlocking 读开关、关着就直接 stopSelf，会触发
+        // ForegroundServiceDidNotStartInTimeException 崩溃（点开关时开关值还没落盘也会走到这里）。
         // 构建点击通知后打开应用的 PendingIntent
         val pendingIntent = PendingIntent.getActivity(
             this,
@@ -217,6 +202,32 @@ class KeepAliveService : Service() {
             // 5 秒内不调 startForeground 系统会抛异常，stopSelf 是必须的；
             // 但把失效状态持久化，设置页展示出来，不再静默停摆
             markStartFailed(this)
+            stopSelf()
+            return START_NOT_STICKY
+        }
+
+
+        // 设置里关了保活（看门狗/系统重启误拉起）时自决退出
+        val enabled = try {
+            val settingsStore = org.koin.core.context.GlobalContext.get()
+                .get<me.rerere.rikkahub.data.datastore.SettingsStore>()
+            kotlinx.coroutines.runBlocking {
+                settingsStore.settingsFlowRaw.first().keepAliveEnabled
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "读取保活开关失败，默认继续运行", e)
+            true
+        }
+        if (!enabled) {
+            Log.d(TAG, "保活开关已关闭，服务自决退出")
+            cancelWatchdog(this)
+            // 已经 startForeground 过，先撤前台再停，否则系统判定"没按时进前台"会崩
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                stopForeground(STOP_FOREGROUND_REMOVE)
+            } else {
+                @Suppress("DEPRECATION")
+                stopForeground(true)
+            }
             stopSelf()
             return START_NOT_STICKY
         }
