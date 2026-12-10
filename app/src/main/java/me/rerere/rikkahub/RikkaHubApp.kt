@@ -118,6 +118,11 @@ class RikkaHubApp : Application() {
             android.util.Log.e(TAG, "Failed to pre-warm ChatService singleton", e)
         }
 
+        // Hark 信箱: 定时取 Hark 经网关留的话, 放进聊天让他带人设回
+        runCatching { me.rerere.rikkahub.data.service.HarkInbox.start() }.onFailure { e ->
+            android.util.Log.e(TAG, "Failed to start HarkInbox", e)
+        }
+
         // set cursor window size to 32MB
         DatabaseUtil.setCursorWindowSize(32 * 1024 * 1024)
 

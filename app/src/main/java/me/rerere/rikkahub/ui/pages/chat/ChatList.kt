@@ -88,6 +88,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.drawBehind
+import me.rerere.rikkahub.ui.components.ui.toComposeColor
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
@@ -407,7 +409,10 @@ private fun ChatListNormal(
                 // 由消息内部分阶段(思考/工具/回复)头像接管, 避免两个头像并排
                 val groupHasToolParts = !isUserGroup && group.hasTool
                 // 纯状态行组 (监测/语音唤醒) 只画一行居中小字, 不画 meta 行和右侧头像
-                val groupHasRealMessage = groupNodes.any { statusLineText(it.currentMessage) == null }
+                val groupHasRealMessage = groupNodes.any {
+                    statusLineText(it.currentMessage) == null &&
+                        me.rerere.rikkahub.data.service.HarkInbox.displayText(it.currentMessage) == null
+                }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -420,6 +425,12 @@ private fun ChatListNormal(
                     ) {
                         groupNodes.forEachIndexed { nodeIndex, node ->
                             // 设备事件状态行: 监测/语音唤醒触发的消息渲染成一行常驻小字, 不画成用户气泡
+                            // Hark 发来: 居中虚线框 + 上方小字, 不画成宝宝的气泡
+                            val harkText = me.rerere.rikkahub.data.service.HarkInbox.displayText(node.currentMessage)
+                            if (harkText != null) {
+                                HarkNoticeBlock(harkText, settings.displaySetting)
+                                return@forEachIndexed
+                            }
                             val statusLine = statusLineText(node.currentMessage)
                             if (statusLine != null) {
                                 Text(
@@ -527,6 +538,7 @@ private fun ChatListNormal(
                             // 撤回: 组里的回复全被整段撤回时, 小字跟着消失
                             val groupAllRecalled = !isUserGroup && groupNodes.all {
                                 statusLineText(it.currentMessage) != null ||
+                                    me.rerere.rikkahub.data.service.HarkInbox.displayText(it.currentMessage) != null ||
                                     recallMap[it.currentMessage.id.toString()]?.whole == true
                             }
                             AnimatedVisibility(
@@ -1249,6 +1261,53 @@ private fun SendStateSpinner(modifier: Modifier = Modifier) {
             useCenter = false,
             style = Stroke(width = stroke, cap = StrokeCap.Round),
         )
+    }
+}
+
+// Hark 发来: 居中, 上方一行小字「Hark 发来」, 正文在虚线圆角框里; 正文字号字色沿用聊天设置
+@Composable
+private fun HarkNoticeBlock(text: String, display: me.rerere.rikkahub.data.datastore.DisplaySetting) {
+    val base = androidx.compose.material3.LocalTextStyle.current
+    val outline = MaterialTheme.colorScheme.outlineVariant
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 24.dp, vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            text = "Hark 发来",
+            fontSize = 12.sp,
+            lineHeight = 18.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+            textAlign = TextAlign.Center,
+        )
+        Box(
+            modifier = Modifier
+                .padding(top = 4.dp)
+                .drawBehind {
+                    val r = 14.dp.toPx()
+                    drawRoundRect(
+                        color = outline,
+                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(r, r),
+                        style = Stroke(
+                            width = 1.dp.toPx(),
+                            pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(8f, 6f)),
+                        ),
+                    )
+                }
+                .padding(horizontal = 12.dp, vertical = 9.dp),
+        ) {
+            Text(
+                text = text,
+                style = base.copy(
+                    fontSize = base.fontSize * display.fontSizeRatio,
+                    lineHeight = base.lineHeight * display.fontSizeRatio,
+                ),
+                color = display.chatTextColor?.toComposeColor()
+                    ?: androidx.compose.ui.graphics.Color.Unspecified,
+            )
+        }
     }
 }
 
