@@ -40,11 +40,24 @@ fun List<UIMessagePart>.groupMessageParts(): List<MessagePartBlock> {
     val result = mutableListOf<MessagePartBlock>()
     var currentThinkingSteps = mutableListOf<ThinkingStep>()
 
+    // 夹在思考链中间的撤回工具: 不打断思考链 (否则会拆成「已深度思考」+「又想了想」两块),
+    // 先挂起, 思考块结束时再处理
+    val pendingRecalls = mutableListOf<MessagePartBlock.ContentBlock>()
+
     fun flushThinkingSteps() {
         if (currentThinkingSteps.isNotEmpty()) {
+            val hasReasoning = currentThinkingSteps.any { it is ThinkingStep.ReasoningStep }
             result.add(MessagePartBlock.ThinkingBlock(currentThinkingSteps.toList()))
             currentThinkingSteps = mutableListOf()
+            // 进行中的撤回要显示「正在撤回…」; 已完成且有思考标题的, 数字已并进标题, 不再单独占一块
+            pendingRecalls.forEach { b ->
+                val executed = (b.part as? UIMessagePart.Tool)?.isExecuted == true
+                if (!executed || !hasReasoning) result.add(b)
+            }
+        } else {
+            result.addAll(pendingRecalls)
         }
+        pendingRecalls.clear()
     }
 
     this.fastForEachIndexed { index, part ->
@@ -54,9 +67,12 @@ fun List<UIMessagePart>.groupMessageParts(): List<MessagePartBlock> {
             }
 
             is UIMessagePart.Tool -> if (part.toolName == me.rerere.rikkahub.data.ai.tools.RECALL_TOOL_NAME) {
-                // 撤回工具不算「动作」: 单独成一个内容块, 只渲染「正在撤回…」状态小字
-                flushThinkingSteps()
-                result.add(MessagePartBlock.ContentBlock(part, index))
+                // 撤回工具不算「动作」: 前面有思考链就挂起 (不打断), 否则单独成一个内容块
+                if (currentThinkingSteps.isNotEmpty()) {
+                    pendingRecalls.add(MessagePartBlock.ContentBlock(part, index))
+                } else {
+                    result.add(MessagePartBlock.ContentBlock(part, index))
+                }
             } else {
                 currentThinkingSteps.add(ThinkingStep.ToolStep(part))
                 // v4: text_to_speech 工具 -> 抽出独立语音条 (紧跟工具环节之后)
