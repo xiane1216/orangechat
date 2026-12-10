@@ -56,6 +56,7 @@ data class Assistant(
     val externalMemoryIds: Set<Uuid> = emptySet(),      // 关联的外置记忆库 ID
     val splitBubbleByLine: Boolean = false,             // 按模型自己写的换行拆分成多个独立气泡
     val splitUserBubbleByLine: Boolean = false,         // 用户消息按换行拆分成多个独立气泡
+    val allowRecallBubbles: Boolean = false,            // 允许 AI 撤回自己之前发过的气泡 (recall_bubbles 工具)
 )
  
 @Serializable

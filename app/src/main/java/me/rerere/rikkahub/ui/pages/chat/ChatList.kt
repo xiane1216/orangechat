@@ -366,11 +366,17 @@ private fun ChatListNormal(
         // 比如用户刚发出) 时显示; 一旦 assistant 消息节点已创建 (哪怕还没有内容), 独立 item 隐藏,
         // 三粉点改为渲染在该消息自己的内容列顶部 (见 ChatMessage 内部), 思考到达后原地变成思考行,
         // 全程只保留组头像一个头像, 消除 "loading 头像 -> 消息头像" 的切换感
+        // 撤回表: 由会话里 recall_bubbles 工具调用结果推导 (messageId -> 被撤回的气泡/是否整段)
+        val recallMap = me.rerere.rikkahub.data.ai.tools.buildRecallMap(conversation.currentMessages)
+
         val showLoadingItem = loading && run {
             val lastMsg = conversation.messageNodes.lastOrNull()?.currentMessage
             lastMsg == null || lastMsg.role != MessageRole.ASSISTANT
         }
 
+        androidx.compose.runtime.CompositionLocalProvider(
+            me.rerere.rikkahub.ui.components.message.LocalRecallMap provides recallMap
+        ) {
         LazyColumn(
             state = state,
             // 水平 6dp: AI 组 (头像+气泡+思考链+小字) 整体贴左, 用户组整体贴右, 像微信那样
@@ -428,6 +434,26 @@ private fun ChatListNormal(
                                 )
                                 return@forEachIndexed
                             }
+                            // 撤回: 整段撤回时思考链/气泡/小字整个消失, 只留一行「XX撤回了一条消息」
+                            val nodeRecall = recallMap[node.currentMessage.id.toString()]
+                                ?.takeIf { node.currentMessage.role == MessageRole.ASSISTANT }
+                            val nodeWholeRecalled = nodeRecall?.whole == true
+                            AnimatedVisibility(
+                                visible = nodeWholeRecalled,
+                                enter = fadeIn(tween(350, delayMillis = 450)) +
+                                    androidx.compose.animation.expandVertically(tween(300, delayMillis = 400)),
+                                exit = androidx.compose.animation.ExitTransition.None,
+                            ) {
+                                RecallNoticeLine("${recallName(groupAssistant)}撤回了一条消息")
+                            }
+                            AnimatedVisibility(
+                                visible = !nodeWholeRecalled,
+                                enter = androidx.compose.animation.EnterTransition.None,
+                                exit = me.rerere.rikkahub.ui.components.message.RecallBubbleExit,
+                            ) {
+                            androidx.compose.runtime.CompositionLocalProvider(
+                                me.rerere.rikkahub.ui.components.message.LocalRecallState provides nodeRecall
+                            ) {
                             ListSelectableItem(
                                 key = node.id,
                                 // 同组相邻两条消息的气泡间距 ~12dp (父级已有 2dp)
@@ -481,6 +507,8 @@ private fun ChatListNormal(
                                     lastMessage = isLastGroup && nodeIndex == groupNodes.lastIndex,
                                 )
                             }
+                            }
+                            }
                         }
                         // 组末一条下方: "名字 时间" 小字; 最新发送的用户消息组在状态动画期间
                         // 改为显示 发送中/已送达 行, 动画结束(状态清空)后恢复 meta 小字
@@ -496,6 +524,17 @@ private fun ChatListNormal(
                             )
                         } else if (groupHasRealMessage && (isUserGroup || !(loading && isLastGroup))) {
                             // AI 组正在生成/流式时不显示「名字 · 时间」和小喇叭, 回复完成后才出现
+                            // 撤回: 组里的回复全被整段撤回时, 小字跟着消失
+                            val groupAllRecalled = !isUserGroup && groupNodes.all {
+                                statusLineText(it.currentMessage) != null ||
+                                    recallMap[it.currentMessage.id.toString()]?.whole == true
+                            }
+                            AnimatedVisibility(
+                                visible = !groupAllRecalled,
+                                enter = androidx.compose.animation.EnterTransition.None,
+                                exit = androidx.compose.animation.fadeOut(tween(300)) +
+                                    androidx.compose.animation.shrinkVertically(tween(350, delayMillis = 200)),
+                            ) {
                             ChatGroupMetaLine(
                                 role = group.role,
                                 nodes = groupNodes,
@@ -505,6 +544,19 @@ private fun ChatListNormal(
                                 startPadding = if (isUserGroup) 0.dp else ChatBubbleAvatarSlot,
                                 endPadding = if (isUserGroup) ChatBubbleAvatarSlot else 0.dp,
                             )
+                            }
+                        }
+                        // 撤回其中几条: 原位置不留提示, 在这段回复的小字下面写「XX撤回了N条消息」
+                        val groupPartialRecalled = if (isUserGroup) 0 else groupNodes.sumOf { n ->
+                            recallMap[n.currentMessage.id.toString()]?.takeIf { !it.whole }?.texts?.size ?: 0
+                        }
+                        AnimatedVisibility(
+                            visible = groupPartialRecalled > 0,
+                            enter = fadeIn(tween(350, delayMillis = 450)) +
+                                androidx.compose.animation.expandVertically(tween(300, delayMillis = 400)),
+                            exit = androidx.compose.animation.ExitTransition.None,
+                        ) {
+                            RecallNoticeLine("${recallName(groupAssistant)}撤回了${groupPartialRecalled}条消息")
                         }
                     }
                 }
@@ -587,6 +639,7 @@ private fun ChatListNormal(
                         .height(5.dp)
                 )
             }
+        }
         }
 
         Box(
@@ -1269,7 +1322,7 @@ private fun buildGroups(nodes: List<MessageNode>): List<ChatDisplayGroup> {
     nodes.forEach { node ->
         val msg = node.currentMessage
         val role = msg.role
-        val hasTool = msg.parts.any { it is UIMessagePart.Tool }
+        val hasTool = msg.parts.any { it is UIMessagePart.Tool && it.toolName != me.rerere.rikkahub.data.ai.tools.RECALL_TOOL_NAME }
         // 相邻同角色消息间隔超过 5 分钟视为一次新的开口 (心跳/主动消息必然间隔很久),
         // 独立成组拥有自己的头像; 正常连续聊天间隔在分钟级以内, 不受影响
         val gapSplit = prevCreatedAt?.let { prev ->
@@ -1292,6 +1345,25 @@ private fun buildGroups(nodes: List<MessageNode>): List<ChatDisplayGroup> {
     }
     flush()
     return groups
+}
+
+/** 撤回提示里的名字: 与「名字 · 时间」小字同源 (助手名, 空时用 AI) */
+private fun recallName(assistant: me.rerere.rikkahub.data.model.Assistant?): String =
+    assistant?.name?.takeIf { it.isNotBlank() } ?: "AI"
+
+/** 撤回提示小字: 与设备事件状态行同样式 (12sp 居中, 主题灰 60%), 跟随深浅色 */
+@Composable
+private fun RecallNoticeLine(text: String) {
+    Text(
+        text = text,
+        fontSize = 12.sp,
+        lineHeight = 18.sp,
+        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+        textAlign = TextAlign.Center,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp),
+    )
 }
 
 /** 每个气泡旁头像槽位宽度 (32dp 头像 + 12dp 间距), 与 ChatMessage 内部一致 */

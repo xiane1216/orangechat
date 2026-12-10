@@ -233,6 +233,55 @@ class ExternalMemoryService(
     }
 
     /**
+     * 撤回同步: 把某条 AI 消息在远端的旧行换成新内容（带「（我撤回了：…）」记号）。
+     * 先按 会话+角色+时间窗(前后 2 天) 拉行, 内容与 oldContents 之一一字不差才算同一条;
+     * 先插新行再删旧行 (插入失败就不删)。远端找不到旧行时什么都不做, 交给补传/对账兜底。
+     * 返回替换掉的旧行数。
+     */
+    suspend fun replaceMessageContent(
+        assistantId: String,
+        conversationId: String,
+        role: String,
+        oldContents: Set<String>,
+        newContent: String,
+        originalCreatedAt: String,
+    ): Result<Int> = withContext(Dispatchers.IO) {
+        runCatching {
+            val fmt = java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
+            val center = java.time.LocalDateTime.parse(originalCreatedAt, fmt)
+            val start = center.minusDays(2).format(fmt)
+            val end = center.plusDays(2).format(fmt)
+            val url = config.supabaseUrl.trimEnd('/')
+            val query = "select=id,assistant_id,conversation_id,role,content,created_at" +
+                "&conversation_id=eq.${encodeQueryValue(conversationId)}" +
+                "&role=eq.${encodeQueryValue(role)}" +
+                "&created_at=gte.${encodeQueryValue(start)}" +
+                "&created_at=lte.${encodeQueryValue(end)}" +
+                "&order=created_at.asc&limit=1000"
+            val connection = (URL("$url/rest/v1/${config.tableName}?$query").openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                setRequestProperty("apikey", config.supabaseKey)
+                setRequestProperty("Authorization", "Bearer ${config.supabaseKey}")
+                setRequestProperty("Accept", "application/json")
+                connectTimeout = 15000
+                readTimeout = 15000
+            }
+            val responseCode = connection.responseCode
+            if (responseCode !in 200..299) {
+                val errorBody = connection.errorStream?.bufferedReader()?.readText() ?: "Unknown error"
+                throw SupabaseHttpException(responseCode, "Supabase API error ($responseCode): $errorBody")
+            }
+            val rows = parseMessages(connection.inputStream.bufferedReader().readText())
+            val stale = rows.filter { it.id.isNotBlank() && it.content in oldContents && it.content != newContent }
+            if (stale.isEmpty()) return@runCatching 0
+            saveMessage(assistantId, conversationId, role, newContent, originalCreatedAt).getOrThrow()
+            deleteMessagesByIds(stale.map { it.id }).getOrThrow()
+            Log.d(TAG, "Recall sync: replaced ${stale.size} row(s) in ${config.tableName}")
+            stale.size
+        }
+    }
+
+    /**
      * 向消息表发送 POST（单行 JSON 或 JSON 数组均可），失败抛出带状态码的异常
      */
     private fun postToMessagesTable(body: String) {

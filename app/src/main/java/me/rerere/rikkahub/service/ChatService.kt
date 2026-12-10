@@ -89,6 +89,8 @@ import me.rerere.rikkahub.data.ai.transformers.QuoteTransformer
 import me.rerere.rikkahub.data.ai.transformers.RegexOutputTransformer
 import me.rerere.rikkahub.data.ai.transformers.StickerOutputTransformer
 import me.rerere.rikkahub.data.sticker.buildExternalMemoryText
+import me.rerere.rikkahub.data.ai.tools.partsForMemory
+import me.rerere.rikkahub.data.ai.tools.textForMemory
 import me.rerere.rikkahub.data.ai.transformers.InputMessageTransformer
 import me.rerere.rikkahub.data.ai.transformers.TemplateTransformer
 import me.rerere.rikkahub.data.ai.transformers.ThinkTagTransformer
@@ -1017,6 +1019,11 @@ addAll(localTools.getTools(assistant.localTools, me.rerere.rikkahub.data.ai.tool
                 if (settings.privilegeCardSetting.enabled) {
                     add(createPrivilegeCardTool(context, settingsStore))
                 }
+                // 撤回气泡（聊天与心跳两处装配点同步插入，保持前缀同构）
+                if (assistant.allowRecallBubbles) {
+                    val recallSource = conversation.currentMessages
+                    add(me.rerere.rikkahub.data.ai.tools.createRecallBubblesTool { recallSource })
+                }
                 // Plugin tools
                     addAll(pluginToolProvider.getTools())
                 },
@@ -1218,6 +1225,49 @@ addAll(localTools.getTools(assistant.localTools, me.rerere.rikkahub.data.ai.tool
             } catch (e: Exception) {
                 Log.w(TAG, "Failed to save assistant message to external memory", e)
             }
+
+            // 撤回同步: 本轮回复里调用了 recall_bubbles 时, 把被撤回的那几条在记忆库里的旧行
+            // 换成带「（我撤回了：…）」记号的新行; 网关只记「我说错话后收回」这件事。失败交给对账兜底。
+            try {
+                val lastAssistant = finalConversation.currentMessages.lastOrNull { it.role == MessageRole.ASSISTANT }
+                val recallConfigs = settings.externalMemories.filter {
+                    it.enabled && it.id in assistant.externalMemoryIds && it.autoSaveMessages
+                }
+                if (lastAssistant != null && recallConfigs.isNotEmpty() && lastAssistant.parts.any {
+                        it is UIMessagePart.Tool && it.toolName == me.rerere.rikkahub.data.ai.tools.RECALL_TOOL_NAME && it.isExecuted
+                    }
+                ) {
+                    val allMsgs = finalConversation.currentMessages
+                    val before = me.rerere.rikkahub.data.ai.tools.buildRecallMap(allMsgs.filter { it.id != lastAssistant.id })
+                    val after = me.rerere.rikkahub.data.ai.tools.buildRecallMap(allMsgs)
+                    after.forEach { (targetId, state) ->
+                        if (before[targetId] == state) return@forEach
+                        val target = allMsgs.firstOrNull { it.id.toString() == targetId } ?: return@forEach
+                        val oldState = before[targetId]
+                        val oldPlain = target.textForMemory(oldState)
+                        val oldRich = runCatching { buildExternalMemoryText(target.partsForMemory(oldState)) }.getOrElse { oldPlain }
+                        val newPlain = target.textForMemory(state)
+                        val newRich = runCatching { buildExternalMemoryText(target.partsForMemory(state)) }.getOrElse { newPlain }
+                        val createdAt = me.rerere.rikkahub.data.service.formatSupabaseTimestamp(target.createdAt)
+                        recallConfigs.forEach { config ->
+                            appScope.launch {
+                                me.rerere.rikkahub.data.service.ExternalMemoryService(config).replaceMessageContent(
+                                    assistantId = assistant.id.toString(),
+                                    conversationId = conversationId.toString(),
+                                    role = "assistant",
+                                    oldContents = setOf(oldRich, oldPlain),
+                                    newContent = newRich,
+                                    originalCreatedAt = createdAt,
+                                ).onFailure {
+                                    Log.w(TAG, "Recall sync failed for ${config.name}", it)
+                                }
+                            }
+                        }
+                    }
+                }
+            } catch (e: Exception) {
+                Log.w(TAG, "Recall sync to external memory failed", e)
+            }
         }
     }
 
@@ -1292,6 +1342,11 @@ addAll(localTools.getTools(assistant.localTools, me.rerere.rikkahub.data.ai.tool
                 // 小乖特权卡（聊天与心跳两处装配点同步插入，保持前缀同构）
                 if (settings.privilegeCardSetting.enabled) {
                     add(createPrivilegeCardTool(context, settingsStore))
+                }
+                // 撤回气泡（聊天与心跳两处装配点同步插入，保持前缀同构）
+                if (assistant.allowRecallBubbles) {
+                    val recallSource = conversation?.currentMessages ?: emptyList()
+                    add(me.rerere.rikkahub.data.ai.tools.createRecallBubblesTool { recallSource })
                 }
                 // Plugin tools
                 addAll(pluginToolProvider.getTools())

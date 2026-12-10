@@ -6,6 +6,7 @@
 
 package me.rerere.rikkahub.data.repository
 
+import me.rerere.rikkahub.data.ai.tools.textForMemory
 import android.database.sqlite.SQLiteBlobTooBigException
 import android.util.Log
 import androidx.paging.Pager
@@ -644,6 +645,10 @@ class ConversationRepository(
             }
             conversationAssistants[conversationId] = assistantId
             conversationTitles[conversationId] = conversation.title
+            // 撤回状态按当前选中路径推导; 被撤回的气泡按与实时同步一致的「（我撤回了：…）」改写
+            val recallMap = me.rerere.rikkahub.data.ai.tools.buildRecallMap(
+                nodes.mapNotNull { it.messages.getOrNull(it.selectIndex) }
+            )
 
             for (node in nodes) {
                 node.messages.forEachIndexed { index, message ->
@@ -652,7 +657,7 @@ class ConversationRepository(
                     val content = if (role == "user") {
                         message.parts.filterIsInstance<UIMessagePart.Text>().joinToString("\n") { it.text }
                     } else {
-                        message.toText()
+                        message.textForMemory(recallMap[message.id.toString()])
                     }
                     if (content.isBlank()) return@forEachIndexed
                     messages.add(
@@ -705,6 +710,9 @@ class ConversationRepository(
                     continue
                 }
 
+                val recallMap = me.rerere.rikkahub.data.ai.tools.buildRecallMap(
+                    nodes.mapNotNull { it.messages.getOrNull(it.selectIndex) }
+                )
                 for (node in nodes) {
                     // 只取选中的消息（对应 selectIndex），与 UI 展示/实时保存的范围一致
                     val message = node.messages.getOrNull(node.selectIndex) ?: continue
@@ -717,7 +725,7 @@ class ConversationRepository(
                     val content = if (role == "user") {
                         message.parts.filterIsInstance<UIMessagePart.Text>().joinToString("\n") { it.text }
                     } else {
-                        message.toText()
+                        message.textForMemory(recallMap[message.id.toString()])
                     }
                     if (content.isBlank()) continue
 

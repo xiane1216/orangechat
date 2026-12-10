@@ -280,6 +280,28 @@ internal fun AssistantBasicContent(
                     )
                 }
             )
+
+            FormItem(
+                modifier = Modifier.padding(8.dp),
+                label = {
+                    Text("允许撤回消息")
+                },
+                description = {
+                    Text("开启后 AI 可以撤回自己之前说过的话，你会看到「撤回了一条消息」")
+                },
+                tail = {
+                    Switch(
+                        checked = assistant.allowRecallBubbles,
+                        onCheckedChange = {
+                            onUpdate(
+                                assistant.copy(
+                                    allowRecallBubbles = it
+                                )
+                            )
+                        }
+                    )
+                }
+            )
         }
  
         Card(

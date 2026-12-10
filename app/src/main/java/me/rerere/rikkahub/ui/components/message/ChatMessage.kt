@@ -153,6 +153,8 @@ import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.ui.modifier.shimmer
 import me.rerere.rikkahub.ui.components.ui.toComposeColor
 import me.rerere.rikkahub.ui.context.LocalDisplaySettings
+import me.rerere.rikkahub.data.ai.tools.recallCount
+import me.rerere.rikkahub.data.ai.tools.covers
 import me.rerere.rikkahub.ui.context.LocalHazeState
 import me.rerere.rikkahub.ui.context.LocalSettings
 import me.rerere.rikkahub.ui.components.ui.RikkaConfirmDialog
@@ -728,11 +730,18 @@ private fun MessageContentBlock(
                         val bubbleSegments = remember(displayText) {
                             displayText.splitIntoBubbleSegments()
                         }
-                        Column(
-                            verticalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
+                        // 撤回: 被撤回的气泡缩小淡出后收拢 (历史消息直接不画, 不播动画)
+                        val recallState = LocalRecallState.current
+                        val firstVisibleSeg = bubbleSegments.indexOfFirst { recallState?.covers(it) != true }
+                        Column {
                             bubbleSegments.fastForEachIndexed { segIndex, segment ->
                                 key(segIndex) {
+                                  androidx.compose.animation.AnimatedVisibility(
+                                      visible = recallState?.covers(segment) != true,
+                                      enter = androidx.compose.animation.EnterTransition.None,
+                                      exit = RecallBubbleExit,
+                                  ) {
+                                  Box(modifier = Modifier.padding(top = if (segIndex > firstVisibleSeg) 12.dp else 0.dp)) {
                                   BubbleAvatarRow(isUser = false, model = model, assistant = assistant) {
                                     if (displaySettings.showAssistantBubble) {
                                         BubbleSurface(
@@ -781,6 +790,8 @@ private fun MessageContentBlock(
                                             )
                                         }
                                     }
+                                  }
+                                  }
                                   }
                                 }
                             }
@@ -1050,7 +1061,7 @@ private fun MessageQuoteBar(
                 append(quote.quotedAuthor)
                 append("：")
             }
-            append(quote.quotedText.replace(Regex("\\s*\n\\s*"), " "))
+            append(recalledQuoteText(quote).replace(Regex("\\s*\n\\s*"), " "))
         },
         fontSize = 13.sp,
         lineHeight = 19.sp,
@@ -1097,7 +1108,7 @@ private fun MessageQuoteBlock(
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                text = quote.quotedText,
+                text = recalledQuoteText(quote),
                 fontSize = 11.5.sp,
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
                 maxLines = 3,
@@ -1257,7 +1268,16 @@ private fun MessagePartsBlock(
     val maxBubbleWidth = (LocalConfiguration.current.screenWidthDp * 0.75).dp
     // 分头像规则: 只有消息里实际用了工具时才分阶段头像 (思考/工具/回复各带一个);
     // 普通回复 (思考+正文) 一体, 全部排在组头像下方
-    val hasToolParts = remember(parts) { parts.any { it is UIMessagePart.Tool } }
+    val hasToolParts = remember(parts) {
+        parts.any { it is UIMessagePart.Tool && it.toolName != me.rerere.rikkahub.data.ai.tools.RECALL_TOOL_NAME }
+    }
+    // 撤回: 本条回复撤了几条, 思考标题末尾显示「 · 撤回了N条」
+    val recallSuffix = remember(parts) {
+        val n = parts.filterIsInstance<UIMessagePart.Tool>()
+            .filter { it.toolName == me.rerere.rikkahub.data.ai.tools.RECALL_TOOL_NAME }
+            .sumOf { it.recallCount() }
+        if (n > 0) " · 撤回了${n}条" else ""
+    }
     val stageAvatar = showSideAvatar && hasToolParts
     // 非分头像模式: 回复后面单独出现的动作并进前面的思考标题 (「已深度思考 · N秒 · M个动作」)
     val groupedParts = remember(parts, stageAvatar) {
@@ -1265,7 +1285,9 @@ private fun MessagePartsBlock(
         if (stageAvatar) g else g.hoistToolOnlyBlocks()
     }
     // 工具调用折叠进思考链标题: 「已深度思考 · 1秒 · N个动作」, 默认收起, 点标题展开工具列表
-    val toolCount = remember(parts) { parts.count { it is UIMessagePart.Tool } }
+    val toolCount = remember(parts) {
+        parts.count { it is UIMessagePart.Tool && it.toolName != me.rerere.rikkahub.data.ai.tools.RECALL_TOOL_NAME }
+    }
     val firstReasoning = remember(parts) { parts.firstOrNull { it is UIMessagePart.Reasoning } as? UIMessagePart.Reasoning }
     val firstToolBlockIndex = remember(groupedParts) {
         groupedParts.indexOfFirst { b ->
@@ -1374,6 +1396,7 @@ private fun MessagePartsBlock(
                                                     onLongClick = onBubbleLongClick,
                                                     toolCount = if (isHeaderReasoning) toolCount else 0,
                                                     onToolsExpandedChange = if (isHeaderReasoning && toolCount > 0) setToolsExpanded else null,
+                                                    extraSuffix = if (isHeaderReasoning) recallSuffix else "",
                                                 )
                                             } else {
                                                 val isBlockHeader = blockHeader != null &&
@@ -1390,6 +1413,7 @@ private fun MessagePartsBlock(
                                                     groupLoading = if (isBlockHeader) blockLive else null,
                                                     extraDuration = if (isBlockHeader) blockExtraDuration else kotlin.time.Duration.ZERO,
                                                     showSeconds = isBlockHeader,
+                                                    extraSuffix = if (isBlockHeader && blockIndex == firstReasoningBlockIndex) recallSuffix else "",
                                                 )
                                             }
                                         }
@@ -1495,7 +1519,18 @@ private fun MessagePartsBlock(
             }
 
             // 等待跳点气泡显示期间, 空白正文 (流式刚建出的空 Text) 不画空气泡, 由跳点气泡占位
-            is MessagePartBlock.ContentBlock -> { if (block.part.isRenderedContentPart() &&
+            is MessagePartBlock.ContentBlock -> {
+                val recallPart = (block.part as? UIMessagePart.Tool)
+                    ?.takeIf { it.toolName == me.rerere.rikkahub.data.ai.tools.RECALL_TOOL_NAME }
+                if (recallPart != null) {
+                    // 撤回工具: 进行中显示「正在撤回…」; 完成后数字并进思考标题, 没有思考标题时单独一行
+                    if (!recallPart.isExecuted) {
+                        RecallStatusLine("正在撤回…")
+                    } else if (firstReasoning == null) {
+                        val n = recallPart.recallCount()
+                        if (n > 0) RecallStatusLine("撤回了${n}条")
+                    }
+                } else if (block.part.isRenderedContentPart() &&
                 !(showTypingBubble && (block.part as? UIMessagePart.Text)?.text?.isBlank() == true)) {
                 // 气泡之间 ~12dp: 外层 Column 已有 4dp, 前面有可见内容时再补 8dp
                 val prevIsThinking = blockIndex > 0 && groupedParts[blockIndex - 1] is MessagePartBlock.ThinkingBlock
@@ -2438,3 +2473,25 @@ internal fun VoiceMessageBubble(
     }
 }
  
+
+// 撤回状态小字: 与思考链标题同字号同颜色 (跟随主题 / 自定义思考链颜色)
+@Composable
+private fun RecallStatusLine(text: String) {
+    val displaySettings = LocalDisplaySettings.current
+    Text(
+        text = text,
+        fontSize = 12.sp * displaySettings.fontSizeRatio,
+        color = displaySettings.thinkingTextColor?.let { it.toComposeColor() }
+            ?: MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = avatarSideIndent(false).padding(vertical = 4.dp),
+    )
+}
+
+// 引用条: 被引用的那句已被撤回时, 文字换成「引用内容已撤回」(样式不变)
+@Composable
+private fun recalledQuoteText(quote: UIMessagePart.Quote): String {
+    val state = quote.quotedMessageId?.let { LocalRecallMap.current[it] } ?: return quote.quotedText
+    val segs = quote.quotedText.splitIntoBubbleSegments().filter { it.isNotBlank() }
+    return if (state.whole || (segs.isNotEmpty() && segs.all { state.covers(it) })) RECALLED_QUOTE_TEXT
+    else quote.quotedText
+}

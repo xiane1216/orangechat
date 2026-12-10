@@ -234,6 +234,8 @@ fun ChainOfThoughtScope.ChatMessageReasoningStep(
     // 同块其余思考的耗时, 加进标题秒数
     extraDuration: Duration = Duration.ZERO,
     showSeconds: Boolean = true,
+    // 标题末尾额外后缀 (撤回: 「 · 撤回了N条」), 只在思考结束后显示
+    extraSuffix: String = "",
 ) {
     val (state, loading) = rememberReasoningState(reasoning)
     val live = groupLoading ?: loading
@@ -270,7 +272,7 @@ fun ChainOfThoughtScope.ChatMessageReasoningStep(
                     "正在深度思考…$actionsSuffix"
                 } else {
                     val seconds = (state.duration + extraDuration).inWholeSeconds
-                    (if (showSeconds && seconds > 0) "$titlePrefix · ${seconds}秒" else titlePrefix) + actionsSuffix
+                    (if (showSeconds && seconds > 0) "$titlePrefix · ${seconds}秒" else titlePrefix) + actionsSuffix + extraSuffix
                 },
                 fontSize = headerFontSize,
                 color = headerColor,

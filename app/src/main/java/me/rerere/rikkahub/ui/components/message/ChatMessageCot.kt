@@ -53,7 +53,11 @@ fun List<UIMessagePart>.groupMessageParts(): List<MessagePartBlock> {
                 currentThinkingSteps.add(ThinkingStep.ReasoningStep(part))
             }
 
-            is UIMessagePart.Tool -> {
+            is UIMessagePart.Tool -> if (part.toolName == me.rerere.rikkahub.data.ai.tools.RECALL_TOOL_NAME) {
+                // 撤回工具不算「动作」: 单独成一个内容块, 只渲染「正在撤回…」状态小字
+                flushThinkingSteps()
+                result.add(MessagePartBlock.ContentBlock(part, index))
+            } else {
                 currentThinkingSteps.add(ThinkingStep.ToolStep(part))
                 // v4: text_to_speech 工具 -> 抽出独立语音条 (紧跟工具环节之后)
                 if (part.toolName == "text_to_speech") {
