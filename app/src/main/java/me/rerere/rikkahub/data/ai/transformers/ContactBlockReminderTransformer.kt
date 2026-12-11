@@ -23,7 +23,7 @@ object ContactBlockReminderTransformer : InputMessageTransformer {
     ): List<UIMessage> {
         if (messages.none { it.isContactRejected() }) return messages
         val userName = ctx.settings.contactUserName()
-        val reminder = "【系统提醒】你刚才的消息被${userName}拒收了。你仍在黑名单中，可以用 request_unblock 申请。"
+        val reminder = "【系统提醒】上面这条消息发出时你在${userName}的黑名单里，被拒收了。之后有没有被放出来以后面的提示为准；如果还在黑名单里，可以用 request_unblock 申请。"
         val result = ArrayList<UIMessage>(messages.size + 4)
         messages.forEachIndexed { index, message ->
             result.add(message)
