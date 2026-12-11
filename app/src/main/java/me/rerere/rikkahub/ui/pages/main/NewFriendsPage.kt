@@ -68,7 +68,7 @@ fun NewFriendsPage() {
                 Spacer(Modifier.width(4.dp))
                 Text(
                     text = "新的朋友",
-                    style = MaterialTheme.typography.titleMedium,
+                    style = WxType.pageTitle,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
             }
@@ -106,21 +106,21 @@ fun NewFriendsPage() {
                         SquareAvatar(
                             avatar = assistant.avatar,
                             name = displayName,
-                            size = 42.dp,
-                            corner = 10.dp,
+                            size = 40.dp,
+                            corner = 9.dp,
                         )
                         Spacer(Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = displayName,
-                                style = MaterialTheme.typography.bodyLarge,
+                                style = WxType.rowTitle,
                                 color = MaterialTheme.colorScheme.onSurface,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
                             Text(
                                 text = request.reason,
-                                style = MaterialTheme.typography.bodySmall,
+                                style = WxType.rowSubtitle,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 3,
                                 overflow = TextOverflow.Ellipsis,
@@ -182,7 +182,7 @@ private fun RequestButton(
     ) {
         Text(
             text = text,
-            style = MaterialTheme.typography.labelLarge,
+            style = WxType.chip,
             color = content,
         )
     }

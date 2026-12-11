@@ -81,7 +81,13 @@ interface MessageNodeDAO {
 
     @RawQuery
     suspend fun getMessageCountPerDayRaw(query: SupportSQLiteQuery): List<MessageDayCount>
+
+    // 会话列表预览用：只取最后几个 node 里「当前选中那条消息」的 parts JSON（json_extract 在 SQLite 内完成）
+    @RawQuery
+    suspend fun getLastSelectedPartsRaw(query: SupportSQLiteQuery): List<MessagePartsRow>
 }
+
+data class MessagePartsRow(val parts: String?)
 
 data class MessageTokenStats(
     val totalMessages: Int = 0,
@@ -114,5 +120,19 @@ suspend fun MessageNodeDAO.getMessageCountPerDay(startDate: String): List<Messag
                 "AND json_extract(j.value, '$.createdAt') >= ? " +
                 "GROUP BY day",
             arrayOf(startDate)
+        )
+    )
+
+/**
+ * 会话列表预览：倒序取最后 [limit] 个 node，每个 node 只返回选中消息的 parts（JSON 文本）。
+ * 不读整列 messages 到 Kotlin，也不反序列化整段对话。
+ */
+suspend fun MessageNodeDAO.getLastSelectedParts(conversationId: String, limit: Int = 3): List<MessagePartsRow> =
+    getLastSelectedPartsRaw(
+        SimpleSQLiteQuery(
+            "SELECT json_extract(messages, '$[' || select_index || '].parts') AS parts " +
+                "FROM message_node WHERE conversation_id = ? " +
+                "ORDER BY node_index DESC LIMIT ?",
+            arrayOf<Any>(conversationId, limit)
         )
     )

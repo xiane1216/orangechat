@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -41,6 +42,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -50,6 +52,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.paging.compose.collectAsLazyPagingItems
 import androidx.paging.compose.itemKey
@@ -91,10 +94,10 @@ fun MainChatsTab(vm: MainVM, bottomSpace: Dp) {
             title = "訊息",
             actions = {
                 IconButton(onClick = { navController.navigate(Screen.MessageSearch) }) {
-                    Icon(HugeIcons.Search01, contentDescription = "搜索")
+                    Icon(HugeIcons.Search01, contentDescription = "搜索", modifier = Modifier.size(22.dp))
                 }
                 IconButton(onClick = { navigateToChatPage(navController) }) {
-                    Icon(HugeIcons.BubbleChatAdd, contentDescription = "新聊天")
+                    Icon(HugeIcons.BubbleChatAdd, contentDescription = "新聊天", modifier = Modifier.size(22.dp))
                 }
             }
         )
@@ -110,7 +113,8 @@ fun MainChatsTab(vm: MainVM, bottomSpace: Dp) {
             FilterChip(
                 selected = !folderMode,
                 onClick = { vm.setFolderMode(false) },
-                label = { Text("全部") },
+                label = { Text("全部", style = WxType.chip) },
+                modifier = Modifier.height(30.dp),
             )
             FilterChip(
                 selected = folderMode,
@@ -120,10 +124,11 @@ fun MainChatsTab(vm: MainVM, bottomSpace: Dp) {
                         folders.firstOrNull()?.let { vm.selectFolder(it.id) }
                     }
                 },
-                label = { Text("文件夹") },
+                label = { Text("文件夹", style = WxType.chip) },
                 leadingIcon = {
-                    Icon(HugeIcons.Folder01, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Icon(HugeIcons.Folder01, contentDescription = null, modifier = Modifier.size(15.dp))
                 },
+                modifier = Modifier.height(30.dp),
             )
         }
 
@@ -137,17 +142,19 @@ fun MainChatsTab(vm: MainVM, bottomSpace: Dp) {
                     FilterChip(
                         selected = folder.id == selectedFolderId,
                         onClick = { vm.selectFolder(folder.id) },
-                        label = { Text(folder.name) },
+                        label = { Text(folder.name, style = WxType.chip) },
+                        modifier = Modifier.height(30.dp),
                     )
                 }
                 item("create_folder") {
                     FilterChip(
                         selected = false,
                         onClick = { showCreateFolder = true },
-                        label = { Text("新建") },
+                        label = { Text("新建", style = WxType.chip) },
                         leadingIcon = {
-                            Icon(HugeIcons.FolderAdd, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Icon(HugeIcons.FolderAdd, contentDescription = null, modifier = Modifier.size(15.dp))
                         },
+                        modifier = Modifier.height(30.dp),
                     )
                 }
             }
@@ -186,8 +193,17 @@ fun MainChatsTab(vm: MainVM, bottomSpace: Dp) {
                 ) { index ->
                     val conversation = conversations[index] ?: return@items
                     val assistant = settings.getAssistantById(conversation.assistantId)
+                    val updateAtMillis = conversation.updateAt.toEpochMilli()
+                    val preview by produceState(
+                        initialValue = vm.cachedPreview(conversation.id) ?: "",
+                        conversation.id,
+                        updateAtMillis,
+                    ) {
+                        value = vm.lastMessagePreview(conversation.id, updateAtMillis)
+                    }
                     ConversationRow(
                         conversation = conversation,
+                        preview = preview,
                         avatar = assistant?.avatar ?: Avatar.Dummy,
                         assistantName = assistant?.contactDisplayName()
                             ?: stringResource(R.string.assistant_page_default_assistant),
@@ -370,6 +386,7 @@ private fun DialogOption(text: String, selected: Boolean, onClick: () -> Unit) {
 @Composable
 private fun ConversationRow(
     conversation: Conversation,
+    preview: String,
     avatar: Avatar,
     assistantName: String,
     loading: Boolean,
@@ -399,14 +416,24 @@ private fun ConversationRow(
                 .padding(start = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            SquareAvatar(avatar = avatar, name = assistantName, size = 44.dp, corner = 9.dp)
+            SquareAvatar(avatar = avatar, name = assistantName, size = 40.dp, corner = 8.dp)
             Spacer(Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
-                Column(modifier = Modifier.padding(top = 11.dp, bottom = 11.dp, end = 16.dp)) {
+                // 行高保持原来的 65dp（原：上下 11 + 标题 24 + 3 + 副标题 16），文字缩小后垂直居中
+                Column(
+                    modifier = Modifier
+                        .height(65.dp)
+                        .padding(end = 16.dp),
+                    verticalArrangement = Arrangement.Center,
+                ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             text = title,
-                            style = MaterialTheme.typography.bodyLarge,
+                            style = MaterialTheme.typography.bodyLarge.copy(
+                                fontSize = 15.5.sp,
+                                lineHeight = 21.sp,
+                                letterSpacing = 0.sp,
+                            ),
                             color = MaterialTheme.colorScheme.onSurface,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -424,8 +451,11 @@ private fun ConversationRow(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            text = assistantName,
-                            style = MaterialTheme.typography.bodySmall,
+                            text = preview,
+                            style = MaterialTheme.typography.bodySmall.copy(
+                                fontSize = 13.sp,
+                                lineHeight = 18.sp,
+                            ),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,

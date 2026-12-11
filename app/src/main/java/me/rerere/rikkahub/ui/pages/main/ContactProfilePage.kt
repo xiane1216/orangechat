@@ -44,6 +44,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.ArrowRight01
@@ -136,15 +137,15 @@ fun ContactProfilePage(id: String) {
                         SquareAvatar(
                             avatar = assistant.avatar,
                             name = displayName,
-                            size = 60.dp,
-                            corner = 11.dp,
+                            size = 56.dp,
+                            corner = 10.dp,
                         )
                         Spacer(Modifier.width(16.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(
                                     text = displayName,
-                                    style = MaterialTheme.typography.titleLarge,
+                                    style = WxType.profileName,
                                     color = MaterialTheme.colorScheme.onSurface,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
@@ -182,7 +183,7 @@ fun ContactProfilePage(id: String) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text(
                                         text = displayName,
-                                        style = MaterialTheme.typography.bodyMedium,
+                                        style = WxType.trailing,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
@@ -264,7 +265,7 @@ fun ContactProfilePage(id: String) {
                                     navigateToChatPage(navController, chatId)
                                 }
                             }
-                            .padding(vertical = 13.dp),
+                            .padding(vertical = 12.dp),
                         horizontalArrangement = Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -277,7 +278,7 @@ fun ContactProfilePage(id: String) {
                         Spacer(Modifier.width(8.dp))
                         Text(
                             text = "发消息",
-                            style = MaterialTheme.typography.titleSmall,
+                            style = MaterialTheme.typography.titleSmall.copy(fontSize = 14.5.sp),
                             color = MaterialTheme.colorScheme.primary,
                         )
                     }
@@ -296,7 +297,7 @@ fun ContactProfilePage(id: String) {
                                     navController.navigate(Screen.VoiceCall(activeId ?: chatId.toString()))
                                 }
                             }
-                            .padding(vertical = 13.dp),
+                            .padding(vertical = 12.dp),
                         horizontalArrangement = Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -309,7 +310,7 @@ fun ContactProfilePage(id: String) {
                         Spacer(Modifier.width(8.dp))
                         Text(
                             text = "语音通话",
-                            style = MaterialTheme.typography.titleSmall,
+                            style = MaterialTheme.typography.titleSmall.copy(fontSize = 14.5.sp),
                             color = MaterialTheme.colorScheme.primary,
                         )
                     }
@@ -361,7 +362,7 @@ fun ContactProfilePage(id: String) {
 private fun ProfileLine(label: String, value: String) {
     Text(
         text = "$label：${value.ifBlank { "未设置" }}",
-        style = MaterialTheme.typography.bodySmall,
+        style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp),
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,

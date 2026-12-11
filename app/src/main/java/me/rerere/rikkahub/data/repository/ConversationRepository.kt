@@ -27,6 +27,12 @@ import me.rerere.rikkahub.data.db.fts.MessageFtsManager
 import me.rerere.rikkahub.data.db.dao.ConversationDAO
 import me.rerere.rikkahub.data.db.dao.FavoriteDAO
 import me.rerere.rikkahub.data.db.dao.MessageNodeDAO
+import me.rerere.rikkahub.data.db.dao.getLastSelectedParts
+import me.rerere.rikkahub.data.sticker.STICKER_MARKER_REGEX
+import me.rerere.rikkahub.data.sticker.StickerLibraryRepository
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import me.rerere.rikkahub.data.db.entity.ConversationEntity
 import me.rerere.rikkahub.data.db.entity.MessageNodeEntity
 import me.rerere.rikkahub.data.files.FilesManager
@@ -37,6 +43,14 @@ import java.time.Instant
 import kotlin.uuid.Uuid
 
 private const val TAG = "ConversationRepository"
+
+// 会话列表预览：去掉 markdown 记号，压成一行
+private val PREVIEW_CODE_FENCE = Regex("```[a-zA-Z0-9_+-]*")
+private val PREVIEW_MD_IMAGE = Regex("!\\[[^\\]]*]\\([^)]*\\)")
+private val PREVIEW_MD_LINK = Regex("\\[([^\\]]*)]\\([^)]*\\)")
+private val PREVIEW_LINE_PREFIX = Regex("(?m)^\\s*(?:#{1,6}\\s+|>\\s?|[-*+]\\s+|\\d+\\.\\s+)")
+private val PREVIEW_EMPHASIS = Regex("\\*\\*|__|~~|`|\\*")
+private val PREVIEW_WHITESPACE = Regex("\\s+")
 
 class ConversationRepository(
     private val conversationDAO: ConversationDAO,
@@ -382,6 +396,64 @@ class ConversationRepository(
     }
 
     suspend fun searchMessages(keyword: String) = messageFtsManager.search(keyword)
+
+    /**
+     * 会话列表第二行：最后一条消息的单行预览（微信式）。
+     * 只查最后 3 个 node 的选中消息 parts（SQLite json_extract），不加载整段对话；
+     * 最后一条没有可显示内容（纯工具调用 / 空）时往前找。查询失败返回空串。
+     */
+    suspend fun getLastMessagePreview(conversationId: Uuid): String = withContext(Dispatchers.IO) {
+        val rows = runCatching {
+            messageNodeDAO.getLastSelectedParts(conversationId.toString(), 3)
+        }.getOrElse {
+            Log.w(TAG, "getLastMessagePreview failed, conversationId=$conversationId", it)
+            emptyList()
+        }
+        for (row in rows) {
+            val raw = row.parts ?: continue
+            val preview = runCatching { previewOfParts(raw) }.getOrNull()
+            if (!preview.isNullOrBlank()) return@withContext preview
+        }
+        ""
+    }
+
+    private fun previewOfParts(raw: String): String? {
+        val parts = JsonInstant.parseToJsonElement(raw) as? JsonArray ?: return null
+        val texts = StringBuilder()
+        var media: String? = null
+        for (element in parts) {
+            val obj = element as? JsonObject ?: continue
+            val type = (obj["type"] as? JsonPrimitive)?.content ?: continue
+            when (type) {
+                "text" -> {
+                    val text = (obj["text"] as? JsonPrimitive)?.content.orEmpty()
+                    if (text.isNotBlank()) texts.append(text).append(' ')
+                }
+
+                "image" -> if (media == null) {
+                    val url = (obj["url"] as? JsonPrimitive)?.content.orEmpty()
+                    media = if (StickerLibraryRepository.isStickerFileUrl(url)) "[表情]" else "[图片]"
+                }
+
+                "document" -> if (media == null) media = "[文件]"
+                "video" -> if (media == null) media = "[视频]"
+                "audio", "voice_message" -> if (media == null) media = "[语音]"
+            }
+        }
+        val text = previewCleanText(texts.toString())
+        return text.ifBlank { media }
+    }
+
+    private fun previewCleanText(input: String): String {
+        var t = STICKER_MARKER_REGEX.replace(input, "[表情]")
+        t = PREVIEW_CODE_FENCE.replace(t, " ")
+        t = PREVIEW_MD_IMAGE.replace(t, "[图片]")
+        t = PREVIEW_MD_LINK.replace(t) { it.groupValues[1] }
+        t = PREVIEW_LINE_PREFIX.replace(t, "")
+        t = PREVIEW_EMPHASIS.replace(t, "")
+        t = PREVIEW_WHITESPACE.replace(t, " ").trim()
+        return if (t.length > 120) t.take(120) else t
+    }
 
     suspend fun rebuildAllIndexes(onProgress: (current: Int, total: Int) -> Unit = { _, _ -> }) {
         try {

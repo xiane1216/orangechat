@@ -37,9 +37,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.model.Assistant
@@ -103,6 +106,54 @@ object WxColors {
         @Composable get() = if (LocalDarkMode.current) Color(0xFF222222) else Color(0xFFF0F0F0)
 }
 
+/** 主界面小字号（宝宝喜欢小字）：行标题 / 副标题 / 分组标题 / 页面标题 / 导航文字 / 筛选芯片 */
+object WxType {
+    val rowTitle: TextStyle
+        @Composable get() = MaterialTheme.typography.bodyLarge.copy(
+            fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.Normal, letterSpacing = 0.sp,
+        )
+
+    val rowSubtitle: TextStyle
+        @Composable get() = MaterialTheme.typography.bodyMedium.copy(
+            fontSize = 12.5.sp, lineHeight = 17.sp, letterSpacing = 0.sp,
+        )
+
+    val sectionTitle: TextStyle
+        @Composable get() = MaterialTheme.typography.titleSmallEmphasized.copy(
+            fontSize = 12.5.sp, lineHeight = 16.sp,
+        )
+
+    val pageTitle: TextStyle
+        @Composable get() = MaterialTheme.typography.titleMedium.copy(
+            fontSize = 16.5.sp, lineHeight = 22.sp, fontWeight = FontWeight.Medium,
+        )
+
+    val navLabel: TextStyle
+        @Composable get() = MaterialTheme.typography.labelSmall.copy(
+            fontSize = 10.5.sp, lineHeight = 13.sp,
+        )
+
+    val chip: TextStyle
+        @Composable get() = MaterialTheme.typography.labelLarge.copy(
+            fontSize = 13.sp, lineHeight = 16.sp,
+        )
+
+    val trailing: TextStyle
+        @Composable get() = MaterialTheme.typography.bodyMedium.copy(
+            fontSize = 13.sp, lineHeight = 17.sp, letterSpacing = 0.sp,
+        )
+
+    val profileName: TextStyle
+        @Composable get() = MaterialTheme.typography.titleLarge.copy(
+            fontSize = 18.5.sp, lineHeight = 24.sp,
+        )
+
+    val greeting: TextStyle
+        @Composable get() = MaterialTheme.typography.bodySmall.copy(
+            fontSize = 12.5.sp, lineHeight = 16.sp,
+        )
+}
+
 private val WxRowPaddingH = 14.dp
 private val WxIconBox = 30.dp
 private val WxIconGap = 14.dp
@@ -115,12 +166,14 @@ fun Modifier.wxCard(color: Color, border: Color, corner: Dp = 16.dp): Modifier =
 
 /**
  * 微信式分组列表：整组一张圆角卡片，行间是从图标之后开始的细分隔线（演示稿 .grp/.cell）。
- * 与 CardGroup 用法相同（item(...) 声明行），字号/颜色沿用 ListItem 的默认文字样式。
+ * 与 CardGroup 用法相同（item(...) 声明行）。行只显示标题（单行、细字），
+ * supportingContent 默认不显示（showSupporting = true 时才显示）；尾部的值 / 开关照常显示。
  */
 @Composable
 fun WxCardGroup(
     modifier: Modifier = Modifier,
     title: (@Composable () -> Unit)? = null,
+    showSupporting: Boolean = false,
     content: @Composable CardGroupScope.() -> Unit,
 ) {
     val scope = CardGroupScope()
@@ -133,7 +186,7 @@ fun WxCardGroup(
     Column(modifier = modifier) {
         if (title != null) {
             CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.primary) {
-                ProvideTextStyle(MaterialTheme.typography.titleSmallEmphasized) {
+                ProvideTextStyle(WxType.sectionTitle) {
                     Box(modifier = Modifier.padding(start = 6.dp, top = 6.dp, bottom = 6.dp)) {
                         title()
                     }
@@ -158,9 +211,9 @@ fun WxCardGroup(
                 Row(
                     modifier = item.modifier
                         .fillMaxWidth()
-                        .heightIn(min = 50.dp)
+                        .heightIn(min = 47.dp)
                         .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-                        .padding(horizontal = WxRowPaddingH, vertical = 10.dp),
+                        .padding(horizontal = WxRowPaddingH, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     item.leadingContent?.let { leading ->
@@ -174,12 +227,12 @@ fun WxCardGroup(
                             }
                         }
                         CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
-                            ProvideTextStyle(MaterialTheme.typography.bodyLarge) { item.headlineContent() }
+                            ProvideTextStyle(WxType.rowTitle) { item.headlineContent() }
                         }
-                        item.supportingContent?.let { supporting ->
+                        item.supportingContent?.takeIf { showSupporting }?.let { supporting ->
                             Spacer(Modifier.height(2.dp))
                             CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurfaceVariant) {
-                                ProvideTextStyle(MaterialTheme.typography.bodyMedium) { supporting() }
+                                ProvideTextStyle(WxType.rowSubtitle) { supporting() }
                             }
                         }
                     }

@@ -77,6 +77,20 @@ class MainVM(
 
     val conversationJobs = chatService.getConversationJobs()
 
+    // 会话列表最后一条消息预览缓存：key = 会话 id，值 = (updateAt 毫秒, 预览)；只在主线程读写
+    private val previewCache = HashMap<Uuid, Pair<Long, String>>()
+
+    /** 已缓存的预览（同一 updateAt 才算命中；不同时返回旧值，避免滚动/刷新时闪空） */
+    fun cachedPreview(conversationId: Uuid): String? = previewCache[conversationId]?.second
+
+    /** 取最后一条消息预览：updateAt 没变直接用缓存，否则只查最后几个 node 的选中消息 */
+    suspend fun lastMessagePreview(conversationId: Uuid, updateAtMillis: Long): String {
+        previewCache[conversationId]?.let { (at, text) -> if (at == updateAtMillis) return text }
+        val text = conversationRepo.getLastMessagePreview(conversationId)
+        previewCache[conversationId] = updateAtMillis to text
+        return text
+    }
+
     init {
         viewModelScope.launch {
             assistantIdFlow.collect { _selectedFolderId.value = null }

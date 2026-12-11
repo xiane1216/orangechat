@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -56,7 +57,7 @@ fun MainContactsTab(vm: MainVM, bottomSpace: Dp) {
             title = "联系人",
             actions = {
                 IconButton(onClick = { navController.navigate(Screen.Assistant) }) {
-                    Icon(HugeIcons.UserAdd01, contentDescription = "管理助手")
+                    Icon(HugeIcons.UserAdd01, contentDescription = "管理助手", modifier = Modifier.size(22.dp))
                 }
             }
         )
@@ -77,13 +78,13 @@ fun MainContactsTab(vm: MainVM, bottomSpace: Dp) {
                     TintedIcon(
                         icon = HugeIcons.UserAdd01,
                         tint = SoftTint.Coral,
-                        boxSize = 40.dp,
-                        iconSize = 20.dp,
+                        boxSize = 38.dp,
+                        iconSize = 19.dp,
                     )
                     Spacer(Modifier.width(13.dp))
                     Text(
                         text = "新的朋友",
-                        style = MaterialTheme.typography.bodyLarge,
+                        style = WxType.rowTitle,
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -121,13 +122,13 @@ fun MainContactsTab(vm: MainVM, bottomSpace: Dp) {
                     SquareAvatar(
                         avatar = assistant.avatar,
                         name = displayName,
-                        size = 40.dp,
-                        corner = 10.dp,
+                        size = 38.dp,
+                        corner = 9.dp,
                     )
                     Spacer(Modifier.width(13.dp))
                     Text(
                         text = displayName,
-                        style = MaterialTheme.typography.bodyLarge,
+                        style = WxType.rowTitle,
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,

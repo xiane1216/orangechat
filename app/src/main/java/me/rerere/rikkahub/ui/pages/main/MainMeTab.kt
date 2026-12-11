@@ -109,27 +109,27 @@ fun MainMeTab(vm: MainVM, bottomSpace: Dp) {
                     .fillMaxWidth()
                     .padding(horizontal = 6.dp)
                     .wxCard(WxColors.card, WxColors.cardBorder, corner = 18.dp)
-                    .padding(horizontal = 16.dp, vertical = 16.dp),
+                    .padding(horizontal = 14.dp, vertical = 13.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 SquareAvatar(
                     avatar = settings.displaySetting.userAvatar,
                     name = userName,
-                    size = 56.dp,
-                    corner = 10.dp,
+                    size = 50.dp,
+                    corner = 9.dp,
                     modifier = Modifier
-                        .clip(RoundedCornerShape(10.dp))
+                        .clip(RoundedCornerShape(9.dp))
                         .clickable { imagePicker.launch("image/*") },
                 )
                 Column(
                     modifier = Modifier
                         .weight(1f)
-                        .padding(start = 14.dp),
+                        .padding(start = 12.dp),
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             text = userName,
-                            style = MaterialTheme.typography.titleLarge,
+                            style = WxType.profileName,
                             color = MaterialTheme.colorScheme.onSurface,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -137,19 +137,19 @@ fun MainMeTab(vm: MainVM, bottomSpace: Dp) {
                         )
                         IconButton(
                             onClick = { editingName = settings.displaySetting.userNickname },
-                            modifier = Modifier.size(28.dp),
+                            modifier = Modifier.size(26.dp),
                         ) {
                             Icon(
                                 imageVector = HugeIcons.PencilEdit01,
                                 contentDescription = "编辑昵称",
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(15.dp),
+                                modifier = Modifier.size(14.dp),
                             )
                         }
                     }
                     Greeting(
-                        style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier.padding(top = 2.dp),
+                        style = WxType.greeting,
+                        modifier = Modifier.padding(top = 1.dp),
                     )
                 }
             }
