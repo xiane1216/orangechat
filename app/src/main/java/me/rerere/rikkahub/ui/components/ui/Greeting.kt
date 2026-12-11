@@ -32,8 +32,23 @@ fun Greeting(
     }
 
     Text(
-        text = getGreetingMessage(),
+        text = stripEmoji(getGreetingMessage()),
         style = style,
         modifier = modifier
     )
+}
+
+/** 问候语里不显示 emoji：去掉补充平面字符、变体选择符、零宽连接符和常见符号区 */
+private fun stripEmoji(text: String): String {
+    val sb = StringBuilder()
+    var i = 0
+    while (i < text.length) {
+        val cp = text.codePointAt(i)
+        val isEmoji = cp > 0xFFFF ||
+            cp == 0xFE0F || cp == 0xFE0E || cp == 0x200D || cp == 0x20E3 ||
+            cp in 0x2600..0x27BF || cp in 0x2B00..0x2BFF || cp in 0x2300..0x23FF
+        if (!isEmoji) sb.appendCodePoint(cp)
+        i += Character.charCount(cp)
+    }
+    return sb.toString().trim()
 }

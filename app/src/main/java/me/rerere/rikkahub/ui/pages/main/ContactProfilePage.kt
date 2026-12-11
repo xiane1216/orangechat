@@ -61,9 +61,7 @@ import me.rerere.rikkahub.R
 import me.rerere.rikkahub.Screen
 import me.rerere.rikkahub.service.VoiceCallService
 import me.rerere.rikkahub.ui.components.nav.BackButton
-import me.rerere.rikkahub.ui.components.ui.CardGroup
 import me.rerere.rikkahub.ui.context.LocalNavController
-import me.rerere.rikkahub.ui.theme.CustomColors
 import me.rerere.rikkahub.utils.navigateToChatPage
 import org.koin.androidx.compose.koinViewModel
 import kotlin.uuid.Uuid
@@ -85,7 +83,7 @@ fun ContactProfilePage(id: String) {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(CustomColors.topBarColors.containerColor)
+            .background(WxColors.pageBackground)
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
             Row(
@@ -138,8 +136,8 @@ fun ContactProfilePage(id: String) {
                         SquareAvatar(
                             avatar = assistant.avatar,
                             name = displayName,
-                            size = 66.dp,
-                            corner = 12.dp,
+                            size = 60.dp,
+                            corner = 11.dp,
                         )
                         Spacer(Modifier.width(16.dp))
                         Column(modifier = Modifier.weight(1f)) {
@@ -173,8 +171,8 @@ fun ContactProfilePage(id: String) {
                 }
 
                 item("remark") {
-                    CardGroup(
-                        modifier = Modifier.padding(horizontal = 8.dp),
+                    WxCardGroup(
+                        modifier = Modifier.padding(horizontal = 6.dp),
                         title = { Text("备注") },
                     ) {
                         item(
@@ -205,8 +203,8 @@ fun ContactProfilePage(id: String) {
 
                 item("info") {
                     val aid = assistant.id.toString()
-                    CardGroup(
-                        modifier = Modifier.padding(horizontal = 8.dp),
+                    WxCardGroup(
+                        modifier = Modifier.padding(horizontal = 6.dp),
                         title = { Text("资料") },
                     ) {
                         item(
@@ -237,8 +235,8 @@ fun ContactProfilePage(id: String) {
                 }
 
                 item("block") {
-                    CardGroup(
-                        modifier = Modifier.padding(horizontal = 8.dp),
+                    WxCardGroup(
+                        modifier = Modifier.padding(horizontal = 6.dp),
                     ) {
                         item(
                             onClick = { vm.setContactBlocked(assistant.id, !assistant.contactBlocked) },
@@ -259,15 +257,14 @@ fun ContactProfilePage(id: String) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 8.dp, vertical = 8.dp)
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(MaterialTheme.colorScheme.surfaceBright)
+                            .padding(horizontal = 6.dp, vertical = 8.dp)
+                            .wxCard(WxColors.card, WxColors.cardBorder)
                             .clickable {
                                 vm.openChatWithAssistant(assistant.id) { chatId ->
                                     navigateToChatPage(navController, chatId)
                                 }
                             }
-                            .padding(vertical = 15.dp),
+                            .padding(vertical = 13.dp),
                         horizontalArrangement = Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -290,9 +287,8 @@ fun ContactProfilePage(id: String) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 8.dp)
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(MaterialTheme.colorScheme.surfaceBright)
+                            .padding(horizontal = 6.dp)
+                            .wxCard(WxColors.card, WxColors.cardBorder)
                             .clickable {
                                 vm.openVoiceCallWithAssistant(assistant.id) { chatId ->
                                     // 同一时刻只允许一路通话: 已有通话时回到那一路
@@ -300,7 +296,7 @@ fun ContactProfilePage(id: String) {
                                     navController.navigate(Screen.VoiceCall(activeId ?: chatId.toString()))
                                 }
                             }
-                            .padding(vertical = 15.dp),
+                            .padding(vertical = 13.dp),
                         horizontalArrangement = Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {

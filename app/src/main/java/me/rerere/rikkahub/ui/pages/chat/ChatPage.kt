@@ -74,7 +74,7 @@ import me.rerere.ai.core.MessageRole
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.Cancel01
 import me.rerere.hugeicons.stroke.LeftToRightListBullet
-import me.rerere.hugeicons.stroke.Menu03
+import me.rerere.hugeicons.stroke.ArrowLeft01
 import me.rerere.hugeicons.stroke.MessageAdd01
 import me.rerere.hugeicons.stroke.Voice
 import me.rerere.rikkahub.R
@@ -126,6 +126,11 @@ fun ChatPage(id: Uuid, text: String?, files: List<Uri>, nodeId: Uuid? = null, au
 
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val softwareKeyboardController = LocalSoftwareKeyboardController.current
+
+    // 系统返回：回到主界面会话列表（聊天页内部的返回处理在其后组成，优先级更高）
+    BackHandler(enabled = !drawerState.isOpen) {
+        navController.resetTo(Screen.Main)
+    }
 
     // Handle back press when drawer is open
     BackHandler(enabled = drawerState.isOpen) {
@@ -227,6 +232,8 @@ fun ChatPage(id: Uuid, text: String?, files: List<Uri>, nodeId: Uuid? = null, au
         else -> {
             ModalNavigationDrawer(
                 drawerState = drawerState,
+                // 抽屉不再作为入口：关闭滑动手势，左上角改为返回
+                gesturesEnabled = false,
                 drawerContent = {
                     ChatDrawerContent(
                         navController = navController,
@@ -307,6 +314,9 @@ private fun ChatPageContent(
                     previewMode = previewMode,
                     onNewChat = {
                         navigateToChatPage(navController)
+                    },
+                    onBack = {
+                        navController.resetTo(Screen.Main)
                     },
                     onClickMenu = {
                         previewMode = !previewMode
@@ -557,6 +567,7 @@ private fun TopBar(
     onNewChat: () -> Unit,
     onUpdateTitle: (String) -> Unit,
     onVoiceCall: () -> Unit,
+    onBack: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     val toaster = LocalToaster.current
@@ -567,14 +578,9 @@ private fun TopBar(
     TopAppBar(
         colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
         navigationIcon = {
-            if (!bigScreen) {
-                IconButton(
-                    onClick = {
-                        scope.launch { drawerState.open() }
-                    }
-                ) {
-                    Icon(HugeIcons.Menu03, "Messages")
-                }
+            // 微信式：左上角是返回，回到主界面的会话列表（不再打开侧边抽屉）
+            IconButton(onClick = onBack) {
+                Icon(HugeIcons.ArrowLeft01, stringResource(R.string.back))
             }
         },
         title = {

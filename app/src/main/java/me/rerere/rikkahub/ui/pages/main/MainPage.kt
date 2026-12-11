@@ -46,20 +46,19 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import me.rerere.hugeicons.HugeIcons
-import me.rerere.hugeicons.stroke.Compass01
-import me.rerere.hugeicons.stroke.Message02
-import me.rerere.hugeicons.stroke.UserCircle
-import me.rerere.hugeicons.stroke.UserMultiple
-import me.rerere.rikkahub.ui.theme.CustomColors
+import me.rerere.hugeicons.stroke.Comment02
+import me.rerere.hugeicons.stroke.Compass
+import me.rerere.hugeicons.stroke.User
+import me.rerere.hugeicons.stroke.UserList
 import org.koin.androidx.compose.koinViewModel
 
 private data class MainTab(val label: String, val icon: ImageVector)
 
 private val mainTabs = listOf(
-    MainTab("聊天", HugeIcons.Message02),
-    MainTab("联系人", HugeIcons.UserMultiple),
-    MainTab("发现", HugeIcons.Compass01),
-    MainTab("我", HugeIcons.UserCircle),
+    MainTab("聊天", HugeIcons.Comment02),
+    MainTab("联系人", HugeIcons.UserList),
+    MainTab("发现", HugeIcons.Compass),
+    MainTab("我", HugeIcons.User),
 )
 
 /**
@@ -79,8 +78,9 @@ fun MainPage() {
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val bottomSpace = navBottom + 90.dp
 
+    // 发现 / 我 用演示稿的页面底色，衬托分组卡片
     val background = if (selectedTab >= 2) {
-        CustomColors.topBarColors.containerColor
+        WxColors.pageBackground
     } else {
         MaterialTheme.colorScheme.background
     }
@@ -119,9 +119,9 @@ private fun FloatingTabBar(
             .fillMaxWidth()
             .height(62.dp),
         shape = RoundedCornerShape(22.dp),
-        color = MaterialTheme.colorScheme.surfaceBright.copy(alpha = 0.96f),
+        color = WxColors.card.copy(alpha = 0.97f),
         shadowElevation = 8.dp,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
+        border = BorderStroke(1.dp, WxColors.cardBorder),
     ) {
         Row(
             modifier = Modifier.fillMaxSize(),
@@ -171,7 +171,7 @@ private fun RowScope.TabItem(
                 imageVector = tab.icon,
                 contentDescription = tab.label,
                 tint = color,
-                modifier = Modifier.size(22.dp),
+                modifier = Modifier.size(20.dp),
             )
         }
         Spacer(Modifier.height(2.dp))

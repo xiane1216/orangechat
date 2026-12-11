@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
@@ -26,7 +25,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -63,7 +61,6 @@ import me.rerere.rikkahub.Screen
 import me.rerere.rikkahub.data.files.FilesManager
 import me.rerere.rikkahub.data.model.Avatar
 import me.rerere.rikkahub.data.model.PrivilegeCards
-import me.rerere.rikkahub.ui.components.ui.CardGroup
 import me.rerere.rikkahub.ui.components.ui.Greeting
 import me.rerere.rikkahub.ui.context.LocalNavController
 import org.koin.compose.koinInject
@@ -97,72 +94,70 @@ fun MainMeTab(vm: MainVM, bottomSpace: Dp) {
         }
     }
 
+    Column(modifier = Modifier.fillMaxSize()) {
+    MainTopBar(title = "我")
     LazyColumn(
         modifier = Modifier
-            .fillMaxSize()
-            .statusBarsPadding(),
-        contentPadding = PaddingValues(start = 8.dp, end = 8.dp, top = 12.dp, bottom = bottomSpace),
+            .fillMaxWidth()
+            .weight(1f),
+        contentPadding = PaddingValues(start = 8.dp, end = 8.dp, top = 4.dp, bottom = bottomSpace),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item("profile") {
-            Surface(
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 8.dp),
-                shape = RoundedCornerShape(20.dp),
-                color = MaterialTheme.colorScheme.surfaceBright,
+                    .padding(horizontal = 6.dp)
+                    .wxCard(WxColors.card, WxColors.cardBorder, corner = 18.dp)
+                    .padding(horizontal = 16.dp, vertical = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 22.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                SquareAvatar(
+                    avatar = settings.displaySetting.userAvatar,
+                    name = userName,
+                    size = 56.dp,
+                    corner = 10.dp,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable { imagePicker.launch("image/*") },
+                )
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(start = 14.dp),
                 ) {
-                    SquareAvatar(
-                        avatar = settings.displaySetting.userAvatar,
-                        name = userName,
-                        size = 64.dp,
-                        corner = 12.dp,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(12.dp))
-                            .clickable { imagePicker.launch("image/*") },
-                    )
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(start = 16.dp),
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                text = userName,
-                                style = MaterialTheme.typography.titleLarge,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f, fill = false),
-                            )
-                            IconButton(
-                                onClick = { editingName = settings.displaySetting.userNickname },
-                                modifier = Modifier.size(32.dp),
-                            ) {
-                                Icon(
-                                    imageVector = HugeIcons.PencilEdit01,
-                                    contentDescription = "编辑昵称",
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(16.dp),
-                                )
-                            }
-                        }
-                        Greeting(
-                            style = MaterialTheme.typography.bodySmall,
-                            modifier = Modifier.padding(top = 4.dp),
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = userName,
+                            style = MaterialTheme.typography.titleLarge,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false),
                         )
+                        IconButton(
+                            onClick = { editingName = settings.displaySetting.userNickname },
+                            modifier = Modifier.size(28.dp),
+                        ) {
+                            Icon(
+                                imageVector = HugeIcons.PencilEdit01,
+                                contentDescription = "编辑昵称",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(15.dp),
+                            )
+                        }
                     }
+                    Greeting(
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(top = 2.dp),
+                    )
                 }
             }
         }
 
         item("companion") {
-            CardGroup(
-                modifier = Modifier.padding(horizontal = 8.dp),
+            WxCardGroup(
+                modifier = Modifier.padding(horizontal = 6.dp),
                 title = { Text("陪伴") },
             ) {
                 item(
@@ -220,8 +215,8 @@ fun MainMeTab(vm: MainVM, bottomSpace: Dp) {
         }
 
         item("tools") {
-            CardGroup(
-                modifier = Modifier.padding(horizontal = 8.dp),
+            WxCardGroup(
+                modifier = Modifier.padding(horizontal = 6.dp),
                 title = { Text("常用工具") },
             ) {
                 item(
@@ -243,8 +238,8 @@ fun MainMeTab(vm: MainVM, bottomSpace: Dp) {
         }
 
         item("gadgets") {
-            CardGroup(
-                modifier = Modifier.padding(horizontal = 8.dp),
+            WxCardGroup(
+                modifier = Modifier.padding(horizontal = 6.dp),
                 title = { Text("小工具") },
             ) {
                 item(
@@ -266,6 +261,7 @@ fun MainMeTab(vm: MainVM, bottomSpace: Dp) {
         }
     }
 
+    }
     editingName?.let { current ->
         var value by remember { mutableStateOf(current) }
         AlertDialog(

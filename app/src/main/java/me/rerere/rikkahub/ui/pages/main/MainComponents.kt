@@ -6,15 +6,30 @@
 
 package me.rerere.rikkahub.ui.pages.main
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -29,6 +44,8 @@ import coil3.compose.AsyncImage
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.model.Assistant
 import me.rerere.rikkahub.data.model.Avatar
+import me.rerere.rikkahub.ui.components.ui.CardGroupScope
+import me.rerere.rikkahub.ui.theme.LocalDarkMode
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -52,14 +69,14 @@ fun TintedIcon(
     icon: ImageVector,
     tint: Color,
     modifier: Modifier = Modifier,
-    boxSize: Dp = 34.dp,
-    iconSize: Dp = 19.dp,
+    boxSize: Dp = 30.dp,
+    iconSize: Dp = 17.dp,
 ) {
     Box(
         modifier = modifier
             .size(boxSize)
-            .clip(RoundedCornerShape(10.dp))
-            .background(tint.copy(alpha = 0.18f)),
+            .clip(RoundedCornerShape(boxSize * 0.3f))
+            .background(tint.copy(alpha = 0.16f)),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
@@ -68,6 +85,113 @@ fun TintedIcon(
             tint = tint,
             modifier = Modifier.size(iconSize),
         )
+    }
+}
+
+/** 演示稿配色（深色 / 浅色）：页面底色、分组卡片、卡片描边、分隔线 */
+object WxColors {
+    val pageBackground: Color
+        @Composable get() = if (LocalDarkMode.current) Color(0xFF0C0C0C) else Color(0xFFF5F5F5)
+
+    val card: Color
+        @Composable get() = if (LocalDarkMode.current) Color(0xFF161616) else Color(0xFFFFFFFF)
+
+    val cardBorder: Color
+        @Composable get() = if (LocalDarkMode.current) Color(0xFF1D1D1D) else Color(0xFFECECEC)
+
+    val divider: Color
+        @Composable get() = if (LocalDarkMode.current) Color(0xFF222222) else Color(0xFFF0F0F0)
+}
+
+private val WxRowPaddingH = 14.dp
+private val WxIconBox = 30.dp
+private val WxIconGap = 14.dp
+
+/** 卡片容器：一张圆角卡片 + 细描边（演示稿 .grp / .mecard） */
+fun Modifier.wxCard(color: Color, border: Color, corner: Dp = 16.dp): Modifier = this
+    .clip(RoundedCornerShape(corner))
+    .background(color)
+    .border(BorderStroke(1.dp, border), RoundedCornerShape(corner))
+
+/**
+ * 微信式分组列表：整组一张圆角卡片，行间是从图标之后开始的细分隔线（演示稿 .grp/.cell）。
+ * 与 CardGroup 用法相同（item(...) 声明行），字号/颜色沿用 ListItem 的默认文字样式。
+ */
+@Composable
+fun WxCardGroup(
+    modifier: Modifier = Modifier,
+    title: (@Composable () -> Unit)? = null,
+    content: @Composable CardGroupScope.() -> Unit,
+) {
+    val scope = CardGroupScope()
+    scope.content()
+    val items = scope.items.toList()
+    val cardColor = WxColors.card
+    val borderColor = WxColors.cardBorder
+    val dividerColor = WxColors.divider
+
+    Column(modifier = modifier) {
+        if (title != null) {
+            CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.primary) {
+                ProvideTextStyle(MaterialTheme.typography.titleSmallEmphasized) {
+                    Box(modifier = Modifier.padding(start = 6.dp, top = 6.dp, bottom = 6.dp)) {
+                        title()
+                    }
+                }
+            }
+        }
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .wxCard(cardColor, borderColor)
+        ) {
+            items.forEachIndexed { index, item ->
+                if (index > 0) {
+                    val inset = if (item.leadingContent != null) WxRowPaddingH + WxIconBox + WxIconGap else WxRowPaddingH
+                    HorizontalDivider(
+                        modifier = Modifier.padding(start = inset),
+                        thickness = 0.6.dp,
+                        color = dividerColor,
+                    )
+                }
+                val onClick = item.onClick
+                Row(
+                    modifier = item.modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 50.dp)
+                        .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+                        .padding(horizontal = WxRowPaddingH, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    item.leadingContent?.let { leading ->
+                        leading()
+                        Spacer(Modifier.width(WxIconGap))
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        item.overlineContent?.let { overline ->
+                            CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurfaceVariant) {
+                                ProvideTextStyle(MaterialTheme.typography.labelSmall) { overline() }
+                            }
+                        }
+                        CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
+                            ProvideTextStyle(MaterialTheme.typography.bodyLarge) { item.headlineContent() }
+                        }
+                        item.supportingContent?.let { supporting ->
+                            Spacer(Modifier.height(2.dp))
+                            CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurfaceVariant) {
+                                ProvideTextStyle(MaterialTheme.typography.bodyMedium) { supporting() }
+                            }
+                        }
+                    }
+                    item.trailingContent?.let { trailing ->
+                        Spacer(Modifier.width(8.dp))
+                        CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurfaceVariant) {
+                            ProvideTextStyle(MaterialTheme.typography.labelSmall) { trailing() }
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 

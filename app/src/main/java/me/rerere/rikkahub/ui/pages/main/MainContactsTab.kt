@@ -77,8 +77,8 @@ fun MainContactsTab(vm: MainVM, bottomSpace: Dp) {
                     TintedIcon(
                         icon = HugeIcons.UserAdd01,
                         tint = SoftTint.Coral,
-                        boxSize = 42.dp,
-                        iconSize = 22.dp,
+                        boxSize = 40.dp,
+                        iconSize = 20.dp,
                     )
                     Spacer(Modifier.width(13.dp))
                     Text(
@@ -121,7 +121,7 @@ fun MainContactsTab(vm: MainVM, bottomSpace: Dp) {
                     SquareAvatar(
                         avatar = assistant.avatar,
                         name = displayName,
-                        size = 42.dp,
+                        size = 40.dp,
                         corner = 10.dp,
                     )
                     Spacer(Modifier.width(13.dp))

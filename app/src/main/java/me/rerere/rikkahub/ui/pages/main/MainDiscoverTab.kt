@@ -73,7 +73,6 @@ import me.rerere.rikkahub.R
 import me.rerere.rikkahub.Screen
 import me.rerere.rikkahub.data.datastore.isNotConfigured
 import me.rerere.rikkahub.data.files.FilesManager
-import me.rerere.rikkahub.ui.components.ui.CardGroup
 import me.rerere.rikkahub.ui.components.ui.Select
 import me.rerere.rikkahub.ui.components.ui.icons.DiscordIcon
 import me.rerere.rikkahub.ui.components.ui.icons.TencentQQIcon
@@ -165,8 +164,8 @@ fun MainDiscoverTab(bottomSpace: Dp, vm: SettingVM = koinViewModel()) {
                     ColorMode.LIGHT -> stringResource(R.string.setting_page_color_mode_light)
                     ColorMode.DARK -> stringResource(R.string.setting_page_color_mode_dark)
                 }
-                CardGroup(
-                    modifier = Modifier.padding(horizontal = 8.dp),
+                WxCardGroup(
+                    modifier = Modifier.padding(horizontal = 6.dp),
                     title = { Text("通用") },
                 ) {
                     item(
@@ -223,8 +222,8 @@ fun MainDiscoverTab(bottomSpace: Dp, vm: SettingVM = koinViewModel()) {
             }
 
             item("modelServices") {
-                CardGroup(
-                    modifier = Modifier.padding(horizontal = 8.dp),
+                WxCardGroup(
+                    modifier = Modifier.padding(horizontal = 6.dp),
                     title = { Text("模型与服务") },
                 ) {
                     item(
@@ -273,8 +272,8 @@ fun MainDiscoverTab(bottomSpace: Dp, vm: SettingVM = koinViewModel()) {
             }
 
             item("connections") {
-                CardGroup(
-                    modifier = Modifier.padding(horizontal = 8.dp),
+                WxCardGroup(
+                    modifier = Modifier.padding(horizontal = 6.dp),
                     title = { Text("连接") },
                 ) {
                     item(
@@ -308,8 +307,8 @@ fun MainDiscoverTab(bottomSpace: Dp, vm: SettingVM = koinViewModel()) {
                 val storageState by produceState(-1 to 0L) {
                     value = filesManager.countChatFiles()
                 }
-                CardGroup(
-                    modifier = Modifier.padding(horizontal = 8.dp),
+                WxCardGroup(
+                    modifier = Modifier.padding(horizontal = 6.dp),
                     title = { Text("数据") },
                 ) {
                     item(
@@ -344,8 +343,8 @@ fun MainDiscoverTab(bottomSpace: Dp, vm: SettingVM = koinViewModel()) {
                 val shareText = stringResource(R.string.setting_page_share_text)
                 val share = stringResource(R.string.setting_page_share)
                 val noShareApp = stringResource(R.string.setting_page_no_share_app)
-                CardGroup(
-                    modifier = Modifier.padding(horizontal = 8.dp),
+                WxCardGroup(
+                    modifier = Modifier.padding(horizontal = 6.dp),
                     title = { Text("关于") },
                 ) {
                     item(

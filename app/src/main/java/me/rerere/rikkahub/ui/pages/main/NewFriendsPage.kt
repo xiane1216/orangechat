@@ -37,7 +37,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import me.rerere.rikkahub.data.model.ContactFriendRequest
 import me.rerere.rikkahub.ui.components.nav.BackButton
-import me.rerere.rikkahub.ui.theme.CustomColors
 import org.koin.androidx.compose.koinViewModel
 
 /**
@@ -55,7 +54,7 @@ fun NewFriendsPage() {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(CustomColors.topBarColors.containerColor)
+            .background(WxColors.pageBackground)
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
             Row(
@@ -100,8 +99,7 @@ fun NewFriendsPage() {
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 8.dp)
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(MaterialTheme.colorScheme.surfaceBright)
+                            .wxCard(WxColors.card, WxColors.cardBorder)
                             .padding(horizontal = 12.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
