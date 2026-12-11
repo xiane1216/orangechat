@@ -6,6 +6,8 @@
 
 package me.rerere.rikkahub.ui.pages.main
 
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -64,12 +66,12 @@ fun NewFriendsPage() {
                     .padding(horizontal = 8.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                BackButton()
+                CompositionLocalProvider(LocalContentColor provides WxColors.t1) { BackButton() }
                 Spacer(Modifier.width(4.dp))
                 Text(
                     text = "新的朋友",
                     style = WxType.pageTitle,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    color = WxColors.t1,
                 )
             }
 
@@ -77,7 +79,7 @@ fun NewFriendsPage() {
                 Text(
                     text = "暂时没有新的好友申请",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = WxColors.t2,
                     textAlign = TextAlign.Center,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -114,14 +116,14 @@ fun NewFriendsPage() {
                             Text(
                                 text = displayName,
                                 style = WxType.rowTitle,
-                                color = MaterialTheme.colorScheme.onSurface,
+                                color = WxColors.t1,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
                             Text(
                                 text = request.reason,
                                 style = WxType.rowSubtitle,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = WxColors.t2,
                                 maxLines = 3,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.padding(top = 3.dp),
@@ -134,7 +136,7 @@ fun NewFriendsPage() {
                                     RequestButton(
                                         text = "拒绝",
                                         container = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                        content = MaterialTheme.colorScheme.onSurface,
+                                        content = WxColors.t1,
                                         onClick = { vm.respondFriendRequest(assistant.id, request.id, accept = false) },
                                     )
                                     RequestButton(
@@ -150,7 +152,7 @@ fun NewFriendsPage() {
                                 Text(
                                     text = if (request.status == ContactFriendRequest.STATUS_ACCEPTED) "已同意" else "已拒绝",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    color = WxColors.t2,
                                 )
                             }
                         }

@@ -24,18 +24,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -49,6 +45,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -60,7 +57,6 @@ import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.BubbleChatAdd
 import me.rerere.hugeicons.stroke.Delete01
 import me.rerere.hugeicons.stroke.Folder01
-import me.rerere.hugeicons.stroke.FolderAdd
 import me.rerere.hugeicons.stroke.Forward02
 import me.rerere.hugeicons.stroke.Pin
 import me.rerere.hugeicons.stroke.PinOff
@@ -79,12 +75,8 @@ fun MainChatsTab(vm: MainVM, bottomSpace: Dp) {
     val navController = LocalNavController.current
     val settings by vm.settings.collectAsStateWithLifecycle()
     val conversations = vm.conversations.collectAsLazyPagingItems()
-    val folderMode by vm.folderMode.collectAsStateWithLifecycle()
-    val folders by vm.folders.collectAsStateWithLifecycle()
-    val selectedFolderId by vm.selectedFolderId.collectAsStateWithLifecycle()
     val jobs by vm.conversationJobs.collectAsStateWithLifecycle(initialValue = emptyMap())
 
-    var showCreateFolder by remember { mutableStateOf(false) }
     var moveFolderTarget by remember { mutableStateOf<Conversation?>(null) }
     var moveAssistantTarget by remember { mutableStateOf<Conversation?>(null) }
     var deleteTarget by remember { mutableStateOf<Conversation?>(null) }
@@ -93,162 +85,66 @@ fun MainChatsTab(vm: MainVM, bottomSpace: Dp) {
         MainTopBar(
             title = "訊息",
             actions = {
-                IconButton(onClick = { navController.navigate(Screen.MessageSearch) }) {
-                    Icon(HugeIcons.Search01, contentDescription = "搜索", modifier = Modifier.size(22.dp))
-                }
-                IconButton(onClick = { navigateToChatPage(navController) }) {
-                    Icon(HugeIcons.BubbleChatAdd, contentDescription = "新聊天", modifier = Modifier.size(22.dp))
-                }
+                MainTopBarIcon(
+                    icon = HugeIcons.Search01,
+                    contentDescription = "搜索",
+                    onClick = { navController.navigate(Screen.MessageSearch) },
+                )
+                MainTopBarIcon(
+                    icon = HugeIcons.BubbleChatAdd,
+                    contentDescription = "新聊天",
+                    onClick = { navigateToChatPage(navController) },
+                )
             }
         )
 
-        // 全部 / 文件夹
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            FilterChip(
-                selected = !folderMode,
-                onClick = { vm.setFolderMode(false) },
-                label = { Text("全部", style = WxType.chip) },
-                modifier = Modifier.height(30.dp),
-            )
-            FilterChip(
-                selected = folderMode,
-                onClick = {
-                    vm.setFolderMode(true)
-                    if (selectedFolderId == null) {
-                        folders.firstOrNull()?.let { vm.selectFolder(it.id) }
-                    }
-                },
-                label = { Text("文件夹", style = WxType.chip) },
-                leadingIcon = {
-                    Icon(HugeIcons.Folder01, contentDescription = null, modifier = Modifier.size(15.dp))
-                },
-                modifier = Modifier.height(30.dp),
-            )
-        }
-
-        if (folderMode) {
-            LazyRow(
-                modifier = Modifier.fillMaxWidth(),
-                contentPadding = PaddingValues(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                items(folders, key = { it.id.toString() }) { folder ->
-                    FilterChip(
-                        selected = folder.id == selectedFolderId,
-                        onClick = { vm.selectFolder(folder.id) },
-                        label = { Text(folder.name, style = WxType.chip) },
-                        modifier = Modifier.height(30.dp),
-                    )
-                }
-                item("create_folder") {
-                    FilterChip(
-                        selected = false,
-                        onClick = { showCreateFolder = true },
-                        label = { Text("新建", style = WxType.chip) },
-                        leadingIcon = {
-                            Icon(HugeIcons.FolderAdd, contentDescription = null, modifier = Modifier.size(15.dp))
-                        },
-                        modifier = Modifier.height(30.dp),
-                    )
-                }
-            }
-        }
-
-        val showFolderEmptyHint = folderMode && selectedFolderId == null
+        // 全部 / 文件夹 筛选已去掉：列表始终显示全部会话（置顶在前）；长按菜单仍可「移到文件夹」
         LazyColumn(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f),
-            contentPadding = PaddingValues(top = 4.dp, bottom = bottomSpace),
+            contentPadding = PaddingValues(bottom = bottomSpace),
         ) {
-            if (showFolderEmptyHint) {
-                item("folder_hint") {
+            if (conversations.itemCount == 0) {
+                item("empty") {
                     Text(
-                        text = if (folders.isEmpty()) "当前助手还没有文件夹，点「新建」创建一个" else "选择一个文件夹查看对话",
+                        text = stringResource(R.string.chat_page_no_conversations),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(horizontal = 20.dp, vertical = 24.dp),
                     )
                 }
-            } else {
-                if (conversations.itemCount == 0) {
-                    item("empty") {
-                        Text(
-                            text = stringResource(R.string.chat_page_no_conversations),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 24.dp),
-                        )
-                    }
+            }
+            items(
+                count = conversations.itemCount,
+                key = conversations.itemKey { it.id.toString() },
+            ) { index ->
+                val conversation = conversations[index] ?: return@items
+                val assistant = settings.getAssistantById(conversation.assistantId)
+                val updateAtMillis = conversation.updateAt.toEpochMilli()
+                val preview by produceState(
+                    initialValue = vm.cachedPreview(conversation.id) ?: "",
+                    conversation.id,
+                    updateAtMillis,
+                ) {
+                    value = vm.lastMessagePreview(conversation.id, updateAtMillis)
                 }
-                items(
-                    count = conversations.itemCount,
-                    key = conversations.itemKey { it.id.toString() },
-                ) { index ->
-                    val conversation = conversations[index] ?: return@items
-                    val assistant = settings.getAssistantById(conversation.assistantId)
-                    val updateAtMillis = conversation.updateAt.toEpochMilli()
-                    val preview by produceState(
-                        initialValue = vm.cachedPreview(conversation.id) ?: "",
-                        conversation.id,
-                        updateAtMillis,
-                    ) {
-                        value = vm.lastMessagePreview(conversation.id, updateAtMillis)
-                    }
-                    ConversationRow(
-                        conversation = conversation,
-                        preview = preview,
-                        avatar = assistant?.avatar ?: Avatar.Dummy,
-                        assistantName = assistant?.contactDisplayName()
-                            ?: stringResource(R.string.assistant_page_default_assistant),
-                        loading = jobs.containsKey(conversation.id),
-                        onClick = { navigateToChatPage(navController, conversation.id) },
-                        onPin = { vm.togglePin(conversation) },
-                        onRegenerateTitle = { vm.regenerateTitle(conversation) },
-                        onMoveToFolder = { moveFolderTarget = conversation },
-                        onMoveToAssistant = { moveAssistantTarget = conversation },
-                        onDelete = { deleteTarget = conversation },
-                    )
-                }
+                ConversationRow(
+                    conversation = conversation,
+                    preview = preview,
+                    avatar = assistant?.avatar ?: Avatar.Dummy,
+                    assistantName = assistant?.contactDisplayName()
+                        ?: stringResource(R.string.assistant_page_default_assistant),
+                    loading = jobs.containsKey(conversation.id),
+                    onClick = { navigateToChatPage(navController, conversation.id) },
+                    onPin = { vm.togglePin(conversation) },
+                    onRegenerateTitle = { vm.regenerateTitle(conversation) },
+                    onMoveToFolder = { moveFolderTarget = conversation },
+                    onMoveToAssistant = { moveAssistantTarget = conversation },
+                    onDelete = { deleteTarget = conversation },
+                )
             }
         }
-    }
-
-    // 新建文件夹
-    if (showCreateFolder) {
-        var name by remember { mutableStateOf("") }
-        AlertDialog(
-            onDismissRequest = { showCreateFolder = false },
-            title = { Text("新建文件夹") },
-            text = {
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        vm.createFolder(name)
-                        showCreateFolder = false
-                    },
-                    enabled = name.isNotBlank(),
-                ) { Text(stringResource(R.string.chat_page_save)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { showCreateFolder = false }) {
-                    Text(stringResource(R.string.chat_page_cancel))
-                }
-            },
-        )
     }
 
     // 移动到文件夹（文件夹属于该对话所在助手）
@@ -404,8 +300,8 @@ private fun ConversationRow(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(
-                    if (conversation.isPinned) MaterialTheme.colorScheme.surfaceContainerLow
-                    else MaterialTheme.colorScheme.surface.copy(alpha = 0f)
+                    if (conversation.isPinned) WxColors.card
+                    else WxColors.card.copy(alpha = 0f)
                 )
                 .combinedClickable(
                     interactionSource = remember { MutableInteractionSource() },
@@ -416,13 +312,17 @@ private fun ConversationRow(
                 .padding(start = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            SquareAvatar(avatar = avatar, name = assistantName, size = 40.dp, corner = 8.dp)
+            SquareAvatar(avatar = avatar, name = assistantName, size = 42.dp, corner = 8.dp)
             Spacer(Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                // 行高保持原来的 65dp（原：上下 11 + 标题 24 + 3 + 副标题 16），文字缩小后垂直居中
+            // 演示稿 .crow/.cbody：行高 72，文字块垂直居中，标题与预览间距 5，分隔线从文字起点开始
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(72.dp),
+            ) {
                 Column(
                     modifier = Modifier
-                        .height(65.dp)
+                        .fillMaxSize()
                         .padding(end = 16.dp),
                     verticalArrangement = Arrangement.Center,
                 ) {
@@ -430,11 +330,12 @@ private fun ConversationRow(
                         Text(
                             text = title,
                             style = MaterialTheme.typography.bodyLarge.copy(
-                                fontSize = 15.5.sp,
-                                lineHeight = 21.sp,
+                                fontSize = 15.sp,
+                                lineHeight = 20.sp,
+                                fontWeight = FontWeight.Normal,
                                 letterSpacing = 0.sp,
                             ),
-                            color = MaterialTheme.colorScheme.onSurface,
+                            color = WxColors.t1,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f),
@@ -442,21 +343,26 @@ private fun ConversationRow(
                         Spacer(Modifier.width(8.dp))
                         Text(
                             text = formatChatTime(conversation.updateAt),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontSize = 11.sp,
+                                lineHeight = 14.sp,
+                                letterSpacing = 0.sp,
+                            ),
+                            color = WxColors.t3,
                         )
                     }
                     Row(
-                        modifier = Modifier.padding(top = 3.dp),
+                        modifier = Modifier.padding(top = 5.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
                             text = preview,
                             style = MaterialTheme.typography.bodySmall.copy(
-                                fontSize = 13.sp,
-                                lineHeight = 18.sp,
+                                fontSize = 12.5.sp,
+                                lineHeight = 17.sp,
+                                letterSpacing = 0.sp,
                             ),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = WxColors.t2,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f),
@@ -474,7 +380,7 @@ private fun ConversationRow(
                             Icon(
                                 imageVector = HugeIcons.Pin,
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                tint = WxColors.t3,
                                 modifier = Modifier
                                     .padding(start = 6.dp)
                                     .size(12.dp),
@@ -483,7 +389,9 @@ private fun ConversationRow(
                     }
                 }
                 HorizontalDivider(
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
+                    modifier = Modifier.align(Alignment.BottomStart),
+                    thickness = 0.5.dp,
+                    color = WxColors.divider,
                 )
             }
         }

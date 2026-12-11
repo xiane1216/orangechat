@@ -28,12 +28,15 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
@@ -119,23 +122,22 @@ fun MainPage() {
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val bottomSpace = navBottom + 90.dp
 
-    // 发现 / 我 用演示稿的页面底色，衬托分组卡片
-    val background = if (selectedTab >= 2) {
-        WxColors.pageBackground
-    } else {
-        MaterialTheme.colorScheme.background
-    }
+    // 四个 tab 统一用演示稿的页面底色（深 #0C0C0C / 浅 #F5F5F5），不再用主题背景
+    val background = WxColors.pageBackground
 
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(background)
     ) {
-        when (selectedTab) {
-            0 -> MainChatsTab(vm = vm, bottomSpace = bottomSpace)
-            1 -> MainContactsTab(vm = vm, bottomSpace = bottomSpace)
-            2 -> MainDiscoverTab(bottomSpace = bottomSpace)
-            else -> MainMeTab(vm = vm, bottomSpace = bottomSpace)
+        // 根部是普通 Box，没有 Surface 提供内容色；显式给主文字色，避免未指定 tint 的图标在深色下变黑
+        CompositionLocalProvider(LocalContentColor provides WxColors.t1) {
+            when (selectedTab) {
+                0 -> MainChatsTab(vm = vm, bottomSpace = bottomSpace)
+                1 -> MainContactsTab(vm = vm, bottomSpace = bottomSpace)
+                2 -> MainDiscoverTab(bottomSpace = bottomSpace)
+                else -> MainMeTab(vm = vm, bottomSpace = bottomSpace)
+            }
         }
 
         FloatingTabBar(
@@ -158,9 +160,9 @@ private fun FloatingTabBar(
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .height(62.dp),
-        shape = RoundedCornerShape(22.dp),
-        color = WxColors.card.copy(alpha = 0.97f),
+            .height(60.dp),
+        shape = RoundedCornerShape(30.dp),
+        color = WxColors.navBackground,
         shadowElevation = 8.dp,
         border = BorderStroke(1.dp, WxColors.cardBorder),
     ) {
@@ -185,7 +187,8 @@ private fun RowScope.TabItem(
     selected: Boolean,
     onClick: () -> Unit,
 ) {
-    val color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+    // 演示稿 .ni / .ni.on：选中为主文字色，未选中为次文字色，不加底色
+    val color = if (selected) WxColors.t1 else WxColors.t2
     Column(
         modifier = Modifier
             .weight(1f)
@@ -198,24 +201,13 @@ private fun RowScope.TabItem(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Box(
-            modifier = Modifier
-                .size(width = 46.dp, height = 28.dp)
-                .clip(RoundedCornerShape(14.dp))
-                .background(
-                    if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
-                    else MaterialTheme.colorScheme.primary.copy(alpha = 0f)
-                ),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = tab.icon,
-                contentDescription = tab.label,
-                tint = color,
-                modifier = Modifier.size(20.dp),
-            )
-        }
-        Spacer(Modifier.height(2.dp))
+        Icon(
+            imageVector = tab.icon,
+            contentDescription = tab.label,
+            tint = color,
+            modifier = Modifier.size(21.dp),
+        )
+        Spacer(Modifier.height(3.dp))
         Text(
             text = tab.label,
             style = WxType.navLabel,
@@ -224,7 +216,11 @@ private fun RowScope.TabItem(
     }
 }
 
-/** 主界面各 tab 的顶栏：标题居中，右侧操作按钮 */
+/**
+ * 主界面各 tab 的顶栏：高 52，标题居中 16sp，右侧操作按钮。
+ * 主界面根部是普通 Box（没有 Surface / Scaffold），LocalContentColor 仍是默认黑色，
+ * 所以这里显式提供主文字色，否则深色模式下右上角图标是黑色，看不见。
+ */
 @Composable
 fun MainTopBar(
     title: String,
@@ -234,22 +230,43 @@ fun MainTopBar(
         modifier = Modifier
             .fillMaxWidth()
             .statusBarsPadding()
-            .height(54.dp)
+            .height(52.dp)
     ) {
         Text(
             text = title,
             style = WxType.pageTitle,
-            color = MaterialTheme.colorScheme.onSurface,
+            color = WxColors.t1,
             modifier = Modifier.align(Alignment.Center),
         )
-        Row(
-            modifier = Modifier
-                .align(Alignment.CenterEnd)
-                .padding(end = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            content = actions,
-        )
+        CompositionLocalProvider(LocalContentColor provides WxColors.t1) {
+            Row(
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .padding(end = 14.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                content = actions,
+            )
+        }
     }
+}
+
+/** 顶栏右侧小图标按钮：图标 20dp，主文字色，无圆形水波占位（间距由顶栏控制） */
+@Composable
+fun MainTopBarIcon(
+    icon: ImageVector,
+    contentDescription: String,
+    onClick: () -> Unit,
+) {
+    Icon(
+        imageVector = icon,
+        contentDescription = contentDescription,
+        tint = WxColors.t1,
+        modifier = Modifier
+            .clip(CircleShape)
+            .clickable(onClick = onClick)
+            .size(20.dp),
+    )
 }
 
 /** 列表底部留白，避开悬浮导航栏 */

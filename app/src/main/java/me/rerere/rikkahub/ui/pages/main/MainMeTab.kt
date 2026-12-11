@@ -100,7 +100,7 @@ fun MainMeTab(vm: MainVM, bottomSpace: Dp) {
         modifier = Modifier
             .fillMaxWidth()
             .weight(1f),
-        contentPadding = PaddingValues(start = 8.dp, end = 8.dp, top = 4.dp, bottom = bottomSpace),
+        contentPadding = PaddingValues(start = 8.dp, end = 8.dp, top = 6.dp, bottom = bottomSpace),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item("profile") {
@@ -108,8 +108,8 @@ fun MainMeTab(vm: MainVM, bottomSpace: Dp) {
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 6.dp)
-                    .wxCard(WxColors.card, WxColors.cardBorder, corner = 18.dp)
-                    .padding(horizontal = 14.dp, vertical = 13.dp),
+                    .wxCard(WxColors.card, WxColors.cardBorder, corner = 16.dp)
+                    .padding(16.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 SquareAvatar(
@@ -124,13 +124,13 @@ fun MainMeTab(vm: MainVM, bottomSpace: Dp) {
                 Column(
                     modifier = Modifier
                         .weight(1f)
-                        .padding(start = 12.dp),
+                        .padding(start = 14.dp),
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             text = userName,
                             style = WxType.profileName,
-                            color = MaterialTheme.colorScheme.onSurface,
+                            color = WxColors.t1,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f, fill = false),
@@ -142,14 +142,14 @@ fun MainMeTab(vm: MainVM, bottomSpace: Dp) {
                             Icon(
                                 imageVector = HugeIcons.PencilEdit01,
                                 contentDescription = "编辑昵称",
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                tint = WxColors.t2,
                                 modifier = Modifier.size(14.dp),
                             )
                         }
                     }
                     Greeting(
-                        style = WxType.greeting,
-                        modifier = Modifier.padding(top = 1.dp),
+                        style = WxType.greeting.copy(color = WxColors.t2),
+                        modifier = Modifier.padding(top = 4.dp),
                     )
                 }
             }

@@ -6,6 +6,8 @@
 
 package me.rerere.rikkahub.ui.pages.main
 
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -94,7 +96,7 @@ fun ContactProfilePage(id: String) {
                     .padding(horizontal = 8.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                BackButton()
+                CompositionLocalProvider(LocalContentColor provides WxColors.t1) { BackButton() }
                 Spacer(Modifier.weight(1f))
                 if (assistant != null) {
                     IconButton(onClick = {
@@ -103,7 +105,7 @@ fun ContactProfilePage(id: String) {
                         Icon(
                             imageVector = HugeIcons.Star,
                             contentDescription = "星标",
-                            tint = if (assistant.contactStarred) SoftTint.Gold else MaterialTheme.colorScheme.onSurfaceVariant,
+                            tint = if (assistant.contactStarred) SoftTint.Gold else WxColors.t2,
                         )
                     }
                 }
@@ -113,7 +115,7 @@ fun ContactProfilePage(id: String) {
                 Text(
                     text = "找不到这个联系人",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = WxColors.t2,
                     modifier = Modifier.padding(24.dp),
                 )
                 return@Column
@@ -146,7 +148,7 @@ fun ContactProfilePage(id: String) {
                                 Text(
                                     text = displayName,
                                     style = WxType.profileName,
-                                    color = MaterialTheme.colorScheme.onSurface,
+                                    color = WxColors.t1,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.weight(1f, fill = false),
@@ -158,7 +160,7 @@ fun ContactProfilePage(id: String) {
                                     Icon(
                                         imageVector = HugeIcons.PencilEdit01,
                                         contentDescription = "编辑备注名",
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        tint = WxColors.t2,
                                         modifier = Modifier.size(16.dp),
                                     )
                                 }
@@ -184,17 +186,13 @@ fun ContactProfilePage(id: String) {
                                     Text(
                                         text = displayName,
                                         style = WxType.trailing,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        color = WxColors.t2,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                         modifier = Modifier.widthIn(max = 140.dp),
                                     )
-                                    Icon(
-                                        imageVector = HugeIcons.ArrowRight01,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.size(16.dp),
-                                    )
+                                    Spacer(Modifier.width(4.dp))
+                                    WxChevron()
                                 }
                             },
                             headlineContent = { Text("备注名") },
@@ -363,7 +361,7 @@ private fun ProfileLine(label: String, value: String) {
     Text(
         text = "$label：${value.ifBlank { "未设置" }}",
         style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp),
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        color = WxColors.t2,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
         modifier = Modifier.padding(top = 3.dp),
@@ -372,10 +370,5 @@ private fun ProfileLine(label: String, value: String) {
 
 @Composable
 private fun ArrowIcon() {
-    Icon(
-        imageVector = HugeIcons.ArrowRight01,
-        contentDescription = null,
-        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.size(16.dp),
-    )
+    WxChevron()
 }

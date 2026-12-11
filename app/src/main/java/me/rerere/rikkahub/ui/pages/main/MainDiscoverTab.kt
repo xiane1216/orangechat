@@ -126,7 +126,7 @@ fun MainDiscoverTab(bottomSpace: Dp, vm: SettingVM = koinViewModel()) {
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f),
-            contentPadding = PaddingValues(start = 8.dp, end = 8.dp, top = 4.dp, bottom = bottomSpace),
+            contentPadding = PaddingValues(start = 8.dp, end = 8.dp, top = 0.dp, bottom = bottomSpace),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (settings.isNotConfigured()) {
@@ -167,6 +167,7 @@ fun MainDiscoverTab(bottomSpace: Dp, vm: SettingVM = koinViewModel()) {
                 WxCardGroup(
                     modifier = Modifier.padding(horizontal = 6.dp),
                     title = { Text("通用") },
+                    headerTop = 6.dp,
                 ) {
                     item(
                         leadingContent = { TintedIcon(HugeIcons.Sun01, SoftTint.Gold) },

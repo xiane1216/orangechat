@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -56,23 +57,26 @@ fun MainContactsTab(vm: MainVM, bottomSpace: Dp) {
         MainTopBar(
             title = "联系人",
             actions = {
-                IconButton(onClick = { navController.navigate(Screen.Assistant) }) {
-                    Icon(HugeIcons.UserAdd01, contentDescription = "管理助手", modifier = Modifier.size(22.dp))
-                }
+                MainTopBarIcon(
+                    icon = HugeIcons.UserAdd01,
+                    contentDescription = "管理助手",
+                    onClick = { navController.navigate(Screen.Assistant) },
+                )
             }
         )
         LazyColumn(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f),
-            contentPadding = PaddingValues(top = 4.dp, bottom = bottomSpace),
+            contentPadding = PaddingValues(bottom = bottomSpace),
         ) {
             item("new_friends") {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .height(56.dp)
                         .clickable { navController.navigate(Screen.NewFriends) }
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                        .padding(horizontal = 16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     TintedIcon(
@@ -81,11 +85,11 @@ fun MainContactsTab(vm: MainVM, bottomSpace: Dp) {
                         boxSize = 38.dp,
                         iconSize = 19.dp,
                     )
-                    Spacer(Modifier.width(13.dp))
+                    Spacer(Modifier.width(12.dp))
                     Text(
                         text = "新的朋友",
                         style = WxType.rowTitle,
-                        color = MaterialTheme.colorScheme.onSurface,
+                        color = WxColors.t1,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
@@ -116,20 +120,21 @@ fun MainContactsTab(vm: MainVM, bottomSpace: Dp) {
                         .clickable {
                             navController.navigate(Screen.ContactProfile(assistant.id.toString()))
                         }
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                        .height(56.dp)
+                        .padding(horizontal = 16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     SquareAvatar(
                         avatar = assistant.avatar,
                         name = displayName,
                         size = 38.dp,
-                        corner = 9.dp,
+                        corner = 8.dp,
                     )
-                    Spacer(Modifier.width(13.dp))
+                    Spacer(Modifier.width(12.dp))
                     Text(
                         text = displayName,
                         style = WxType.rowTitle,
-                        color = MaterialTheme.colorScheme.onSurface,
+                        color = WxColors.t1,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
@@ -140,7 +145,7 @@ fun MainContactsTab(vm: MainVM, bottomSpace: Dp) {
                 Text(
                     text = "${contacts.size} 位联系人",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = WxColors.t2,
                     textAlign = TextAlign.Center,
                     modifier = Modifier
                         .fillMaxWidth()
