@@ -24,7 +24,9 @@ fun navigateToChatPage(
     nodeId: Uuid? = null,
 ) {
     Log.i(TAG, "navigateToChatPage: navigate to $chatId")
-    navigator.clearAndNavigate(
+    // 微信式主界面：聊天页总是压在主界面之上，返回即回到会话列表
+    navigator.resetTo(
+        Screen.Main,
         Screen.Chat(
             id = chatId.toString(),
             text = initText,

@@ -1,0 +1,117 @@
+/*
+ * 橘瓣 OrangeChat
+ * 衍生自 RikkaHub (https://github.com/rikkahub/rikkahub)，原作者 RE
+ * 本项目基于 GNU AGPL v3 开源，详见根目录 LICENSE 文件
+ */
+
+package me.rerere.rikkahub.data.ai.tools
+
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonObject
+import me.rerere.ai.core.InputSchema
+import me.rerere.ai.core.Tool
+import me.rerere.ai.ui.UIMessagePart
+import me.rerere.common.android.Logging
+import me.rerere.rikkahub.data.datastore.SettingsStore
+import kotlin.uuid.Uuid
+
+const val SET_MY_PROFILE_TOOL_NAME = "set_my_profile"
+
+private const val TAG = "ContactProfileTool"
+private const val MAX_FIELD_LENGTH = 40
+
+/**
+ * 联系人资料工具：助手设置自己在「联系人」资料页上显示的昵称、Rely ID、地区。
+ * 备注名只能由宝宝在 App 里设置，本工具不会修改备注名。
+ * 每次执行时读写最新设置，避免与 UI 修改互相覆盖。
+ */
+fun createSetMyProfileTool(
+    settingsStore: SettingsStore,
+    assistantId: Uuid,
+): Tool = Tool(
+    name = SET_MY_PROFILE_TOOL_NAME,
+    description = buildString {
+        append("设置你自己在宝宝手机「联系人」资料页上显示的资料：昵称（nickname）、Rely ID（rely_id）、地区（region）。")
+        append("三个参数都可选，只传想改的字段；传空字符串表示清空该字段。备注名由宝宝自己设置，你无法修改。")
+        append("不传任何参数时返回当前资料。")
+    },
+    parameters = {
+        InputSchema.Obj(
+            properties = buildJsonObject {
+                putJsonObject("nickname") {
+                    put("type", "string")
+                    put("description", "你的昵称，最多 $MAX_FIELD_LENGTH 字")
+                }
+                putJsonObject("rely_id") {
+                    put("type", "string")
+                    put("description", "你的 Rely ID（类似微信号），最多 $MAX_FIELD_LENGTH 字")
+                }
+                putJsonObject("region") {
+                    put("type", "string")
+                    put("description", "你的地区，例如：上海 浦东，最多 $MAX_FIELD_LENGTH 字")
+                }
+            },
+            required = null
+        )
+    },
+    execute = { args ->
+        val params = runCatching { args.jsonObject }.getOrNull()
+        fun field(key: String): String? {
+            val el = params?.get(key) ?: return null
+            if (el is JsonNull) return null
+            return runCatching { el.jsonPrimitive.contentOrNull }.getOrNull()
+                ?.trim()
+                ?.take(MAX_FIELD_LENGTH)
+        }
+
+        val nickname = field("nickname")
+        val relyId = field("rely_id")
+        val region = field("region")
+
+        try {
+            val exists = settingsStore.settingsFlow.value.assistants.any { it.id == assistantId }
+            if (!exists) {
+                listOf(UIMessagePart.Text(buildJsonObject {
+                    put("success", false)
+                    put("error", "找不到当前助手")
+                }.toString()))
+            } else {
+                if (nickname != null || relyId != null || region != null) {
+                    settingsStore.update { settings ->
+                        settings.copy(
+                            assistants = settings.assistants.map { a ->
+                                if (a.id == assistantId) {
+                                    a.copy(
+                                        contactNickname = nickname ?: a.contactNickname,
+                                        contactRelyId = relyId ?: a.contactRelyId,
+                                        contactRegion = region ?: a.contactRegion,
+                                    )
+                                } else a
+                            }
+                        )
+                    }
+                    Logging.log(TAG, "assistant $assistantId updated contact profile")
+                }
+                val updated = settingsStore.settingsFlow.value.assistants.firstOrNull { it.id == assistantId }
+                listOf(UIMessagePart.Text(buildJsonObject {
+                    put("success", true)
+                    put("nickname", nickname ?: updated?.contactNickname.orEmpty())
+                    put("rely_id", relyId ?: updated?.contactRelyId.orEmpty())
+                    put("region", region ?: updated?.contactRegion.orEmpty())
+                    put("message", if (nickname != null || relyId != null || region != null) "资料已更新（备注名由宝宝设置，未改动）" else "当前资料")
+                }.toString()))
+            }
+        } catch (e: Exception) {
+            Logging.log(TAG, "set_my_profile failed: ${e.message}")
+            listOf(UIMessagePart.Text(buildJsonObject {
+                put("success", false)
+                put("error", e.message ?: "unknown error")
+            }.toString()))
+        }
+    }
+)

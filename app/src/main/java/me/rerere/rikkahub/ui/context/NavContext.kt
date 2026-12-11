@@ -36,6 +36,12 @@ class Navigator(private val backStack: MutableList<NavKey>) {
         backStack.add(screen)
     }
 
+    /** 清空返回栈并依次压入给定页面（例如：主界面 + 聊天页） */
+    fun resetTo(vararg screens: Screen) {
+        backStack.clear()
+        backStack.addAll(screens.asList())
+    }
+
     fun popBackStack() {
         if (backStack.size > 1) backStack.removeLastOrNull()
     }

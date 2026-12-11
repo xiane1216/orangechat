@@ -57,6 +57,12 @@ data class Assistant(
     val splitBubbleByLine: Boolean = false,             // 按模型自己写的换行拆分成多个独立气泡
     val splitUserBubbleByLine: Boolean = false,         // 用户消息按换行拆分成多个独立气泡
     val allowRecallBubbles: Boolean = false,            // 允许 AI 撤回自己之前发过的气泡 (recall_bubbles 工具)
+    // ---- 联系人资料（微信式主界面）----
+    val contactRemark: String = "",                     // 备注名：只由用户设置，空 = 显示助手名
+    val contactNickname: String = "",                   // 昵称：助手通过 set_my_profile 工具自己设置
+    val contactRelyId: String = "",                     // Rely ID：助手通过 set_my_profile 工具自己设置
+    val contactRegion: String = "",                     // 地区：助手通过 set_my_profile 工具自己设置
+    val contactStarred: Boolean = false,                // 星标联系人
 )
  
 @Serializable

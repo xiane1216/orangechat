@@ -1024,6 +1024,8 @@ addAll(localTools.getTools(assistant.localTools, me.rerere.rikkahub.data.ai.tool
                     val recallSource = conversation.currentMessages
                     add(me.rerere.rikkahub.data.ai.tools.createRecallBubblesTool { recallSource })
                 }
+                // 联系人资料：助手设置自己的昵称 / Rely ID / 地区（聊天与心跳两处装配点同步插入）
+                add(me.rerere.rikkahub.data.ai.tools.createSetMyProfileTool(settingsStore, assistant.id))
                 // Plugin tools
                     addAll(pluginToolProvider.getTools())
                 },
@@ -1348,6 +1350,8 @@ addAll(localTools.getTools(assistant.localTools, me.rerere.rikkahub.data.ai.tool
                     val recallSource = conversation?.currentMessages ?: emptyList()
                     add(me.rerere.rikkahub.data.ai.tools.createRecallBubblesTool { recallSource })
                 }
+                // 联系人资料：助手设置自己的昵称 / Rely ID / 地区（聊天与心跳两处装配点同步插入）
+                add(me.rerere.rikkahub.data.ai.tools.createSetMyProfileTool(settingsStore, assistant.id))
                 // Plugin tools
                 addAll(pluginToolProvider.getTools())
             },
