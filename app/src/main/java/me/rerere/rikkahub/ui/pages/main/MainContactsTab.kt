@@ -6,7 +6,13 @@
 
 package me.rerere.rikkahub.ui.pages.main
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import me.rerere.rikkahub.data.model.ContactFriendRequest
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -41,6 +47,9 @@ fun MainContactsTab(vm: MainVM, bottomSpace: Dp) {
     val settings by vm.settings.collectAsStateWithLifecycle()
     // 星标联系人排在前面，其余保持助手原有顺序
     val contacts = settings.assistants.sortedByDescending { it.contactStarred }
+    val pendingRequests = settings.assistants.sumOf { a ->
+        a.contactRequests.count { it.status == ContactFriendRequest.STATUS_PENDING }
+    }
 
     Column(modifier = Modifier.fillMaxSize()) {
         MainTopBar(
@@ -57,6 +66,47 @@ fun MainContactsTab(vm: MainVM, bottomSpace: Dp) {
                 .weight(1f),
             contentPadding = PaddingValues(top = 4.dp, bottom = bottomSpace),
         ) {
+            item("new_friends") {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { navController.navigate(Screen.NewFriends) }
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    TintedIcon(
+                        icon = HugeIcons.UserAdd01,
+                        tint = SoftTint.Coral,
+                        boxSize = 42.dp,
+                        iconSize = 22.dp,
+                    )
+                    Spacer(Modifier.width(13.dp))
+                    Text(
+                        text = "新的朋友",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (pendingRequests > 0) {
+                        Box(
+                            modifier = Modifier
+                                .defaultMinSize(minWidth = 18.dp, minHeight = 18.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.error)
+                                .padding(horizontal = 5.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = if (pendingRequests > 99) "99+" else pendingRequests.toString(),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onError,
+                            )
+                        }
+                    }
+                }
+            }
             items(contacts, key = { it.id.toString() }) { assistant ->
                 val displayName = assistant.contactDisplayName()
                 Row(

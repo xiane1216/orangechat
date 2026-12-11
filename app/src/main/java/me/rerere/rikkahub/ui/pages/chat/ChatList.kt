@@ -6,6 +6,10 @@
 
 package me.rerere.rikkahub.ui.pages.chat
 
+import me.rerere.rikkahub.data.ai.tools.contactName
+import me.rerere.rikkahub.data.ai.tools.contactNoticeText
+import me.rerere.rikkahub.data.ai.tools.hasSentFriendRequest
+import me.rerere.rikkahub.data.ai.tools.isContactRejected
 import me.rerere.hugeicons.stroke.Message01
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.Tick01
@@ -479,6 +483,12 @@ private fun ChatListNormal(
                                 selectedKeys = selectedItems,
                                 enabled = selecting,
                             ) {
+                                // 拉黑期间他发的消息: 气泡旁红色感叹号 + 下方一行灰字
+                                val nodeRejected = node.currentMessage.isContactRejected()
+                                Column(modifier = Modifier.fillMaxWidth()) {
+                                androidx.compose.runtime.CompositionLocalProvider(
+                                    me.rerere.rikkahub.ui.components.message.LocalContactRejected provides nodeRejected
+                                ) {
                                 ChatMessage(
                                     node = node,
                                     model = node.currentMessage.modelId?.let { settings.findModelById(it) },
@@ -517,6 +527,14 @@ private fun ChatListNormal(
                                     onQuote = onQuote,
                                     lastMessage = isLastGroup && nodeIndex == groupNodes.lastIndex,
                                 )
+                                }
+                                if (nodeRejected) {
+                                    ContactRejectedLine()
+                                }
+                                if (node.currentMessage.hasSentFriendRequest()) {
+                                    RecallNoticeLine("· ${groupAssistant?.contactName() ?: "AI"} 发来了好友申请 ·")
+                                }
+                                }
                             }
                             }
                             }
@@ -1315,6 +1333,8 @@ private fun HarkNoticeBlock(text: String, display: me.rerere.rikkahub.data.datas
 // 不画成用户气泡 (消息本身留在历史里供 AI 读取, 上下文不受影响)
 private fun statusLineText(msg: me.rerere.ai.ui.UIMessage): String? {
     if (msg.role != MessageRole.USER) return null
+    // 拉黑 / 好友申请结果等系统提示: 消息文本是给 AI 的提醒, 界面只显示这一行
+    msg.contactNoticeText()?.let { return it }
     val text = msg.toText().trim()
     return when {
         text.startsWith("[监测提醒]") -> {
@@ -1422,6 +1442,18 @@ private fun RecallNoticeLine(text: String) {
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = 4.dp),
+    )
+}
+
+/** 被拒收小字: 在气泡下方, 与气泡左缘对齐; 字号字色与撤回小字一致, 跟随深浅色 */
+@Composable
+private fun ContactRejectedLine() {
+    Text(
+        text = "消息已发出，但被对方拒收了",
+        fontSize = 12.sp,
+        lineHeight = 18.sp,
+        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+        modifier = Modifier.padding(start = ChatBubbleAvatarSlot, top = 2.dp),
     )
 }
 

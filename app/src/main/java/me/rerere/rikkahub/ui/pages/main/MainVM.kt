@@ -163,4 +163,30 @@ class MainVM(
             onReady(latest ?: Uuid.random())
         }
     }
+
+    /**
+     * 与某个助手语音通话：切换为当前助手，用其最近一次对话（与「发消息」一致）；没有则新建一个会话。
+     */
+    fun openVoiceCallWithAssistant(assistantId: Uuid, onReady: (Uuid) -> Unit) {
+        viewModelScope.launch {
+            settingsStore.updateAssistant(assistantId)
+            val latest = runCatching {
+                conversationRepo.getConversationsOfAssistant(assistantId).first().firstOrNull()?.id
+            }.getOrNull()
+            val id = latest ?: Uuid.random().also { newId ->
+                runCatching { chatService.initializeConversation(newId) }
+            }
+            onReady(id)
+        }
+    }
+
+    /** 拉黑 / 移出黑名单 */
+    fun setContactBlocked(assistantId: Uuid, blocked: Boolean) {
+        chatService.setContactBlocked(assistantId, blocked)
+    }
+
+    /** 处理好友申请 */
+    fun respondFriendRequest(assistantId: Uuid, requestId: String, accept: Boolean) {
+        chatService.respondFriendRequest(assistantId, requestId, accept)
+    }
 }

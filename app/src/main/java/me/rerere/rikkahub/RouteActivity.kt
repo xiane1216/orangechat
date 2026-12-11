@@ -104,6 +104,7 @@ import me.rerere.rikkahub.ui.hooks.rememberCustomAsrState
 import me.rerere.rikkahub.ui.hooks.rememberCustomTtsState
 import me.rerere.rikkahub.ui.pages.assistant.AssistantPage
 import me.rerere.rikkahub.ui.pages.main.ContactProfilePage
+import me.rerere.rikkahub.ui.pages.main.NewFriendsPage
 import me.rerere.rikkahub.ui.pages.main.MainPage
 import me.rerere.rikkahub.ui.pages.assistant.detail.AssistantBasicPage
 import me.rerere.rikkahub.ui.pages.assistant.detail.AssistantDetailPage
@@ -462,6 +463,10 @@ class RouteActivity : ComponentActivity() {
 
                             entry<Screen.ContactProfile> { key ->
                                 ContactProfilePage(key.id)
+                            }
+
+                            entry<Screen.NewFriends> {
+                                NewFriendsPage()
                             }
 
                             entry<Screen.Chat>(
@@ -939,6 +944,9 @@ sealed interface Screen : NavKey {
 
     @Serializable
     data class ContactProfile(val id: String) : Screen
+
+    @Serializable
+    data object NewFriends : Screen
 
     @Serializable
     data class Chat(

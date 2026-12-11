@@ -30,6 +30,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -48,14 +49,17 @@ import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.ArrowRight01
 import me.rerere.hugeicons.stroke.Brain01
 import me.rerere.hugeicons.stroke.BubbleChat
+import me.rerere.hugeicons.stroke.Call02
 import me.rerere.hugeicons.stroke.Edit01
 import me.rerere.hugeicons.stroke.IdentityCard
 import me.rerere.hugeicons.stroke.PencilEdit01
 import me.rerere.hugeicons.stroke.QuillWrite01
 import me.rerere.hugeicons.stroke.Setting07
 import me.rerere.hugeicons.stroke.Star
+import me.rerere.hugeicons.stroke.UserBlock01
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.Screen
+import me.rerere.rikkahub.service.VoiceCallService
 import me.rerere.rikkahub.ui.components.nav.BackButton
 import me.rerere.rikkahub.ui.components.ui.CardGroup
 import me.rerere.rikkahub.ui.context.LocalNavController
@@ -232,6 +236,25 @@ fun ContactProfilePage(id: String) {
                     }
                 }
 
+                item("block") {
+                    CardGroup(
+                        modifier = Modifier.padding(horizontal = 8.dp),
+                    ) {
+                        item(
+                            onClick = { vm.setContactBlocked(assistant.id, !assistant.contactBlocked) },
+                            leadingContent = { TintedIcon(HugeIcons.UserBlock01, SoftTint.Coral) },
+                            trailingContent = {
+                                Switch(
+                                    checked = assistant.contactBlocked,
+                                    onCheckedChange = { vm.setContactBlocked(assistant.id, it) },
+                                )
+                            },
+                            supportingContent = { Text("他还能发，但消息会被拒收") },
+                            headlineContent = { Text("加入黑名单") },
+                        )
+                    }
+                }
+
                 item("send") {
                     Row(
                         modifier = Modifier
@@ -257,6 +280,39 @@ fun ContactProfilePage(id: String) {
                         Spacer(Modifier.width(8.dp))
                         Text(
                             text = "发消息",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                }
+
+                item("voice_call") {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 8.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(MaterialTheme.colorScheme.surfaceBright)
+                            .clickable {
+                                vm.openVoiceCallWithAssistant(assistant.id) { chatId ->
+                                    // 同一时刻只允许一路通话: 已有通话时回到那一路
+                                    val activeId = VoiceCallService.activeConversationId.value
+                                    navController.navigate(Screen.VoiceCall(activeId ?: chatId.toString()))
+                                }
+                            }
+                            .padding(vertical = 15.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            imageVector = HugeIcons.Call02,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(20.dp),
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = "语音通话",
                             style = MaterialTheme.typography.titleSmall,
                             color = MaterialTheme.colorScheme.primary,
                         )

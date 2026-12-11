@@ -81,6 +81,7 @@ import me.rerere.rikkahub.data.files.SkillManager
 import me.rerere.rikkahub.plugin.loader.PluginLoader
 import me.rerere.rikkahub.plugin.provider.PluginToolProvider
 import me.rerere.rikkahub.data.ai.transformers.Base64ImageToLocalFileTransformer
+import me.rerere.rikkahub.data.ai.transformers.ContactBlockReminderTransformer
 import me.rerere.rikkahub.data.ai.transformers.DocumentAsPromptTransformer
 import me.rerere.rikkahub.data.ai.transformers.OcrTransformer
 import me.rerere.rikkahub.data.ai.transformers.PlaceholderTransformer
@@ -109,6 +110,14 @@ import me.rerere.rikkahub.data.datastore.getCurrentAssistant
 import me.rerere.rikkahub.data.datastore.getCurrentChatModel
 import me.rerere.rikkahub.data.files.FilesManager
 import me.rerere.rikkahub.data.model.Conversation
+import me.rerere.rikkahub.data.model.ContactFriendRequest
+import me.rerere.rikkahub.data.ai.tools.buildContactNoticeMessage
+import me.rerere.rikkahub.data.ai.tools.contactName
+import me.rerere.rikkahub.data.ai.tools.contactRejects
+import me.rerere.rikkahub.data.ai.tools.contactUserName
+import me.rerere.rikkahub.data.ai.tools.createRequestUnblockTool
+import me.rerere.rikkahub.data.ai.tools.isContactRejected
+import me.rerere.rikkahub.data.ai.tools.markContactRejected
 import me.rerere.rikkahub.data.model.Assistant
 import me.rerere.rikkahub.data.model.AssistantMemory
 import me.rerere.rikkahub.data.model.AssistantAffectScope
@@ -148,6 +157,8 @@ enum class ChatErrorSolution {
 
 private val inputTransformers by lazy {
     listOf(
+        // 被拒收提醒放最前: 插入的提醒与普通 user 消息一样经过后续转换器, 结果只由历史决定
+        ContactBlockReminderTransformer,
         TimeReminderTransformer,
         PromptInjectionTransformer,
         PlaceholderTransformer,
@@ -1026,6 +1037,8 @@ addAll(localTools.getTools(assistant.localTools, me.rerere.rikkahub.data.ai.tool
                 }
                 // 联系人资料：助手设置自己的昵称 / Rely ID / 地区（聊天与心跳两处装配点同步插入）
                 add(me.rerere.rikkahub.data.ai.tools.createSetMyProfileTool(settingsStore, assistant.id))
+                // 拉黑后申请解除（始终注册，聊天与心跳两处装配点同步插入，保持前缀同构）
+                add(createRequestUnblockToolFor(assistant.id, conversationId))
                 // Plugin tools
                     addAll(pluginToolProvider.getTools())
                 },
@@ -1189,9 +1202,14 @@ addAll(localTools.getTools(assistant.localTools, me.rerere.rikkahub.data.ai.tool
                 if (externalMemoryConfigs.isNotEmpty()) {
                     val lastAssistantMessage = finalConversation.currentMessages.lastOrNull { it.role == MessageRole.ASSISTANT }
                     // 表情包 Image part 转成 "[表情包:标签]" 进记忆库, 不被丢弃
-                    val messageText = lastAssistantMessage?.let { aiMsg ->
+                    val messageText = (lastAssistantMessage?.let { aiMsg ->
                         runCatching { buildExternalMemoryText(aiMsg.parts) }.getOrElse { aiMsg.toText() }
-                    } ?: ""
+                    } ?: "").let { text ->
+                        // 拉黑期间的回复: 记忆库里标明被拒收
+                        if (text.isNotBlank() && lastAssistantMessage != null &&
+                            contactRejects(assistant.id, lastAssistantMessage)
+                        ) "（被拒收）$text" else text
+                    }
                     val assistantMessageCreatedAt = lastAssistantMessage?.let {
                         me.rerere.rikkahub.data.service.formatSupabaseTimestamp(it.createdAt)
                     }
@@ -1352,6 +1370,8 @@ addAll(localTools.getTools(assistant.localTools, me.rerere.rikkahub.data.ai.tool
                 }
                 // 联系人资料：助手设置自己的昵称 / Rely ID / 地区（聊天与心跳两处装配点同步插入）
                 add(me.rerere.rikkahub.data.ai.tools.createSetMyProfileTool(settingsStore, assistant.id))
+                // 拉黑后申请解除（始终注册，聊天与心跳两处装配点同步插入，保持前缀同构）
+                add(createRequestUnblockToolFor(assistant.id, conversationId))
                 // Plugin tools
                 addAll(pluginToolProvider.getTools())
             },
@@ -1757,6 +1777,216 @@ addAll(localTools.getTools(assistant.localTools, me.rerere.rikkahub.data.ai.tool
         )
     }
 
+    // ---- 联系人黑名单（拉黑 / 好友申请）----
+
+    /** 这条 assistant 消息是否落在该助手当前的拉黑期间（应被拒收） */
+    fun contactRejects(assistantId: Uuid, message: UIMessage): Boolean {
+        val assistant = settingsStore.settingsFlow.value.getAssistantById(assistantId) ?: return false
+        return assistant.contactRejects(message)
+    }
+
+    private fun markContactRejected(conversation: Conversation): Conversation {
+        val assistant = settingsStore.settingsFlow.value.getAssistantById(conversation.assistantId)
+            ?: return conversation
+        if (!assistant.contactBlocked) return conversation
+        fun needsMark(m: UIMessage) = assistant.contactRejects(m) && !m.isContactRejected()
+        if (conversation.messageNodes.none { node -> node.messages.any { needsMark(it) } }) return conversation
+        return conversation.copy(
+            messageNodes = conversation.messageNodes.map { node ->
+                if (node.messages.none { needsMark(it) }) node
+                else node.copy(messages = node.messages.map { if (needsMark(it)) it.markContactRejected() else it })
+            }
+        )
+    }
+
+    private fun createRequestUnblockToolFor(assistantId: Uuid, conversationId: Uuid): Tool =
+        createRequestUnblockTool(settingsStore, assistantId) { reason ->
+            syncContactEvent(assistantId, conversationId, "system", "【好友申请】$reason")
+        }
+
+    private fun contactAssistantName(assistant: Assistant): String =
+        assistant.contactName(fallback = context.getString(R.string.assistant_page_default_assistant))
+
+    /** 黑名单相关事件同步到外置记忆库（与聊天消息同一张表，不改表结构） */
+    private fun syncContactEvent(assistantId: Uuid, conversationId: Uuid, role: String, content: String) {
+        try {
+            val settings = settingsStore.settingsFlow.value
+            val assistant = settings.getAssistantById(assistantId) ?: return
+            val configs = settings.externalMemories.filter {
+                it.enabled && it.id in assistant.externalMemoryIds && it.autoSaveMessages
+            }
+            configs.forEach { config ->
+                appScope.launch {
+                    val result = me.rerere.rikkahub.data.service.ExternalMemoryService(config).saveMessage(
+                        assistantId = assistantId.toString(),
+                        conversationId = conversationId.toString(),
+                        role = role,
+                        content = content,
+                    )
+                    if (result.isFailure) {
+                        Log.w(TAG, "Failed to sync contact event to ${config.name}", result.exceptionOrNull())
+                        runCatching {
+                            me.rerere.rikkahub.data.service.ExternalMemoryRetryQueue.enqueue(
+                                config = config,
+                                assistantId = assistantId.toString(),
+                                conversationId = conversationId.toString(),
+                                role = role,
+                                content = content,
+                                originalCreatedAt = null,
+                            )
+                        }
+                    }
+                }
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "syncContactEvent failed", e)
+        }
+    }
+
+    /** 该助手最近的会话（与「发消息」一致）；没有则新建一个空会话 */
+    private suspend fun resolveContactConversation(assistantId: Uuid): Uuid {
+        val latest = runCatching {
+            conversationRepo.getConversationsOfAssistant(assistantId).first().firstOrNull()?.id
+        }.getOrNull()
+        return latest ?: Uuid.random()
+    }
+
+    /**
+     * 在会话末尾追加一条系统提示（界面: 居中灰字; 上下文: 给 AI 的提醒, 以 user 身份进入, 不改系统提示词），
+     * answer = true 时立即让 AI 回复一轮（与监测提醒同一条链路: 追加消息 -> handleMessageComplete）。
+     * 若该会话正在生成, 先等它结束再追加, 避免打断回复或与流式写入错位。
+     */
+    private suspend fun appendContactNotice(
+        assistantId: Uuid,
+        conversationId: Uuid,
+        notice: String,
+        reminder: String,
+        answer: Boolean,
+    ) {
+        val session = getOrCreateSession(conversationId)
+        session.getJob()?.let { job ->
+            if (job.isActive) runCatching { job.join() }
+        }
+        val job = appScope.launch {
+            try {
+                session.saveMutex.withLock {
+                    val latest = conversationRepo.getConversationById(conversationId)
+                        ?: session.state.value.takeIf { it.id == conversationId && it.messageNodes.isNotEmpty() }
+                        ?: Conversation.ofId(id = conversationId, assistantId = assistantId, newConversation = true)
+                    val message = buildContactNoticeMessage(notice = notice, reminder = reminder)
+                    saveConversation(
+                        conversationId,
+                        latest.copy(
+                            messageNodes = latest.messageNodes + message.toMessageNode(),
+                            updateAt = Instant.now(),
+                        )
+                    )
+                }
+                if (answer) {
+                    handleMessageComplete(conversationId)
+                }
+                _generationDoneFlow.emit(conversationId)
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                Log.e(TAG, "appendContactNotice failed, conversationId=$conversationId", e)
+                addError(e, conversationId, title = context.getString(R.string.error_title_generation))
+                runCatching { _generationDoneFlow.emit(conversationId) }
+            }
+        }
+        session.setJob(job)
+    }
+
+    /** 拉黑 / 手动移出黑名单 */
+    fun setContactBlocked(assistantId: Uuid, blocked: Boolean) {
+        appScope.launch {
+            try {
+                val before = settingsStore.settingsFlow.value.getAssistantById(assistantId) ?: return@launch
+                if (before.contactBlocked == blocked) return@launch
+                settingsStore.update { s ->
+                    s.copy(assistants = s.assistants.map { a ->
+                        if (a.id != assistantId) a
+                        else if (blocked) a.copy(contactBlocked = true, contactBlockedAt = System.currentTimeMillis())
+                        else a.copy(contactBlocked = false)
+                    })
+                }
+                val settings = settingsStore.settingsFlow.value
+                val userName = settings.contactUserName()
+                val assistantName = contactAssistantName(settings.getAssistantById(assistantId) ?: before)
+                val conversationId = resolveContactConversation(assistantId)
+                if (blocked) {
+                    syncContactEvent(assistantId, conversationId, "system", "【系统】${userName}把${assistantName}拉黑了")
+                    appendContactNotice(
+                        assistantId = assistantId,
+                        conversationId = conversationId,
+                        notice = "· 您已被${userName}拉黑 ·",
+                        reminder = "【系统提醒】你已被${userName}拉黑，你发的消息${userName}收不到。想解除，就调用 request_unblock 工具，写上申请理由。",
+                        answer = true,
+                    )
+                } else {
+                    syncContactEvent(assistantId, conversationId, "system", "【系统】${userName}把${assistantName}移出了黑名单")
+                    appendContactNotice(
+                        assistantId = assistantId,
+                        conversationId = conversationId,
+                        notice = "· ${userName}已把你移出黑名单 ·",
+                        reminder = "【系统提醒】${userName}已把你移出黑名单。",
+                        answer = false,
+                    )
+                }
+            } catch (e: Exception) {
+                Log.e(TAG, "setContactBlocked failed", e)
+            }
+        }
+    }
+
+    /** 处理好友申请：同意 = 移出黑名单；拒绝 = 仍在黑名单。两种结果都立即让他回复一轮 */
+    fun respondFriendRequest(assistantId: Uuid, requestId: String, accept: Boolean) {
+        appScope.launch {
+            try {
+                val before = settingsStore.settingsFlow.value.getAssistantById(assistantId) ?: return@launch
+                val request = before.contactRequests.firstOrNull { it.id == requestId } ?: return@launch
+                if (request.status != ContactFriendRequest.STATUS_PENDING) return@launch
+                settingsStore.update { s ->
+                    s.copy(assistants = s.assistants.map { a ->
+                        if (a.id != assistantId) a
+                        else a.copy(
+                            contactBlocked = if (accept) false else a.contactBlocked,
+                            contactRequests = a.contactRequests.map { r ->
+                                if (r.id == requestId) r.copy(
+                                    status = if (accept) ContactFriendRequest.STATUS_ACCEPTED
+                                    else ContactFriendRequest.STATUS_REJECTED
+                                ) else r
+                            }
+                        )
+                    })
+                }
+                val settings = settingsStore.settingsFlow.value
+                val userName = settings.contactUserName()
+                val conversationId = resolveContactConversation(assistantId)
+                if (accept) {
+                    syncContactEvent(assistantId, conversationId, "system", "【系统】${userName}同意了好友申请")
+                    appendContactNotice(
+                        assistantId = assistantId,
+                        conversationId = conversationId,
+                        notice = "· ${userName}已把你移出黑名单 ·",
+                        reminder = "【系统提醒】${userName}同意了你的好友申请，你已被移出黑名单。",
+                        answer = true,
+                    )
+                } else {
+                    syncContactEvent(assistantId, conversationId, "system", "【系统】${userName}拒绝了好友申请")
+                    appendContactNotice(
+                        assistantId = assistantId,
+                        conversationId = conversationId,
+                        notice = "· ${userName}拒绝了你的申请 ·",
+                        reminder = "【系统提醒】${userName}拒绝了你的好友申请，你仍在黑名单中。",
+                        answer = true,
+                    )
+                }
+            } catch (e: Exception) {
+                Log.e(TAG, "respondFriendRequest failed", e)
+            }
+        }
+    }
+
     // ---- 对话状态更新 ----
 
     internal fun updateConversation(conversationId: Uuid, conversation: Conversation) {
@@ -1826,7 +2056,8 @@ addAll(localTools.getTools(assistant.localTools, me.rerere.rikkahub.data.ai.tool
             return // 新会话且为空时不保存
         }
 
-        val updatedConversation = conversation.copy()
+        // 拉黑期间他发出的消息落库时打上「被拒收」标记
+        val updatedConversation = markContactRejected(conversation.copy())
         updateConversation(conversationId, updatedConversation)
 
         if (!exists) {

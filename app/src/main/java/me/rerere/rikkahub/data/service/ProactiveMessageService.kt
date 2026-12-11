@@ -968,8 +968,11 @@ class ProactiveMessageTriggerService : android.app.Service(), KoinComponent {
                     // 保证日记总结（DiarySummaryService 只读 Supabase chat_messages 表）和记忆召回能看到这部分内容
                     try {
                         // 表情包 Image part 转成 "[表情包:标签]" 进记忆库, 不被丢弃; 文字部分与 replyText 一致
-                        val memoryContent = runCatching { buildExternalMemoryText(aiMessage.parts) }
-                            .getOrNull()?.takeIf { it.isNotBlank() } ?: replyText
+                        val memoryContent = (runCatching { buildExternalMemoryText(aiMessage.parts) }
+                            .getOrNull()?.takeIf { it.isNotBlank() } ?: replyText).let { text ->
+                            // 拉黑期间的主动消息: 记忆库里标明被拒收
+                            if (text.isNotBlank() && chatService.contactRejects(assistant.id, aiMessage)) "（被拒收）$text" else text
+                        }
                         val externalMemoryConfigs = settings.externalMemories.filter {
                             it.enabled && it.id in assistant.externalMemoryIds && it.autoSaveMessages
                         }

@@ -63,7 +63,26 @@ data class Assistant(
     val contactRelyId: String = "",                     // Rely ID：助手通过 set_my_profile 工具自己设置
     val contactRegion: String = "",                     // 地区：助手通过 set_my_profile 工具自己设置
     val contactStarred: Boolean = false,                // 星标联系人
+    // ---- 黑名单（拉黑）----
+    val contactBlocked: Boolean = false,                // 是否被用户拉黑：他仍可发，但消息被拒收
+    val contactBlockedAt: Long = 0L,                    // 最近一次拉黑的时间 (epoch ms)，此后他发的消息记为被拒收
+    val contactRequests: List<ContactFriendRequest> = emptyList(), // 他发来的好友申请（解除拉黑）
 )
+
+/** 被拉黑的助手通过 request_unblock 发来的好友申请 */
+@Serializable
+data class ContactFriendRequest(
+    val id: String = Uuid.random().toString(),
+    val reason: String = "",
+    val createdAt: Long = 0L,
+    val status: String = STATUS_PENDING,
+) {
+    companion object {
+        const val STATUS_PENDING = "pending"
+        const val STATUS_ACCEPTED = "accepted"
+        const val STATUS_REJECTED = "rejected"
+    }
+}
  
 @Serializable
 data class QuickMessage(

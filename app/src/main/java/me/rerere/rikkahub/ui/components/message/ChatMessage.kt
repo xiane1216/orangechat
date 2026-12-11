@@ -125,6 +125,7 @@ import me.rerere.ai.ui.UIMessageAnnotation
 import me.rerere.ai.ui.UIMessagePart
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.Message01
+import me.rerere.hugeicons.stroke.AlertCircle
 import me.rerere.hugeicons.stroke.Copy01
 import me.rerere.hugeicons.stroke.Edit01
 import me.rerere.hugeicons.stroke.File02
@@ -1810,11 +1811,23 @@ private fun BubbleAvatarRow(
         Box(modifier = Modifier.weight(1f, fill = false)) {
             content()
         }
+        // 拉黑期间被拒收: AI 气泡旁一个红色圆形感叹号
+        if (!isUser && LocalContactRejected.current) {
+            Icon(
+                imageVector = HugeIcons.AlertCircle,
+                contentDescription = "被拒收",
+                tint = MaterialTheme.colorScheme.error,
+                modifier = Modifier.size(18.dp),
+            )
+        }
         if (isUser) {
             ChatMessageSideAvatar(isUser = true, model = model, assistant = assistant)
         }
     }
 }
+
+/** 当前消息是否在拉黑期间被拒收 (由 ChatList 按消息提供) */
+val LocalContactRejected = androidx.compose.runtime.compositionLocalOf { false }
 
 /** 当前块前面是否已有可见内容 (思考/语音条/正文/媒体), 用于在气泡之间补间距 */
 private fun List<MessagePartBlock>.hasVisibleBlockBefore(index: Int): Boolean {
