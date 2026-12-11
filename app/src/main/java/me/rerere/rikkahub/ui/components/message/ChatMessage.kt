@@ -948,6 +948,19 @@ private fun MessageContentBlock(
                         .background(MaterialTheme.colorScheme.surfaceVariant)
                         .shimmer(isLoading = true)
                 )
+            } else if (me.rerere.rikkahub.data.sticker.StickerLibraryRepository.isStickerFileUrl(part.url) &&
+                remember(part.url) {
+                    runCatching { !java.io.File(part.url.removePrefix("file://")).exists() }.getOrDefault(false)
+                }
+            ) {
+                // 表情包图片文件已丢失 (旧版删除消息/会话时被连带删掉): 显示一行小字占位, 不再留一块空白
+                BubbleAvatarRow(isUser = isUserRole, model = model, assistant = assistant) {
+                    Text(
+                        text = "[表情包]",
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                    )
+                }
             } else if (me.rerere.rikkahub.data.sticker.StickerLibraryRepository.isStickerFileUrl(part.url)) {
                 // 表情包: 按图片真实比例定框 (长边 100dp), 圆角裁的是图片本身,
                 // 不再是 96dp 方框里留白 (长方形图以前上下空一截, 四角也不圆)

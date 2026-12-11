@@ -264,7 +264,10 @@ class StickerLibraryRepository(
      * 仅当 AI 可用的表情包（HIS + SHARED）非空时返回内容，否则返回 null（不注入）。
      */
     suspend fun buildAiPromptSection(): String? {
-        val usable = items().filter { it.usableByAi }
+        // 图片文件已丢失的不进清单, 免得 AI 选了发不出图
+        val usable = items().filter {
+            it.usableByAi && runCatching { File(it.filePath).exists() }.getOrDefault(true)
+        }
         if (usable.isEmpty()) return null
         return buildString {
             appendLine("## 表情包")

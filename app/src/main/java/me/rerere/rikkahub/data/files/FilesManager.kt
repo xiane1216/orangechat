@@ -210,7 +210,12 @@ class FilesManager(
 
     fun deleteChatFiles(uris: List<Uri>) {
         val relativePaths = mutableSetOf<String>()
-        uris.filter { it.toString().startsWith("file:") }.forEach { uri ->
+        uris.filter {
+            // 表情包库文件 (filesDir/stickers/) 是全局共享的, 消息里只是引用它;
+            // 删除消息/会话/撤回时绝不能连带删掉, 否则以后再发这张表情包就是一片空白
+            it.toString().startsWith("file:") &&
+                !me.rerere.rikkahub.data.sticker.StickerLibraryRepository.isStickerFileUrl(it.toString())
+        }.forEach { uri ->
             val file = uri.toFile()
             getRelativePathInFilesDir(file)?.let { relativePaths.add(it) }
             if (file.exists()) {

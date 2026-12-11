@@ -76,7 +76,10 @@ object StickerOutputTransformer : OutputMessageTransformer, KoinComponent {
                 val sticker = runCatching {
                     repo?.findByLabel(label) ?: repo?.findByLabel(label.split(Regex("\\s+")).first())
                 }.getOrNull()
-                if (sticker != null && sticker.usableByAi) {
+                // 图片文件已丢失的表情包不配图 (否则界面上只剩一块空白)
+                if (sticker != null && sticker.usableByAi &&
+                    runCatching { java.io.File(sticker.filePath).exists() }.getOrDefault(true)
+                ) {
                     hit = sticker
                     Log.i(TAG, "Sticker matched: $label -> ${sticker.filePath}")
                     break

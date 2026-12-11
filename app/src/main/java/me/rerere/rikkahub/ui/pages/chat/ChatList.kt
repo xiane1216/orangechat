@@ -437,16 +437,7 @@ private fun ChatListNormal(
                             }
                             val statusLine = statusLineText(node.currentMessage)
                             if (statusLine != null) {
-                                Text(
-                                    text = statusLine,
-                                    fontSize = 12.sp,
-                                    lineHeight = 18.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                                    textAlign = TextAlign.Center,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(vertical = 4.dp),
-                                )
+                                CenterNoticeLine(statusLine)
                                 return@forEachIndexed
                             }
                             // 撤回: 整段撤回时思考链/气泡/小字整个消失, 只留一行「XX撤回了一条消息」
@@ -483,9 +474,8 @@ private fun ChatListNormal(
                                 selectedKeys = selectedItems,
                                 enabled = selecting,
                             ) {
-                                // 拉黑期间他发的消息: 气泡旁红色感叹号 + 下方一行灰字
+                                // 拉黑期间他发的消息: 气泡旁红色感叹号 (灰字与好友申请提示画在组 meta 行之后)
                                 val nodeRejected = node.currentMessage.isContactRejected()
-                                Column(modifier = Modifier.fillMaxWidth()) {
                                 androidx.compose.runtime.CompositionLocalProvider(
                                     me.rerere.rikkahub.ui.components.message.LocalContactRejected provides nodeRejected
                                 ) {
@@ -527,13 +517,6 @@ private fun ChatListNormal(
                                     onQuote = onQuote,
                                     lastMessage = isLastGroup && nodeIndex == groupNodes.lastIndex,
                                 )
-                                }
-                                if (nodeRejected) {
-                                    ContactRejectedLine()
-                                }
-                                if (node.currentMessage.hasSentFriendRequest()) {
-                                    RecallNoticeLine("· ${groupAssistant?.contactName() ?: "AI"} 发来了好友申请 ·")
-                                }
                                 }
                             }
                             }
@@ -587,6 +570,20 @@ private fun ChatListNormal(
                             exit = androidx.compose.animation.ExitTransition.None,
                         ) {
                             RecallNoticeLine("${recallName(groupAssistant)}撤回了${groupPartialRecalled}条消息")
+                        }
+                        // 被拒收: meta 小字下方 4dp 一行灰字, 与气泡左缘对齐
+                        if (!isUserGroup && !(loading && isLastGroup) &&
+                            groupNodes.any { it.currentMessage.isContactRejected() }
+                        ) {
+                            ContactRejectedLine()
+                        }
+                        // 好友申请: 单独一行居中提示, 上下间距与其他居中提示一致 (约 16dp)
+                        if (!isUserGroup && groupNodes.any { it.currentMessage.hasSentFriendRequest() }) {
+                            CenterNoticeLine(
+                                text = "· ${groupAssistant?.contactName() ?: "AI"} 发来了好友申请 ·",
+                                // 父 Column 间距 2dp + 10dp + 自身上下 4dp = 16dp; 下方 4dp + 列表项间距 12dp = 16dp
+                                modifier = Modifier.padding(top = 10.dp),
+                            )
                         }
                     }
                 }
@@ -1433,13 +1430,19 @@ private fun recallName(assistant: me.rerere.rikkahub.data.model.Assistant?): Str
 /** 撤回提示小字: 与设备事件状态行同样式 (12sp 居中, 主题灰 60%), 跟随深浅色 */
 @Composable
 private fun RecallNoticeLine(text: String) {
+    CenterNoticeLine(text)
+}
+
+/** 所有居中灰色提示 (拉黑/移出黑名单/好友申请/撤回/监测) 共用同一样式与上下间距 */
+@Composable
+private fun CenterNoticeLine(text: String, modifier: Modifier = Modifier) {
     Text(
         text = text,
         fontSize = 12.sp,
         lineHeight = 18.sp,
         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
         textAlign = TextAlign.Center,
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .padding(vertical = 4.dp),
     )
