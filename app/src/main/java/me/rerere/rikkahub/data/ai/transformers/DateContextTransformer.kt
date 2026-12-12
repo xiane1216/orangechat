@@ -24,13 +24,16 @@ object DateContextTransformer : InputMessageTransformer {
         ctx: TransformerContext,
         messages: List<UIMessage>,
     ): List<UIMessage> {
-        // 总开关关闭时不注入
-        if (!ctx.settings.displaySetting.anniversaryEnabled) return messages
         val today = LocalDate.now(ZoneId.systemDefault())
-        val card = AnniversaryCalendar.buildDateCard(ctx.settings.displaySetting, today) ?: return messages
+        val display = ctx.settings.displaySetting
+        // 纪念日卡片 (总开关关闭时不注入) + 经期背景 (只在前后几天注入)
+        val dateCard = if (display.anniversaryEnabled) AnniversaryCalendar.buildDateCard(display, today) else null
+        val periodCard = me.rerere.rikkahub.data.period.PeriodLogic.buildCard(display, today)
+        val card = listOfNotNull(dateCard, periodCard).joinToString("\n\n").ifEmpty { null } ?: return messages
 
         // 幂等保护: 最后一条消息已带卡片时不重复追加 (防同一条消息被转换两次)
-        if (messages.lastOrNull()?.toText()?.contains("<date_context>") == true) return messages
+        val lastText = messages.lastOrNull()?.toText()
+        if (lastText?.contains("<date_context>") == true || lastText?.contains("<period_context>") == true) return messages
 
         val last = messages.lastOrNull()
             ?: return listOf(UIMessage.user(card))

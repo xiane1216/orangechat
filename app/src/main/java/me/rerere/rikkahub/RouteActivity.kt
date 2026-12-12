@@ -740,6 +740,10 @@ entry<Screen.Extensions> {
                                 SettingAnniversaryPage()
                             }
 
+                            entry<Screen.SettingPeriod> {
+                                me.rerere.rikkahub.ui.pages.setting.SettingPeriodPage()
+                            }
+
                             entry<Screen.SettingPrivilegeCard> {
                                 SettingPrivilegeCardPage()
                             }
@@ -1153,6 +1157,9 @@ sealed interface Screen : NavKey {
 
     @Serializable
     data object SettingAnniversary : Screen
+
+    @Serializable
+    data object SettingPeriod : Screen
 
     @Serializable
     data object SettingPrivilegeCard : Screen

@@ -1037,6 +1037,8 @@ addAll(localTools.getTools(assistant.localTools, me.rerere.rikkahub.data.ai.tool
                 }
                 // 联系人资料：助手设置自己的昵称 / Rely ID / 地区（聊天与心跳两处装配点同步插入）
                 add(me.rerere.rikkahub.data.ai.tools.createSetMyProfileTool(settingsStore, assistant.id))
+                // 经期记录（始终注册，聊天与心跳两处装配点同步插入）
+                add(me.rerere.rikkahub.data.period.createRecordPeriodTool(settingsStore))
                 // 拉黑后申请解除（始终注册，聊天与心跳两处装配点同步插入，保持前缀同构）
                 add(createRequestUnblockToolFor(assistant.id, conversationId))
                 // Plugin tools
@@ -1370,6 +1372,8 @@ addAll(localTools.getTools(assistant.localTools, me.rerere.rikkahub.data.ai.tool
                 }
                 // 联系人资料：助手设置自己的昵称 / Rely ID / 地区（聊天与心跳两处装配点同步插入）
                 add(me.rerere.rikkahub.data.ai.tools.createSetMyProfileTool(settingsStore, assistant.id))
+                // 经期记录（始终注册，聊天与心跳两处装配点同步插入）
+                add(me.rerere.rikkahub.data.period.createRecordPeriodTool(settingsStore))
                 // 拉黑后申请解除（始终注册，聊天与心跳两处装配点同步插入，保持前缀同构）
                 add(createRequestUnblockToolFor(assistant.id, conversationId))
                 // Plugin tools

@@ -137,6 +137,10 @@ fun CompanionPage() {
                     CompanionLink(R.drawable.ic_lc_cake, "纪念日与生日", null) {
                         navController.navigate(Screen.SettingAnniversary)
                     }
+                    CompanionDivider()
+                    CompanionLink(R.drawable.ic_lc_droplet, "经期", null) {
+                        navController.navigate(Screen.SettingPeriod)
+                    }
                 }
             }
 

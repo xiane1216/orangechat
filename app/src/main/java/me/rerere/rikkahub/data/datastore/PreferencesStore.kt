@@ -775,6 +775,9 @@ data class DisplaySetting(
     val anniversarySolarBirthdayMonth: Int = 0, // 阳历生日 月 1-12, 0=未设置
     val anniversarySolarBirthdayDay: Int = 0,   // 阳历生日 日 1-31, 0=未设置
     val anniversaryStartDate: String? = null,   // 在一起的日子 (ISO yyyy-MM-dd)
+    val periodEnabled: Boolean = true,          // 经期: 聊天时自动告诉他
+    val periodRecords: List<me.rerere.rikkahub.data.period.PeriodRecord> = emptyList(),
+    val periodSpotting: List<String> = emptyList(), // 褐色分泌物的日期 (ISO)
     // 深浅色颜色方案: 跟随应用深浅色状态自动切换两套自定义颜色
     val colorSchemeMode: ColorSchemeMode = ColorSchemeMode.NONE,
     val lightColorScheme: ColorOverrideScheme? = null,
