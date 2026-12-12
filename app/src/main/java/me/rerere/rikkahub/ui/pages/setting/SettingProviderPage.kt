@@ -92,6 +92,9 @@ import sh.calvin.reorderable.rememberReorderableLazyStaggeredGridState
 import java.util.Locale
 import kotlinx.coroutines.launch
 import kotlin.uuid.Uuid
+import me.rerere.rikkahub.ui.pages.main.WxColors
+import me.rerere.rikkahub.ui.pages.main.WxSubTopBar
+import me.rerere.rikkahub.ui.pages.main.wxCardBorder
 
 @Composable
 fun SettingProviderPage(vm: SettingVM = koinViewModel()) {
@@ -119,15 +122,9 @@ fun SettingProviderPage(vm: SettingVM = koinViewModel()) {
     }
 
     Scaffold(
+        contentColor = WxColors.t1,
         topBar = {
-            LargeFlexibleTopAppBar(
-                title = {
-                    Text(text = stringResource(R.string.setting_provider_page_title))
-                },
-                navigationIcon = {
-                    BackButton()
-                },
-                actions = {
+            WxSubTopBar(title = stringResource(R.string.setting_provider_page_title), actions = {
                     if(Locale.getDefault().language == "zh") {
                         IconButton(
                             onClick = {
@@ -158,13 +155,10 @@ fun SettingProviderPage(vm: SettingVM = koinViewModel()) {
                             )
                         )
                     }
-                },
-                scrollBehavior = scrollBehavior,
-                colors = CustomColors.topBarColors
-            )
+                })
         },
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-        containerColor = CustomColors.topBarColors.containerColor,
+        containerColor = WxColors.pageBackground,
     ) { innerPadding ->
         Column(
             modifier = Modifier
@@ -515,12 +509,12 @@ private fun ProviderItem(
         modifier = modifier,
         colors = CardDefaults.cardColors(
             containerColor = if (provider.enabled) {
-                CustomColors.listItemColors.containerColor
-            } else MaterialTheme.colorScheme.errorContainer,
+                WxColors.card
+            } else MaterialTheme.colorScheme.errorContainer, contentColor = WxColors.t1,
         ),
         onClick = {
             onClick()
-        }
+        }, border = wxCardBorder,
     ) {
         Column(
             modifier = Modifier.padding(16.dp),

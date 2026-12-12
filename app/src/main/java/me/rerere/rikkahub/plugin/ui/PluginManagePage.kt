@@ -76,6 +76,11 @@ import me.rerere.rikkahub.plugin.model.PluginFolder
 import me.rerere.rikkahub.plugin.model.PluginInfo
 import me.rerere.rikkahub.ui.components.ui.RiskConfirmDialog
 import org.koin.androidx.compose.koinViewModel
+import me.rerere.rikkahub.ui.pages.main.WxColors
+import me.rerere.rikkahub.ui.pages.main.WxSubTopBar
+import me.rerere.rikkahub.ui.pages.main.WxSwitch
+import me.rerere.rikkahub.ui.pages.main.wxCardBorder
+import me.rerere.rikkahub.ui.pages.main.wxCardColors
 
 private const val TAG = "PluginManagePage"
 
@@ -215,17 +220,16 @@ fun PluginManagePage(
     }
 
     Scaffold(
+        containerColor = WxColors.pageBackground,
+        contentColor = WxColors.t1,
         topBar = {
-            TopAppBar(
-                title = { Text("插件管理") },
-                actions = {
+            WxSubTopBar(title = "插件管理", actions = {
                     if (hasStoragePermission.value) {
                         IconButton(onClick = { viewModel.refreshPlugins() }) {
                             Icon(imageVector = HugeIcons.Reload, contentDescription = "刷新")
                         }
                     }
-                }
-            )
+                })
         },
         floatingActionButton = {
             if (hasStoragePermission.value) {
@@ -350,7 +354,7 @@ private fun PluginFolderContent(
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.6f)
+                    containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.6f), contentColor = MaterialTheme.colorScheme.onErrorContainer,
                 )
             ) {
                 Column(
@@ -423,9 +427,7 @@ private fun PluginFolderContent(
             item {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceVariant
-                    )
+                    colors = wxCardColors, border = wxCardBorder,
                 ) {
                     Column(
                         modifier = Modifier.fillMaxWidth().padding(24.dp),
@@ -462,7 +464,7 @@ private fun FolderCard(
             .combinedClickable(
                 onClick = onClick,
                 onLongClick = onLongClick
-            )
+            ), colors = wxCardColors, border = wxCardBorder,
     ) {
         Row(
             modifier = Modifier
@@ -504,7 +506,7 @@ internal fun PluginCard(
 ) {
     var showDeleteConfirm by remember { mutableStateOf(false) }
 
-    Card(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
+    Card(onClick = onClick, modifier = Modifier.fillMaxWidth(), colors = wxCardColors, border = wxCardBorder,) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -536,7 +538,7 @@ internal fun PluginCard(
                     )
                 }
             }
-            Switch(
+            WxSwitch(
                 checked = plugin.isEnabled,
                 onCheckedChange = onToggle,
                 modifier = Modifier.padding(horizontal = 8.dp)

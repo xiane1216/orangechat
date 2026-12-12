@@ -72,6 +72,10 @@ import org.koin.androidx.compose.koinViewModel
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 import kotlin.reflect.full.primaryConstructor
+import me.rerere.rikkahub.ui.pages.main.WxColors
+import me.rerere.rikkahub.ui.pages.main.WxSubTopBar
+import me.rerere.rikkahub.ui.pages.main.wxCardBorder
+import me.rerere.rikkahub.ui.pages.main.wxCardColors
 
 @Composable
 fun SettingSearchPage(vm: SettingVM = koinViewModel()) {
@@ -83,15 +87,9 @@ fun SettingSearchPage(vm: SettingVM = koinViewModel()) {
     var showAddDialog by remember { mutableStateOf(false) }
 
     Scaffold(
+        contentColor = WxColors.t1,
         topBar = {
-            LargeFlexibleTopAppBar(
-                title = {
-                    Text(stringResource(R.string.setting_page_search_title))
-                },
-                navigationIcon = {
-                    BackButton()
-                },
-                actions = {
+            WxSubTopBar(title = stringResource(R.string.setting_page_search_title), actions = {
                     IconButton(
                         onClick = { showAddDialog = true }
                     ) {
@@ -100,13 +98,10 @@ fun SettingSearchPage(vm: SettingVM = koinViewModel()) {
                             contentDescription = stringResource(R.string.setting_page_search_add_provider)
                         )
                     }
-                },
-                scrollBehavior = scrollBehavior,
-                colors = CustomColors.topBarColors
-            )
+                })
         },
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-        containerColor = CustomColors.topBarColors.containerColor
+        containerColor = WxColors.pageBackground
     ) {
         val reorderableState = rememberReorderableLazyListState(lazyListState) { from, to ->
             val fromIndex = from.index
@@ -225,8 +220,8 @@ private fun AddProviderDialog(
                             containerColor = if (isSelected) {
                                 MaterialTheme.colorScheme.primaryContainer
                             } else {
-                                MaterialTheme.colorScheme.surfaceContainerLow
-                            }
+                                WxColors.card
+                            }, contentColor = WxColors.t1,
                         )
                     ) {
                         Row(
@@ -284,9 +279,7 @@ private fun SearchProviderCard(
 
     Card(
         modifier = modifier,
-        colors = CardDefaults.cardColors(
-            containerColor = CustomColors.listItemColors.containerColor
-        )
+        colors = wxCardColors, border = wxCardBorder,
     ) {
         Row(
             modifier = Modifier
@@ -382,9 +375,7 @@ private fun CommonOptions(
         mutableStateOf(settings.searchCommonOptions)
     }
     Card(
-        colors = CardDefaults.cardColors(
-            containerColor = CustomColors.listItemColors.containerColor
-        )
+        colors = wxCardColors, border = wxCardBorder,
     ) {
         Column(
             modifier = Modifier

@@ -87,6 +87,11 @@ import me.rerere.tts.provider.TTSProviderSetting
 import org.koin.androidx.compose.koinViewModel
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
+import me.rerere.rikkahub.ui.pages.main.WxColors
+import me.rerere.rikkahub.ui.pages.main.WxSubTopBar
+import me.rerere.rikkahub.ui.pages.main.WxSwitch
+import me.rerere.rikkahub.ui.pages.main.wxCardBorder
+import me.rerere.rikkahub.ui.pages.main.wxCardColors
 
 @Composable
 fun SettingSpeechPage(vm: SettingVM = koinViewModel()) {
@@ -97,15 +102,9 @@ fun SettingSpeechPage(vm: SettingVM = koinViewModel()) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
     Scaffold(
+        contentColor = WxColors.t1,
         topBar = {
-            LargeFlexibleTopAppBar(
-                title = {
-                    Text(text = stringResource(R.string.speech_page_title))
-                },
-                navigationIcon = {
-                    BackButton()
-                },
-                actions = {
+            WxSubTopBar(title = stringResource(R.string.speech_page_title), actions = {
                     if (selectedPage == 0) {
                         AddTTSProviderButton {
                             vm.updateSettings(
@@ -124,10 +123,7 @@ fun SettingSpeechPage(vm: SettingVM = koinViewModel()) {
                             )
                         }
                     }
-                },
-                scrollBehavior = scrollBehavior,
-                colors = CustomColors.topBarColors
-            )
+                })
         },
         bottomBar = {
             NavigationBar {
@@ -146,7 +142,7 @@ fun SettingSpeechPage(vm: SettingVM = koinViewModel()) {
             }
         },
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-        containerColor = CustomColors.topBarColors.containerColor,
+        containerColor = WxColors.pageBackground,
     ) { innerPadding ->
         when (selectedPage) {
             0 -> TTSProviderList(
@@ -668,9 +664,9 @@ private fun TTSProviderItem(
             containerColor = if (isSelected) {
                 MaterialTheme.colorScheme.primaryContainer
             } else {
-                CustomColors.listItemColors.containerColor
-            }
-        )
+                WxColors.card
+            }, contentColor = WxColors.t1,
+        ), border = wxCardBorder,
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
@@ -814,9 +810,9 @@ private fun ASRProviderItem(
             containerColor = if (isSelected) {
                 MaterialTheme.colorScheme.primaryContainer
             } else {
-                CustomColors.listItemColors.containerColor
-            }
-        )
+                WxColors.card
+            }, contentColor = WxColors.t1,
+        ), border = wxCardBorder,
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
@@ -933,7 +929,7 @@ private fun VoiceEmotionCloudCard(
 
     Card(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
+        colors = wxCardColors, border = wxCardBorder,
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
@@ -948,7 +944,7 @@ private fun VoiceEmotionCloudCard(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                Switch(
+                WxSwitch(
                     checked = cfg.enabled,
                     onCheckedChange = { update(cfg.copy(enabled = it)) }
                 )

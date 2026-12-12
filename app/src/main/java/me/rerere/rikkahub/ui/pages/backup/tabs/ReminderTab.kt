@@ -31,6 +31,8 @@ import me.rerere.rikkahub.ui.components.ui.CardGroup
 import me.rerere.rikkahub.ui.pages.backup.BackupVM
 import me.rerere.rikkahub.utils.toLocalDateTime
 import java.time.Instant
+import me.rerere.rikkahub.ui.pages.main.WxCardGroup
+import me.rerere.rikkahub.ui.pages.main.WxSwitch
 
 @Composable
 fun ReminderTab(vm: BackupVM) {
@@ -49,12 +51,12 @@ fun ReminderTab(vm: BackupVM) {
             .imePadding(),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        CardGroup(
+        WxCardGroup(
             modifier = Modifier.fillMaxWidth(),
         ) {
             item(
                 trailingContent = {
-                    Switch(
+                    WxSwitch(
                         checked = config.enabled,
                         onCheckedChange = { updateConfig(config.copy(enabled = it)) },
                     )
@@ -83,7 +85,7 @@ fun ReminderTab(vm: BackupVM) {
                                 }
                             }
                         }
-                    },
+                    }, keepSupporting = true,
                 )
 
                 val lastBackupText = if (config.lastBackupTime == 0L) {

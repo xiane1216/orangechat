@@ -112,6 +112,11 @@ import me.rerere.rikkahub.utils.plus
 import org.koin.androidx.compose.koinViewModel
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
+import me.rerere.rikkahub.ui.pages.main.WxColors
+import me.rerere.rikkahub.ui.pages.main.WxSubTopBar
+import me.rerere.rikkahub.ui.pages.main.WxSwitch
+import me.rerere.rikkahub.ui.pages.main.wxCardBorder
+import me.rerere.rikkahub.ui.pages.main.wxCardColors
 
 @Composable
 fun PromptPage(vm: PromptVM = koinViewModel()) {
@@ -121,13 +126,9 @@ fun PromptPage(vm: PromptVM = koinViewModel()) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
     Scaffold(
+        contentColor = WxColors.t1,
         topBar = {
-            LargeFlexibleTopAppBar(
-                navigationIcon = { BackButton() },
-                title = { Text(stringResource(R.string.prompt_page_title)) },
-                scrollBehavior = scrollBehavior,
-                colors = CustomColors.topBarColors,
-            )
+            WxSubTopBar(title = stringResource(R.string.prompt_page_title))
         },
         bottomBar = {
             NavigationBar {
@@ -150,7 +151,7 @@ fun PromptPage(vm: PromptVM = koinViewModel()) {
             }
         },
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-        containerColor = CustomColors.topBarColors.containerColor,
+        containerColor = WxColors.pageBackground,
     ) { innerPadding ->
         HorizontalPager(
             state = pagerState,
@@ -358,9 +359,7 @@ private fun ModeInjectionCard(
         modifier = modifier
     ) {
         Card(
-            colors = CardDefaults.cardColors(
-                containerColor = CustomColors.listItemColors.containerColor
-            )
+            colors = wxCardColors, border = wxCardBorder,
         ) {
             Row(
                 modifier = Modifier
@@ -467,7 +466,7 @@ private fun ModeInjectionEditSheet(
                 FormItem(
                     label = { Text(stringResource(R.string.prompt_page_enabled)) },
                     tail = {
-                        Switch(
+                        WxSwitch(
                             checked = injection.enabled,
                             onCheckedChange = { onEdit(injection.copy(enabled = it)) }
                         )
@@ -770,9 +769,7 @@ private fun LorebookCard(
         modifier = modifier
     ) {
         Card(
-            colors = CardDefaults.cardColors(
-                containerColor = CustomColors.listItemColors.containerColor
-            )
+            colors = wxCardColors, border = wxCardBorder,
         ) {
             Row(
                 modifier = Modifier
@@ -905,7 +902,7 @@ private fun LorebookEditSheet(
                 FormItem(
                     label = { Text(stringResource(R.string.prompt_page_enabled)) },
                     tail = {
-                        Switch(
+                        WxSwitch(
                             checked = book.enabled,
                             onCheckedChange = { onEdit(book.copy(enabled = it)) }
                         )
@@ -972,7 +969,7 @@ private fun RegexInjectionEntryCard(
     onEdit: () -> Unit,
     onDelete: () -> Unit
 ) {
-    Card(modifier = Modifier.fillMaxWidth()) {
+    Card(modifier = Modifier.fillMaxWidth(), colors = wxCardColors, border = wxCardBorder,) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1048,7 +1045,7 @@ private fun RegexInjectionEditDialog(
                 FormItem(
                     label = { Text(stringResource(R.string.prompt_page_enabled)) },
                     tail = {
-                        Switch(
+                        WxSwitch(
                             checked = entry.enabled,
                             onCheckedChange = { onEdit(entry.copy(enabled = it)) }
                         )
@@ -1137,7 +1134,7 @@ private fun RegexInjectionEditDialog(
                 FormItem(
                     label = { Text(stringResource(R.string.prompt_page_use_regex)) },
                     tail = {
-                        Switch(
+                        WxSwitch(
                             checked = entry.useRegex,
                             onCheckedChange = { onEdit(entry.copy(useRegex = it)) }
                         )
@@ -1147,7 +1144,7 @@ private fun RegexInjectionEditDialog(
                 FormItem(
                     label = { Text(stringResource(R.string.prompt_page_case_sensitive)) },
                     tail = {
-                        Switch(
+                        WxSwitch(
                             checked = entry.caseSensitive,
                             onCheckedChange = { onEdit(entry.copy(caseSensitive = it)) }
                         )
@@ -1158,7 +1155,7 @@ private fun RegexInjectionEditDialog(
                     label = { Text(stringResource(R.string.prompt_page_constant_active)) },
                     description = { Text(stringResource(R.string.prompt_page_constant_active_desc)) },
                     tail = {
-                        Switch(
+                        WxSwitch(
                             checked = entry.constantActive,
                             onCheckedChange = { onEdit(entry.copy(constantActive = it)) }
                         )

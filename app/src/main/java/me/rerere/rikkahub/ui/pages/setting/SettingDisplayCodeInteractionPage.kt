@@ -37,6 +37,10 @@ import me.rerere.rikkahub.ui.components.ui.CardGroup
 import me.rerere.rikkahub.ui.theme.CustomColors
 import me.rerere.rikkahub.utils.plus
 import org.koin.androidx.compose.koinViewModel
+import me.rerere.rikkahub.ui.pages.main.WxCardGroup
+import me.rerere.rikkahub.ui.pages.main.WxColors
+import me.rerere.rikkahub.ui.pages.main.WxSubTopBar
+import me.rerere.rikkahub.ui.pages.main.WxSwitch
 
 @Composable
 fun SettingDisplayCodeInteractionPage(vm: SettingVM = koinViewModel()) {
@@ -51,16 +55,12 @@ fun SettingDisplayCodeInteractionPage(vm: SettingVM = koinViewModel()) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
     Scaffold(
+        contentColor = WxColors.t1,
         topBar = {
-            LargeFlexibleTopAppBar(
-                title = { Text("代码与交互") },
-                navigationIcon = { BackButton() },
-                scrollBehavior = scrollBehavior,
-                colors = CustomColors.topBarColors
-            )
+            WxSubTopBar(title = "代码与交互")
         },
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-        containerColor = CustomColors.topBarColors.containerColor
+        containerColor = WxColors.pageBackground
     ) { contentPadding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
@@ -69,7 +69,7 @@ fun SettingDisplayCodeInteractionPage(vm: SettingVM = koinViewModel()) {
         ) {
             // 代码显示设置
             item {
-                CardGroup(
+                WxCardGroup(
                     modifier = Modifier.padding(horizontal = 8.dp),
                     title = { Text(stringResource(R.string.setting_page_code_display_settings)) },
                 ) {
@@ -77,7 +77,7 @@ fun SettingDisplayCodeInteractionPage(vm: SettingVM = koinViewModel()) {
                         headlineContent = { Text(stringResource(R.string.setting_display_page_code_block_auto_wrap_title)) },
                         supportingContent = { Text(stringResource(R.string.setting_display_page_code_block_auto_wrap_desc)) },
                         trailingContent = {
-                            Switch(
+                            WxSwitch(
                                 checked = displaySetting.codeBlockAutoWrap,
                                 onCheckedChange = {
                                     updateDisplaySetting(displaySetting.copy(codeBlockAutoWrap = it))
@@ -89,7 +89,7 @@ fun SettingDisplayCodeInteractionPage(vm: SettingVM = koinViewModel()) {
                         headlineContent = { Text(stringResource(R.string.setting_display_page_code_block_auto_collapse_title)) },
                         supportingContent = { Text(stringResource(R.string.setting_display_page_code_block_auto_collapse_desc)) },
                         trailingContent = {
-                            Switch(
+                            WxSwitch(
                                 checked = displaySetting.codeBlockAutoCollapse,
                                 onCheckedChange = {
                                     updateDisplaySetting(displaySetting.copy(codeBlockAutoCollapse = it))
@@ -101,7 +101,7 @@ fun SettingDisplayCodeInteractionPage(vm: SettingVM = koinViewModel()) {
                         headlineContent = { Text(stringResource(R.string.setting_display_page_show_line_numbers_title)) },
                         supportingContent = { Text(stringResource(R.string.setting_display_page_show_line_numbers_desc)) },
                         trailingContent = {
-                            Switch(
+                            WxSwitch(
                                 checked = displaySetting.showLineNumbers,
                                 onCheckedChange = {
                                     updateDisplaySetting(displaySetting.copy(showLineNumbers = it))
@@ -114,7 +114,7 @@ fun SettingDisplayCodeInteractionPage(vm: SettingVM = koinViewModel()) {
 
             // 交互与通知设置
             item {
-                CardGroup(
+                WxCardGroup(
                     modifier = Modifier.padding(horizontal = 8.dp),
                     title = { Text(stringResource(R.string.setting_page_interaction_notification_settings)) },
                 ) {
@@ -122,7 +122,7 @@ fun SettingDisplayCodeInteractionPage(vm: SettingVM = koinViewModel()) {
                         headlineContent = { Text(stringResource(R.string.setting_display_page_send_on_enter_title)) },
                         supportingContent = { Text(stringResource(R.string.setting_display_page_send_on_enter_desc)) },
                         trailingContent = {
-                            Switch(
+                            WxSwitch(
                                 checked = displaySetting.sendOnEnter,
                                 onCheckedChange = {
                                     updateDisplaySetting(displaySetting.copy(sendOnEnter = it))
@@ -134,7 +134,7 @@ fun SettingDisplayCodeInteractionPage(vm: SettingVM = koinViewModel()) {
                         headlineContent = { Text(stringResource(R.string.setting_display_page_show_message_jumper_title)) },
                         supportingContent = { Text(stringResource(R.string.setting_display_page_show_message_jumper_desc)) },
                         trailingContent = {
-                            Switch(
+                            WxSwitch(
                                 checked = displaySetting.showMessageJumper,
                                 onCheckedChange = {
                                     updateDisplaySetting(displaySetting.copy(showMessageJumper = it))
@@ -147,7 +147,7 @@ fun SettingDisplayCodeInteractionPage(vm: SettingVM = koinViewModel()) {
                             headlineContent = { Text(stringResource(R.string.setting_display_page_message_jumper_position_title)) },
                             supportingContent = { Text(stringResource(R.string.setting_display_page_message_jumper_position_desc)) },
                             trailingContent = {
-                                Switch(
+                                WxSwitch(
                                     checked = displaySetting.messageJumperOnLeft,
                                     onCheckedChange = {
                                         updateDisplaySetting(displaySetting.copy(messageJumperOnLeft = it))
@@ -160,7 +160,7 @@ fun SettingDisplayCodeInteractionPage(vm: SettingVM = koinViewModel()) {
                         headlineContent = { Text(stringResource(R.string.setting_display_page_enable_auto_scroll_title)) },
                         supportingContent = { Text(stringResource(R.string.setting_display_page_enable_auto_scroll_desc)) },
                         trailingContent = {
-                            Switch(
+                            WxSwitch(
                                 checked = displaySetting.enableAutoScroll,
                                 onCheckedChange = {
                                     updateDisplaySetting(displaySetting.copy(enableAutoScroll = it))
@@ -174,7 +174,7 @@ fun SettingDisplayCodeInteractionPage(vm: SettingVM = koinViewModel()) {
                             Text(stringResource(R.string.setting_display_page_use_app_icon_style_loading_indicator_desc))
                         },
                         trailingContent = {
-                            Switch(
+                            WxSwitch(
                                 checked = displaySetting.useAppIconStyleLoadingIndicator,
                                 onCheckedChange = {
                                     updateDisplaySetting(displaySetting.copy(useAppIconStyleLoadingIndicator = it))
@@ -186,7 +186,7 @@ fun SettingDisplayCodeInteractionPage(vm: SettingVM = koinViewModel()) {
                         headlineContent = { Text(stringResource(R.string.setting_display_page_enable_blur_effect_title)) },
                         supportingContent = { Text(stringResource(R.string.setting_display_page_enable_blur_effect_desc)) },
                         trailingContent = {
-                            Switch(
+                            WxSwitch(
                                 checked = displaySetting.enableBlurEffect,
                                 onCheckedChange = {
                                     updateDisplaySetting(displaySetting.copy(enableBlurEffect = it))
@@ -198,7 +198,7 @@ fun SettingDisplayCodeInteractionPage(vm: SettingVM = koinViewModel()) {
                         headlineContent = { Text(stringResource(R.string.setting_display_page_enable_message_generation_haptic_effect_title)) },
                         supportingContent = { Text(stringResource(R.string.setting_display_page_enable_message_generation_haptic_effect_desc)) },
                         trailingContent = {
-                            Switch(
+                            WxSwitch(
                                 checked = displaySetting.enableMessageGenerationHapticEffect,
                                 onCheckedChange = {
                                     updateDisplaySetting(displaySetting.copy(enableMessageGenerationHapticEffect = it))
@@ -210,7 +210,7 @@ fun SettingDisplayCodeInteractionPage(vm: SettingVM = koinViewModel()) {
                         headlineContent = { Text(stringResource(R.string.setting_display_page_skip_crop_image_title)) },
                         supportingContent = { Text(stringResource(R.string.setting_display_page_skip_crop_image_desc)) },
                         trailingContent = {
-                            Switch(
+                            WxSwitch(
                                 checked = displaySetting.skipCropImage,
                                 onCheckedChange = {
                                     updateDisplaySetting(displaySetting.copy(skipCropImage = it))
@@ -222,7 +222,7 @@ fun SettingDisplayCodeInteractionPage(vm: SettingVM = koinViewModel()) {
                         headlineContent = { Text(stringResource(R.string.setting_display_page_paste_long_text_as_file_title)) },
                         supportingContent = { Text(stringResource(R.string.setting_display_page_paste_long_text_as_file_desc)) },
                         trailingContent = {
-                            Switch(
+                            WxSwitch(
                                 checked = displaySetting.pasteLongTextAsFile,
                                 onCheckedChange = {
                                     updateDisplaySetting(displaySetting.copy(pasteLongTextAsFile = it))
@@ -250,14 +250,14 @@ fun SettingDisplayCodeInteractionPage(vm: SettingVM = koinViewModel()) {
                                     )
                                     Text(text = "${displaySetting.pasteLongTextThreshold}")
                                 }
-                            },
+                            }, keepSupporting = true,
                         )
                     }
                     item(
                         headlineContent = { Text(stringResource(R.string.setting_display_page_volume_key_scroll_title)) },
                         supportingContent = { Text(stringResource(R.string.setting_display_page_volume_key_scroll_desc)) },
                         trailingContent = {
-                            Switch(
+                            WxSwitch(
                                 checked = displaySetting.enableVolumeKeyScroll,
                                 onCheckedChange = {
                                     updateDisplaySetting(displaySetting.copy(enableVolumeKeyScroll = it))
@@ -285,7 +285,7 @@ fun SettingDisplayCodeInteractionPage(vm: SettingVM = koinViewModel()) {
                                     )
                                     Text(text = "${(displaySetting.volumeKeyScrollRatio * 100).toInt()}%")
                                 }
-                            }
+                            }, keepSupporting = true,
                         )
                     }
                 }

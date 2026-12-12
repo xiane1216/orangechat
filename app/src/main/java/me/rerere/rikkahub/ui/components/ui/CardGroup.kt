@@ -52,6 +52,8 @@ data class CardGroupItem(
     val leadingContent: (@Composable () -> Unit)?,
     val trailingContent: (@Composable () -> Unit)?,
     val colors: ListItemColors?,
+    /** 微信式卡片（WxCardGroup）默认不显示 supportingContent；为 true 时照常显示（滑块、输入框、状态值等） */
+    val keepSupporting: Boolean = false,
 )
 
 class CardGroupScope {
@@ -65,6 +67,7 @@ class CardGroupScope {
         leadingContent: (@Composable () -> Unit)? = null,
         trailingContent: (@Composable () -> Unit)? = null,
         colors: ListItemColors? = null,
+        keepSupporting: Boolean = false,
         headlineContent: @Composable () -> Unit,
     ) {
         items.add(
@@ -77,6 +80,7 @@ class CardGroupScope {
                 leadingContent = leadingContent,
                 trailingContent = trailingContent,
                 colors = colors,
+                keepSupporting = keepSupporting,
             )
         )
     }

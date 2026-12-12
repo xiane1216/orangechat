@@ -66,6 +66,10 @@ import me.rerere.rikkahub.ui.context.LocalToaster
 import me.rerere.rikkahub.ui.theme.CustomColors
 import me.rerere.rikkahub.utils.plus
 import org.koin.androidx.compose.koinViewModel
+import me.rerere.rikkahub.ui.pages.main.WxColors
+import me.rerere.rikkahub.ui.pages.main.WxSubTopBar
+import me.rerere.rikkahub.ui.pages.main.wxCardBorder
+import me.rerere.rikkahub.ui.pages.main.wxCardColors
 
 @Composable
 fun SkillsPage() {
@@ -80,13 +84,9 @@ fun SkillsPage() {
     var deleteTarget by remember { mutableStateOf<SkillMetadata?>(null) }
 
     Scaffold(
+        contentColor = WxColors.t1,
         topBar = {
-            LargeFlexibleTopAppBar(
-                title = { Text(stringResource(R.string.skills_page_title)) },
-                navigationIcon = { BackButton() },
-                scrollBehavior = scrollBehavior,
-                colors = CustomColors.topBarColors,
-            )
+            WxSubTopBar(title = stringResource(R.string.skills_page_title))
         },
         floatingActionButton = {
             Column(
@@ -105,7 +105,7 @@ fun SkillsPage() {
             }
         },
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-        containerColor = CustomColors.topBarColors.containerColor,
+        containerColor = WxColors.pageBackground,
     ) { innerPadding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
@@ -207,7 +207,7 @@ private fun SkillCard(
     Card(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
-        colors = CustomColors.cardColorsOnSurfaceContainer,
+        colors = wxCardColors, border = wxCardBorder,
     ) {
         Row(
             modifier = Modifier

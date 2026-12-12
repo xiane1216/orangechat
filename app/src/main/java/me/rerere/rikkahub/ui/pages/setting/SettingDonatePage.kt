@@ -49,26 +49,21 @@ import me.rerere.rikkahub.utils.onLoading
 import me.rerere.rikkahub.utils.onSuccess
 import me.rerere.rikkahub.utils.openUrl
 import org.koin.compose.koinInject
+import me.rerere.rikkahub.ui.pages.main.WxCardGroup
+import me.rerere.rikkahub.ui.pages.main.WxColors
+import me.rerere.rikkahub.ui.pages.main.WxSubTopBar
 
 @Composable
 fun SettingDonatePage() {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
     Scaffold(
+        contentColor = WxColors.t1,
         topBar = {
-            LargeFlexibleTopAppBar(
-                title = {
-                    Text(text = stringResource(R.string.donate_page_title))
-                },
-                navigationIcon = {
-                    BackButton()
-                },
-                scrollBehavior = scrollBehavior,
-                colors = CustomColors.topBarColors,
-            )
+            WxSubTopBar(title = stringResource(R.string.donate_page_title))
         },
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-        containerColor = CustomColors.topBarColors.containerColor,
+        containerColor = WxColors.pageBackground,
     ) { paddings ->
         Column(
             modifier = Modifier
@@ -97,7 +92,7 @@ fun SettingDonatePage() {
 @Composable
 private fun DonateMethodsCardGroup() {
     val context = LocalContext.current
-    CardGroup(
+    WxCardGroup(
         modifier = Modifier.fillMaxWidth(),
         title = { Text(stringResource(R.string.donate_page_donation_methods)) },
     ) {

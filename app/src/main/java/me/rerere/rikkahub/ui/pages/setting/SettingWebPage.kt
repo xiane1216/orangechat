@@ -73,6 +73,11 @@ import me.rerere.rikkahub.ui.theme.CustomColors
 import me.rerere.rikkahub.utils.plus
 import me.rerere.rikkahub.web.WebServerManager
 import org.koin.compose.koinInject
+import me.rerere.rikkahub.ui.pages.main.WxCardGroup
+import me.rerere.rikkahub.ui.pages.main.WxColors
+import me.rerere.rikkahub.ui.pages.main.WxSubTopBar
+import me.rerere.rikkahub.ui.pages.main.WxSwitch
+import me.rerere.rikkahub.ui.pages.main.WxStatusLine
 
 @Composable
 fun SettingWebPage() {
@@ -165,13 +170,9 @@ fun SettingWebPage() {
     }
 
     Scaffold(
+        contentColor = WxColors.t1,
         topBar = {
-            LargeFlexibleTopAppBar(
-                title = { Text(stringResource(R.string.setting_page_web_server)) },
-                navigationIcon = { BackButton() },
-                scrollBehavior = scrollBehavior,
-                colors = CustomColors.topBarColors,
-            )
+            WxSubTopBar(title = stringResource(R.string.setting_page_web_server))
         },
         floatingActionButton = {
             ExtendedFloatingActionButton(
@@ -224,7 +225,7 @@ fun SettingWebPage() {
             )
         },
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-        containerColor = CustomColors.topBarColors.containerColor,
+        containerColor = WxColors.pageBackground,
     ) { innerPadding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
@@ -232,7 +233,7 @@ fun SettingWebPage() {
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             item {
-                CardGroup(
+                WxCardGroup(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 8.dp),
@@ -271,7 +272,7 @@ fun SettingWebPage() {
                         headlineContent = { Text(stringResource(R.string.setting_page_web_server_localhost_only)) },
                         supportingContent = { Text(stringResource(R.string.setting_page_web_server_localhost_only_desc)) },
                         trailingContent = {
-                            Switch(
+                            WxSwitch(
                                 checked = settings.webServerLocalhostOnly,
                                 onCheckedChange = { checked ->
                                     scope.launch {
@@ -289,7 +290,7 @@ fun SettingWebPage() {
                         headlineContent = { Text(stringResource(R.string.setting_page_web_server_jwt_enable)) },
                         supportingContent = { Text(stringResource(R.string.setting_page_web_server_jwt_enable_desc)) },
                         trailingContent = {
-                            Switch(
+                            WxSwitch(
                                 checked = settings.webServerJwtEnabled,
                                 onCheckedChange = { checked ->
                                     scope.launch {
@@ -349,7 +350,8 @@ fun SettingWebPage() {
                     if (!settings.webServerJwtEnabled || settings.webServerAccessPassword.isBlank()) {
                         item(
                             headlineContent = {
-                                Text(
+                                WxStatusLine(
+                                    ok = false,
                                     text = stringResource(R.string.web_server_security_warning_no_jwt),
                                     color = MaterialTheme.colorScheme.error,
                                 )
@@ -363,7 +365,7 @@ fun SettingWebPage() {
                             item(
                                 onClick = { copyUrl(lanUrl) },
                                 headlineContent = { Text(stringResource(R.string.setting_page_web_server_lan_address)) },
-                                supportingContent = { Text(lanUrl) },
+                                supportingContent = { Text(lanUrl) }, keepSupporting = true,
                             )
 
                             if (serverState.hostname != null) {
@@ -371,7 +373,7 @@ fun SettingWebPage() {
                                 item(
                                     onClick = { copyUrl(mdnsUrl) },
                                     headlineContent = { Text(stringResource(R.string.setting_page_web_server_mdns_address)) },
-                                    supportingContent = { Text(mdnsUrl) },
+                                    supportingContent = { Text(mdnsUrl) }, keepSupporting = true,
                                 )
                             }
                         }
@@ -380,7 +382,7 @@ fun SettingWebPage() {
                         item(
                             onClick = { copyUrl(localUrl) },
                             headlineContent = { Text(stringResource(R.string.setting_page_web_server_local_address)) },
-                            supportingContent = { Text(localUrl) },
+                            supportingContent = { Text(localUrl) }, keepSupporting = true,
                         )
                     }
                     item(
@@ -412,7 +414,7 @@ fun SettingWebPage() {
                                     text = serverState.error ?: "",
                                     color = MaterialTheme.colorScheme.error
                                 )
-                            },
+                            }, keepSupporting = true,
                         )
                     }
                 }

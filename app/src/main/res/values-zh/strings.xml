@@ -342,7 +342,7 @@
   <string name="deep_thinking">深度思考</string>
   <string name="deep_thinking_seconds">思考了 %1$.1f 秒</string>
   <string name="delete">删除</string>
-  <string name="donate_page_afdian_desc">适用于🇨🇳用户</string>
+  <string name="donate_page_afdian_desc">适用于中国用户</string>
   <string name="donate_page_donation_methods">赞助方式</string>
   <string name="donate_page_kofi_desc">面向全球用户</string>
   <string name="donate_page_sponsor_list">赞助用户列表</string>
@@ -1235,5 +1235,5 @@ mDNS 地址：使用 .local 主机名，同一网络中的其他设备可通过�
   <string name="system_tools_security_warning_action">查看免责声明</string>
 
   <string name="plugin_security_banner">⚠ 插件可执行网络请求并访问您已授权的系统数据。请仅从可信来源安装插件。</string>
-  <string name="web_server_security_warning_no_jwt">⚠ 未启用 JWT 鉴权或密码为空。当前任何可访问该地址的人都能读取您的对话记录，强烈建议立即设置密码并开启 JWT。</string>
+  <string name="web_server_security_warning_no_jwt">未启用 JWT 鉴权或密码为空。当前任何可访问该地址的人都能读取您的对话记录，强烈建议立即设置密码并开启 JWT。</string>
 </resources>

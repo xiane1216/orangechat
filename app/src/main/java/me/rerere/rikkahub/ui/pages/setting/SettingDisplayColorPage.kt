@@ -47,6 +47,10 @@ import me.rerere.rikkahub.ui.components.ui.toComposeColor
 import me.rerere.rikkahub.ui.theme.CustomColors
 import me.rerere.rikkahub.utils.plus
 import org.koin.androidx.compose.koinViewModel
+import me.rerere.rikkahub.ui.pages.main.WxCardGroup
+import me.rerere.rikkahub.ui.pages.main.WxColors
+import me.rerere.rikkahub.ui.pages.main.WxSubTopBar
+import me.rerere.rikkahub.ui.pages.main.WxSwitch
 
 @Composable
 fun SettingDisplayColorPage(vm: SettingVM = koinViewModel()) {
@@ -226,16 +230,12 @@ fun SettingDisplayColorPage(vm: SettingVM = koinViewModel()) {
     }
 
     Scaffold(
+        contentColor = WxColors.t1,
         topBar = {
-            LargeFlexibleTopAppBar(
-                title = { Text("颜色自定义") },
-                navigationIcon = { BackButton() },
-                scrollBehavior = scrollBehavior,
-                colors = CustomColors.topBarColors
-            )
+            WxSubTopBar(title = "颜色自定义")
         },
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-        containerColor = CustomColors.topBarColors.containerColor
+        containerColor = WxColors.pageBackground
     ) { contentPadding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
@@ -243,7 +243,7 @@ fun SettingDisplayColorPage(vm: SettingVM = koinViewModel()) {
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             item {
-                CardGroup(
+                WxCardGroup(
                     modifier = Modifier.padding(horizontal = 8.dp),
                     title = { Text("颜色方案") },
                 ) {
@@ -251,7 +251,7 @@ fun SettingDisplayColorPage(vm: SettingVM = koinViewModel()) {
                         headlineContent = { Text("跟随系统深浅色") },
                         supportingContent = { Text("手机切换深色/浅色模式时自动使用对应方案; 方案里没设置的颜色回退全局颜色") },
                         trailingContent = {
-                            Switch(
+                            WxSwitch(
                                 checked = followSystem,
                                 onCheckedChange = {
                                     updateDisplaySetting(
@@ -311,7 +311,7 @@ fun SettingDisplayColorPage(vm: SettingVM = koinViewModel()) {
                 }
             }
             item {
-                CardGroup(
+                WxCardGroup(
                     modifier = Modifier.padding(horizontal = 8.dp),
                     title = {
                         Text(
@@ -486,7 +486,7 @@ fun SettingDisplayColorPage(vm: SettingVM = koinViewModel()) {
                         headlineContent = { Text("气泡磨砂玻璃") },
                         supportingContent = { Text("iMessage 风格: 气泡/思考链/输入框模糊透出背景颜色 (需背景图或背景色, Android 12+)") },
                         trailingContent = {
-                            Switch(
+                            WxSwitch(
                                 checked = displaySetting.bubbleGlassEnabled,
                                 onCheckedChange = {
                                     // 与液体玻璃互斥: 开哪个用哪个
@@ -504,7 +504,7 @@ fun SettingDisplayColorPage(vm: SettingVM = koinViewModel()) {
                         headlineContent = { Text("气泡液体玻璃") },
                         supportingContent = { Text("轻模糊 + 细边光: 气泡/语音条/输入框通透带玻璃边, 与磨砂二选一 (需背景图或背景色, Android 12+)") },
                         trailingContent = {
-                            Switch(
+                            WxSwitch(
                                 checked = displaySetting.bubbleLiquidGlassEnabled,
                                 onCheckedChange = {
                                     updateDisplaySetting(

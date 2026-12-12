@@ -70,6 +70,10 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import kotlin.math.roundToInt
+import me.rerere.rikkahub.ui.pages.main.WxColors
+import me.rerere.rikkahub.ui.pages.main.WxSubTopBar
+import me.rerere.rikkahub.ui.pages.main.wxCardBorder
+import me.rerere.rikkahub.ui.pages.main.wxCardColors
 
 @Composable
 fun HealthPage(vm: HealthVM = koinViewModel()) {
@@ -87,16 +91,12 @@ fun HealthPage(vm: HealthVM = koinViewModel()) {
     }
 
     Scaffold(
+        contentColor = WxColors.t1,
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
-            LargeFlexibleTopAppBar(
-                title = { Text("健康数据") },
-                navigationIcon = { BackButton() },
-                scrollBehavior = scrollBehavior,
-                colors = CustomColors.topBarColors,
-            )
+            WxSubTopBar(title = "健康数据")
         },
-        containerColor = CustomColors.topBarColors.containerColor,
+        containerColor = WxColors.pageBackground,
     ) { padding ->
         when {
             state.isLoading -> {
@@ -194,7 +194,7 @@ private fun DbNotFoundContent(
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     colors = androidx.compose.material3.CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.errorContainer
+                        containerColor = MaterialTheme.colorScheme.errorContainer, contentColor = MaterialTheme.colorScheme.onErrorContainer,
                     )
                 ) {
                     Text(
@@ -296,7 +296,7 @@ private fun RealTimeHeartRateCard(
     heartRate: Int?,
     modifier: Modifier = Modifier,
 ) {
-    Card(modifier = modifier, colors = CustomColors.cardColorsOnSurfaceContainer) {
+    Card(modifier = modifier, colors = wxCardColors, border = wxCardBorder,) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(20.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -339,7 +339,7 @@ private fun TodayOverviewCard(
     stress: Int?,
     modifier: Modifier = Modifier,
 ) {
-    Card(modifier = modifier, colors = CustomColors.cardColorsOnSurfaceContainer) {
+    Card(modifier = modifier, colors = wxCardColors, border = wxCardBorder,) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("今日概览", style = MaterialTheme.typography.titleMedium)
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -374,7 +374,7 @@ private fun StepsBarChartCard(
     onRangeChange: (StepsRange) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Card(modifier = modifier, colors = CustomColors.cardColorsOnSurfaceContainer) {
+    Card(modifier = modifier, colors = wxCardColors, border = wxCardBorder,) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -459,7 +459,7 @@ private fun HeartRateLineChartCard(
     summaries: List<DailySummary>,
     modifier: Modifier = Modifier,
 ) {
-    Card(modifier = modifier, colors = CustomColors.cardColorsOnSurfaceContainer) {
+    Card(modifier = modifier, colors = wxCardColors, border = wxCardBorder,) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Icon(imageVector = HugeIcons.Pulse01, contentDescription = null, modifier = Modifier.size(20.dp), tint = MaterialTheme.colorScheme.error)
@@ -587,7 +587,7 @@ private fun SleepSummaryCard(
 ) {
     if (summaries.isEmpty()) return
 
-    Card(modifier = modifier, colors = CustomColors.cardColorsOnSurfaceContainer) {
+    Card(modifier = modifier, colors = wxCardColors, border = wxCardBorder,) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Icon(imageVector = HugeIcons.Alert01, contentDescription = null, modifier = Modifier.size(20.dp), tint = Color(0xFF7E57C2))
@@ -655,7 +655,7 @@ private fun Spo2AndStressCard(
     stress: Int?,
     modifier: Modifier = Modifier,
 ) {
-    Card(modifier = modifier, colors = CustomColors.cardColorsOnSurfaceContainer) {
+    Card(modifier = modifier, colors = wxCardColors, border = wxCardBorder,) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Text("血氧 & 压力", style = MaterialTheme.typography.titleMedium)
             Row(

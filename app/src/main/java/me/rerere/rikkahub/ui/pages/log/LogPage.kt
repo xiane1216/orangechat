@@ -51,6 +51,10 @@ import me.rerere.rikkahub.utils.JsonInstantPretty
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import me.rerere.rikkahub.ui.pages.main.WxColors
+import me.rerere.rikkahub.ui.pages.main.WxSubTopBar
+import me.rerere.rikkahub.ui.pages.main.wxCardBorder
+import me.rerere.rikkahub.ui.pages.main.wxCardColors
 
 @Composable
 fun LogPage() {
@@ -58,11 +62,9 @@ fun LogPage() {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
     Scaffold(
+        contentColor = WxColors.t1,
         topBar = {
-            LargeFlexibleTopAppBar(
-                title = { Text("Logs") },
-                navigationIcon = { BackButton() },
-                actions = {
+            WxSubTopBar(title = "Logs", actions = {
                     IconButton(
                         onClick = {
                             Logging.clear()
@@ -71,13 +73,10 @@ fun LogPage() {
                     ) {
                         Icon(HugeIcons.Delete01, null)
                     }
-                },
-                scrollBehavior = scrollBehavior,
-                colors = CustomColors.topBarColors,
-            )
+                })
         },
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-        containerColor = CustomColors.topBarColors.containerColor,
+        containerColor = WxColors.pageBackground,
     ) { contentPadding ->
         UnifiedLogList(
             logs = logs,
@@ -133,7 +132,7 @@ private fun RequestLogCard(log: LogEntry.RequestLog, onClick: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick),
-        colors = CustomColors.cardColorsOnSurfaceContainer,
+        colors = wxCardColors, border = wxCardBorder,
     ) {
         Column(
             modifier = Modifier.padding(12.dp),
@@ -348,7 +347,7 @@ private fun TextLogCard(log: LogEntry.TextLog) {
 
     Card(
         modifier = Modifier.fillMaxWidth(),
-        colors = CustomColors.cardColorsOnSurfaceContainer,
+        colors = wxCardColors, border = wxCardBorder,
     ) {
         SelectionContainer {
             Column(modifier = Modifier.padding(12.dp)) {

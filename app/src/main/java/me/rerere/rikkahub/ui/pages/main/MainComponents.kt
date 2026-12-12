@@ -28,6 +28,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CardColors
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
@@ -263,7 +265,7 @@ fun WxCardGroup(
                         CompositionLocalProvider(LocalContentColor provides t1) {
                             ProvideTextStyle(WxType.rowTitle) { item.headlineContent() }
                         }
-                        item.supportingContent?.takeIf { showSupporting }?.let { supporting ->
+                        item.supportingContent?.takeIf { showSupporting || item.keepSupporting }?.let { supporting ->
                             Spacer(Modifier.height(2.dp))
                             CompositionLocalProvider(LocalContentColor provides t2) {
                                 ProvideTextStyle(WxType.rowSubtitle) { supporting() }
@@ -442,6 +444,40 @@ fun WxSearchBox(
                     .clickable { onValueChange("") },
             )
         }
+    }
+}
+
+/** 演示稿卡片配色：卡片底 + 主文字色。必须同时给 contentColor，否则深色模式卡片里的文字会变黑 */
+val wxCardColors: CardColors
+    @Composable get() = CardDefaults.cardColors(containerColor = WxColors.card, contentColor = WxColors.t1)
+
+/** 演示稿卡片细描边 */
+val wxCardBorder: BorderStroke
+    @Composable get() = BorderStroke(1.dp, WxColors.cardBorder)
+
+/** 提醒色（演示稿 --warn）与红字（演示稿 --red） */
+val wxWarn: Color
+    @Composable get() = Color(0xFFC9A26B)
+
+val wxRed: Color
+    @Composable get() = Color(0xFFD07A72)
+
+/** 状态行：Lucide 对勾 / 三角提醒小图标 + 文字（替代文案里的 ✓ / ⚠） */
+@Composable
+fun WxStatusLine(
+    ok: Boolean,
+    text: String,
+    modifier: Modifier = Modifier,
+    color: Color = Color.Unspecified,
+) {
+    Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
+        LcIcon(
+            id = if (ok) R.drawable.ic_lc_check else R.drawable.ic_lc_triangle_alert,
+            tint = if (ok) wxAccent else wxWarn,
+            size = 14.dp,
+        )
+        Spacer(Modifier.width(6.dp))
+        Text(text = text, color = color)
     }
 }
 

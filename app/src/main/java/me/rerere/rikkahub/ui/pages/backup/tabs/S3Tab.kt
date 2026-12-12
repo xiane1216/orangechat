@@ -73,6 +73,8 @@ import me.rerere.rikkahub.utils.onLoading
 import me.rerere.rikkahub.utils.onSuccess
 import me.rerere.rikkahub.utils.toLocalDateTime
 import java.time.Instant
+import me.rerere.rikkahub.ui.pages.main.WxCardGroup
+import me.rerere.rikkahub.ui.pages.main.WxSwitch
 
 @Composable
 fun S3Tab(
@@ -126,7 +128,7 @@ fun S3Tab(
                 fileSummaryText = backupFileSummary
             )
 
-            CardGroup {
+            WxCardGroup {
                 item(
                     headlineContent = { Text(stringResource(R.string.backup_page_s3_endpoint)) },
                     supportingContent = {
@@ -137,7 +139,7 @@ fun S3Tab(
                             placeholder = { Text("https://s3.amazonaws.com") },
                             singleLine = true
                         )
-                    },
+                    }, keepSupporting = true,
                 )
                 item(
                     headlineContent = { Text(stringResource(R.string.backup_page_s3_access_key_id)) },
@@ -148,7 +150,7 @@ fun S3Tab(
                             onValueChange = { updateS3Config(s3Config.copy(accessKeyId = it.trim())) },
                             singleLine = true
                         )
-                    },
+                    }, keepSupporting = true,
                 )
                 item(
                     headlineContent = { Text(stringResource(R.string.backup_page_s3_secret_access_key)) },
@@ -171,7 +173,7 @@ fun S3Tab(
                             },
                             singleLine = true
                         )
-                    },
+                    }, keepSupporting = true,
                 )
                 item(
                     headlineContent = { Text(stringResource(R.string.backup_page_s3_bucket)) },
@@ -183,7 +185,7 @@ fun S3Tab(
                             placeholder = { Text("my-bucket") },
                             singleLine = true
                         )
-                    },
+                    }, keepSupporting = true,
                 )
                 item(
                     headlineContent = { Text(stringResource(R.string.backup_page_s3_region)) },
@@ -195,7 +197,7 @@ fun S3Tab(
                             placeholder = { Text("auto") },
                             singleLine = true
                         )
-                    },
+                    }, keepSupporting = true,
                 )
                 item(
                     headlineContent = { Text("Path-Style 访问") },
@@ -209,17 +211,17 @@ fun S3Tab(
                         )
                     },
                     trailingContent = {
-                        Switch(
+                        WxSwitch(
                             checked = s3Config.pathStyle,
                             onCheckedChange = { enabled ->
                                 updateS3Config(s3Config.copy(pathStyle = enabled))
                             }
                         )
-                    }
+                    },
                 )
             }
 
-            CardGroup {
+            WxCardGroup {
                 item(
                     headlineContent = { Text(stringResource(R.string.backup_page_backup_items)) },
                     supportingContent = {
@@ -251,7 +253,7 @@ fun S3Tab(
                                 }
                             }
                         }
-                    },
+                    }, keepSupporting = true,
                 )
             }
         }
@@ -446,7 +448,7 @@ private fun BackupStatusCard(
     lastBackupText: String,
     fileSummaryText: String,
 ) {
-    CardGroup {
+    WxCardGroup {
         item(
             headlineContent = {
                 Text(
@@ -469,7 +471,7 @@ private fun BackupStatusCard(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-            },
+            }, keepSupporting = true,
         )
     }
 }
@@ -481,7 +483,7 @@ private fun S3BackupItemCard(
     onDelete: (S3BackupItem) -> Unit = {},
     onRestore: (S3BackupItem) -> Unit = {},
 ) {
-    CardGroup {
+    WxCardGroup {
         item(
             headlineContent = {
                 Text(
@@ -543,7 +545,7 @@ private fun S3BackupItemCard(
                         }
                     }
                 }
-            },
+            }, keepSupporting = true,
         )
     }
 }

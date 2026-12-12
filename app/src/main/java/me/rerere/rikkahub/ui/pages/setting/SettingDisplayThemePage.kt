@@ -45,6 +45,11 @@ import me.rerere.rikkahub.ui.pages.setting.components.PresetThemeButtonGroup
 import me.rerere.rikkahub.ui.theme.CustomColors
 import me.rerere.rikkahub.utils.plus
 import org.koin.androidx.compose.koinViewModel
+import me.rerere.rikkahub.ui.pages.main.WxColors
+import me.rerere.rikkahub.ui.pages.main.WxSubTopBar
+import me.rerere.rikkahub.ui.pages.main.WxSwitch
+import me.rerere.rikkahub.ui.pages.main.WxCardGroup
+import me.rerere.rikkahub.ui.pages.main.wxCard
 
 @Composable
 fun SettingDisplayThemePage(vm: SettingVM = koinViewModel()) {
@@ -61,16 +66,12 @@ fun SettingDisplayThemePage(vm: SettingVM = koinViewModel()) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
     Scaffold(
+        contentColor = WxColors.t1,
         topBar = {
-            LargeFlexibleTopAppBar(
-                title = { Text("主题外观") },
-                navigationIcon = { BackButton() },
-                scrollBehavior = scrollBehavior,
-                colors = CustomColors.topBarColors
-            )
+            WxSubTopBar(title = "主题外观")
         },
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-        containerColor = CustomColors.topBarColors.containerColor
+        containerColor = WxColors.pageBackground
     ) { contentPadding ->
         LazyColumn(
             modifier = Modifier.fillMaxWidth(),
@@ -78,82 +79,48 @@ fun SettingDisplayThemePage(vm: SettingVM = koinViewModel()) {
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             item {
-                Column(
+                WxCardGroup(
                     modifier = Modifier.padding(horizontal = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                    title = { Text(stringResource(R.string.setting_page_theme_setting)) },
                 ) {
-                    Text(
-                        text = stringResource(R.string.setting_page_theme_setting),
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(start = 4.dp, top = 8.dp, bottom = 8.dp)
-                    )
-                    ListItem(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(
-                                RoundedCornerShape(
-                                    topStart = 20.dp,
-                                    topEnd = 20.dp,
-                                    bottomStart = 4.dp,
-                                    bottomEnd = 4.dp
-                                )
-                            ),
+                    item(
                         headlineContent = { Text(stringResource(R.string.setting_page_dynamic_color)) },
-                        supportingContent = { Text(stringResource(R.string.setting_page_dynamic_color_desc)) },
                         trailingContent = {
-                            Switch(
+                            WxSwitch(
                                 checked = settings.dynamicColor,
                                 onCheckedChange = { vm.updateSettings(settings.copy(dynamicColor = it)) },
                             )
                         },
-                        colors = CustomColors.listItemColors,
                     )
-                    // Custom theme management entry
-                    ListItem(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(4.dp))
-                            .clickable { navController.navigate(Screen.SettingTheme) },
+                    item(
+                        onClick = { navController.navigate(Screen.SettingTheme) },
                         headlineContent = { Text("自定义主题管理") },
-                        supportingContent = { Text("HCT 色彩算法自定义主题") },
-                        colors = CustomColors.listItemColors,
                     )
-                    if (!settings.dynamicColor) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(4.dp))
-                                .background(MaterialTheme.colorScheme.surfaceBright)
-                        ) {
-                            PresetThemeButtonGroup(
-                                themeId = settings.themeId,
-                                modifier = Modifier.fillMaxWidth(),
-                                onChangeTheme = { vm.updateSettings(settings.copy(themeId = it)) }
-                            )
-                        }
-                    }
-                    ListItem(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(
-                                RoundedCornerShape(
-                                    topStart = 4.dp,
-                                    topEnd = 4.dp,
-                                    bottomStart = 20.dp,
-                                    bottomEnd = 20.dp
-                                )
-                            ),
+                    item(
                         headlineContent = { Text(stringResource(R.string.setting_display_page_amoled_dark_mode_title)) },
-                        supportingContent = { Text(stringResource(R.string.setting_display_page_amoled_dark_mode_desc)) },
                         trailingContent = {
-                            Switch(
+                            WxSwitch(
                                 checked = amoledDarkMode,
                                 onCheckedChange = { amoledDarkMode = it }
                             )
                         },
-                        colors = CustomColors.listItemColors,
                     )
+                }
+            }
+            if (!settings.dynamicColor) {
+                item {
+                    Box(
+                        modifier = Modifier
+                            .padding(horizontal = 8.dp)
+                            .fillMaxWidth()
+                            .wxCard(WxColors.card, WxColors.cardBorder, corner = 14.dp)
+                    ) {
+                        PresetThemeButtonGroup(
+                            themeId = settings.themeId,
+                            modifier = Modifier.fillMaxWidth(),
+                            onChangeTheme = { vm.updateSettings(settings.copy(themeId = it)) }
+                        )
+                    }
                 }
             }
         }

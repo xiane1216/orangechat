@@ -41,6 +41,10 @@ import me.rerere.rikkahub.ui.hooks.useEditState
 import me.rerere.rikkahub.ui.theme.CustomColors
 import me.rerere.rikkahub.utils.plus
 import org.koin.androidx.compose.koinViewModel
+import me.rerere.rikkahub.ui.pages.main.WxCardGroup
+import me.rerere.rikkahub.ui.pages.main.WxColors
+import me.rerere.rikkahub.ui.pages.main.WxSubTopBar
+import me.rerere.rikkahub.ui.pages.main.WxSwitch
 
 @Composable
 fun SettingDisplayGeneralPage(vm: SettingVM = koinViewModel()) {
@@ -65,16 +69,12 @@ fun SettingDisplayGeneralPage(vm: SettingVM = koinViewModel()) {
     }
 
     Scaffold(
+        contentColor = WxColors.t1,
         topBar = {
-            LargeFlexibleTopAppBar(
-                title = { Text("通用设置") },
-                navigationIcon = { BackButton() },
-                scrollBehavior = scrollBehavior,
-                colors = CustomColors.topBarColors
-            )
+            WxSubTopBar(title = "通用设置")
         },
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-        containerColor = CustomColors.topBarColors.containerColor
+        containerColor = WxColors.pageBackground
     ) { contentPadding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
@@ -82,7 +82,7 @@ fun SettingDisplayGeneralPage(vm: SettingVM = koinViewModel()) {
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             item {
-                CardGroup(
+                WxCardGroup(
                     modifier = Modifier.padding(horizontal = 8.dp),
                     title = { Text(stringResource(R.string.setting_page_general_settings)) },
                 ) {
@@ -90,7 +90,7 @@ fun SettingDisplayGeneralPage(vm: SettingVM = koinViewModel()) {
                         headlineContent = { Text(stringResource(R.string.setting_display_page_create_new_conversation_on_start_title)) },
                         supportingContent = { Text(stringResource(R.string.setting_display_page_create_new_conversation_on_start_desc)) },
                         trailingContent = {
-                            Switch(
+                            WxSwitch(
                                 checked = createNewConversationOnStart,
                                 onCheckedChange = { createNewConversationOnStart = it }
                             )
@@ -100,7 +100,7 @@ fun SettingDisplayGeneralPage(vm: SettingVM = koinViewModel()) {
                         headlineContent = { Text(stringResource(R.string.setting_display_page_show_updates_title)) },
                         supportingContent = { Text(stringResource(R.string.setting_display_page_show_updates_desc)) },
                         trailingContent = {
-                            Switch(
+                            WxSwitch(
                                 checked = displaySetting.showUpdates,
                                 onCheckedChange = {
                                     updateDisplaySetting(displaySetting.copy(showUpdates = it))

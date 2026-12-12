@@ -52,6 +52,12 @@ import me.rerere.rikkahub.workflow.repository.WorkflowRepository.Loaded
 import org.koin.androidx.compose.koinViewModel
 import java.time.Duration
 import java.time.Instant
+import me.rerere.rikkahub.ui.pages.main.WxColors
+import me.rerere.rikkahub.ui.pages.main.WxSubTopBar
+import me.rerere.rikkahub.ui.pages.main.WxSwitch
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.ui.graphics.Color
+import me.rerere.rikkahub.ui.pages.main.wxCard
 
 @Composable
 fun WorkflowsScreen(vm: WorkflowsViewModel = koinViewModel()) {
@@ -78,16 +84,12 @@ fun WorkflowsScreen(vm: WorkflowsViewModel = koinViewModel()) {
     }
 
     Scaffold(
+        contentColor = WxColors.t1,
         topBar = {
-            LargeFlexibleTopAppBar(
-                title = { Text("工作流") },
-                navigationIcon = { BackButton() },
-                scrollBehavior = scrollBehavior,
-                colors = CustomColors.topBarColors,
-            )
+            WxSubTopBar(title = "工作流")
         },
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-        containerColor = CustomColors.topBarColors.containerColor,
+        containerColor = WxColors.pageBackground,
     ) { innerPadding ->
         if (workflows.isEmpty()) {
             Box(
@@ -106,7 +108,7 @@ fun WorkflowsScreen(vm: WorkflowsViewModel = koinViewModel()) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = innerPadding + PaddingValues(8.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 items(workflows, key = { it.entity.id }) { loaded ->
                     WorkflowRow(
@@ -150,9 +152,11 @@ private fun WorkflowRow(
 
     ListItem(
         modifier = Modifier
+            .padding(horizontal = 8.dp)
             .fillMaxWidth()
-            .clickable { onTap() }
-            .padding(horizontal = 8.dp),
+            .wxCard(WxColors.card, WxColors.cardBorder, corner = 14.dp)
+            .clickable { onTap() },
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         headlineContent = { Text(loaded.entity.name) },
         supportingContent = {
             Text(
@@ -162,10 +166,9 @@ private fun WorkflowRow(
             )
         },
         trailingContent = {
-            Switch(checked = loaded.entity.enabled, onCheckedChange = onToggle)
+            WxSwitch(checked = loaded.entity.enabled, onCheckedChange = onToggle)
         },
     )
-    HorizontalDivider()
 }
 
 internal fun oneLineTriggerSummary(def: WorkflowDefinition): String = when (val t = def.trigger) {

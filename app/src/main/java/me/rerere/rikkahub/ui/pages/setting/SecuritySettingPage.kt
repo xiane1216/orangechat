@@ -35,6 +35,14 @@ import me.rerere.rikkahub.ui.components.ui.CardGroup
 import me.rerere.rikkahub.ui.theme.CustomColors
 import me.rerere.rikkahub.utils.plus
 import org.koin.androidx.compose.koinViewModel
+import androidx.compose.foundation.layout.size
+import me.rerere.rikkahub.ui.pages.main.WxCardGroup
+import me.rerere.rikkahub.ui.pages.main.WxColors
+import me.rerere.rikkahub.ui.pages.main.WxSubTopBar
+import me.rerere.rikkahub.ui.pages.main.WxSwitch
+import androidx.compose.foundation.layout.Row
+import androidx.compose.ui.Alignment
+import me.rerere.rikkahub.ui.pages.main.wxRed
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -43,16 +51,12 @@ fun SecuritySettingPage(vm: SettingVM = koinViewModel()) {
     val settings by vm.settings.collectAsStateWithLifecycle()
 
     Scaffold(
+        contentColor = WxColors.t1,
         topBar = {
-            LargeFlexibleTopAppBar(
-                title = { Text("安全设置") },
-                navigationIcon = { BackButton() },
-                scrollBehavior = scrollBehavior,
-                colors = CustomColors.topBarColors
-            )
+            WxSubTopBar(title = "安全设置")
         },
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-        containerColor = CustomColors.topBarColors.containerColor
+        containerColor = WxColors.pageBackground
     ) { innerPadding ->
         Column(
             modifier = Modifier
@@ -61,9 +65,8 @@ fun SecuritySettingPage(vm: SettingVM = koinViewModel()) {
                 .padding(innerPadding + PaddingValues(16.dp)),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            CardGroup {
+            WxCardGroup {
                 item(
-                    leadingContent = { Icon(HugeIcons.Alert01, null) },
                     headlineContent = { Text("强制确认工具调用") },
                     supportingContent = {
                         Text(
@@ -73,7 +76,7 @@ fun SecuritySettingPage(vm: SettingVM = koinViewModel()) {
                         )
                     },
                     trailingContent = {
-                        Switch(
+                        WxSwitch(
                             checked = settings.forceConfirmToolCalls && !settings.autoApproveAllTools,
                             onCheckedChange = { enabled ->
                                 vm.updateSettings(settings.copy(forceConfirmToolCalls = enabled, autoApproveAllTools = false))
@@ -82,17 +85,21 @@ fun SecuritySettingPage(vm: SettingVM = koinViewModel()) {
                     }
                 )
                 item(
-                    leadingContent = { Icon(HugeIcons.Alert01, null) },
-                    headlineContent = { Text("自动批准所有工具调用") },
+                    headlineContent = {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("自动批准所有工具调用")
+                            Text("（降低安全性）", color = wxRed)
+                        }
+                    },
                     supportingContent = {
                         Text(
-                            "懒人模式：AI 调用任何工具时自动允许，不再弹窗确认（⚠️ 降低安全性）",
+                            "懒人模式：AI 调用任何工具时自动允许，不再弹窗确认（降低安全性）",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     },
                     trailingContent = {
-                        Switch(
+                        WxSwitch(
                             checked = settings.autoApproveAllTools,
                             onCheckedChange = { enabled ->
                                 vm.updateSettings(settings.copy(autoApproveAllTools = enabled, forceConfirmToolCalls = !enabled))
@@ -101,7 +108,6 @@ fun SecuritySettingPage(vm: SettingVM = koinViewModel()) {
                     }
                 )
                 item(
-                    leadingContent = { Icon(HugeIcons.Alert01, null) },
                     headlineContent = { Text("后台工作流拦截敏感工具") },
                     supportingContent = {
                         Text(
@@ -111,7 +117,7 @@ fun SecuritySettingPage(vm: SettingVM = koinViewModel()) {
                         )
                     },
                     trailingContent = {
-                        Switch(
+                        WxSwitch(
                             checked = settings.workflowHeadlessBlockSensitive && !settings.autoApproveAllTools,
                             onCheckedChange = { enabled ->
                                 vm.updateSettings(settings.copy(workflowHeadlessBlockSensitive = enabled, autoApproveAllTools = false))

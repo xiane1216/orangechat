@@ -52,6 +52,10 @@ import me.rerere.rikkahub.ui.components.ui.CardGroup
 import me.rerere.rikkahub.ui.theme.CustomColors
 import me.rerere.rikkahub.utils.plus
 import org.koin.androidx.compose.koinViewModel
+import me.rerere.rikkahub.ui.pages.main.WxCardGroup
+import me.rerere.rikkahub.ui.pages.main.WxColors
+import me.rerere.rikkahub.ui.pages.main.WxSubTopBar
+import me.rerere.rikkahub.ui.pages.main.WxSwitch
 
 @Composable
 fun SettingDisplayIllustrationPage(vm: SettingVM = koinViewModel()) {
@@ -138,16 +142,12 @@ fun SettingDisplayIllustrationPage(vm: SettingVM = koinViewModel()) {
     }
 
     Scaffold(
+        contentColor = WxColors.t1,
         topBar = {
-            LargeFlexibleTopAppBar(
-                title = { Text("插图素材") },
-                navigationIcon = { BackButton() },
-                scrollBehavior = scrollBehavior,
-                colors = CustomColors.topBarColors
-            )
+            WxSubTopBar(title = "插图素材")
         },
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-        containerColor = CustomColors.topBarColors.containerColor
+        containerColor = WxColors.pageBackground
     ) { contentPadding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
@@ -156,18 +156,14 @@ fun SettingDisplayIllustrationPage(vm: SettingVM = koinViewModel()) {
         ) {
             // Input Background
             item {
-                CardGroup(
+                WxCardGroup(
                     modifier = Modifier.padding(horizontal = 8.dp),
                     title = { Text("输入框背景") },
                 ) {
                     item(
                         headlineContent = { Text("自定义输入框背景图") },
                         supportingContent = {
-                            Text(
-                                if (displaySetting.inputBackgroundPath.isNotBlank() && File(displaySetting.inputBackgroundPath).exists())
-                                    "当前背景: ${File(displaySetting.inputBackgroundPath).name}"
-                                else "选择一张图片作为输入框区域背景"
-                            )
+                            if (displaySetting.inputBackgroundPath.isNotBlank() && File(displaySetting.inputBackgroundPath).exists()) Text("当前背景: ${File(displaySetting.inputBackgroundPath).name}")
                         },
                         trailingContent = {
                             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -181,25 +177,21 @@ fun SettingDisplayIllustrationPage(vm: SettingVM = koinViewModel()) {
                                     bgPickerLauncher.launch(arrayOf("image/*"))
                                 }) { Text("选择图片") }
                             }
-                        },
+                        }, keepSupporting = true,
                     )
                 }
             }
 
             // Drawer Background
             item {
-                CardGroup(
+                WxCardGroup(
                     modifier = Modifier.padding(horizontal = 8.dp),
                     title = { Text("侧边栏背景") },
                 ) {
                     item(
                         headlineContent = { Text("自定义侧边栏背景图") },
                         supportingContent = {
-                            Text(
-                                if (displaySetting.drawerBackgroundPath.isNotBlank() && File(displaySetting.drawerBackgroundPath).exists())
-                                    "当前背景: ${File(displaySetting.drawerBackgroundPath).name}"
-                                else "选择一张图片作为侧边栏背景"
-                            )
+                            if (displaySetting.drawerBackgroundPath.isNotBlank() && File(displaySetting.drawerBackgroundPath).exists()) Text("当前背景: ${File(displaySetting.drawerBackgroundPath).name}")
                         },
                         trailingContent = {
                             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -213,25 +205,21 @@ fun SettingDisplayIllustrationPage(vm: SettingVM = koinViewModel()) {
                                     drawerBgPickerLauncher.launch(arrayOf("image/*"))
                                 }) { Text("选择图片") }
                             }
-                        },
+                        }, keepSupporting = true,
                     )
                 }
             }
 
             // 气泡背景图 & 圆角
             item {
-                CardGroup(
+                WxCardGroup(
                     modifier = Modifier.padding(horizontal = 8.dp),
                     title = { Text("气泡背景") },
                 ) {
                     item(
                         headlineContent = { Text("用户气泡背景图") },
                         supportingContent = {
-                            Text(
-                                if (displaySetting.userBubbleImagePath.isNotBlank() && File(displaySetting.userBubbleImagePath).exists())
-                                    "当前背景: ${File(displaySetting.userBubbleImagePath).name}"
-                                else "选择一张图片作为用户气泡背景"
-                            )
+                            if (displaySetting.userBubbleImagePath.isNotBlank() && File(displaySetting.userBubbleImagePath).exists()) Text("当前背景: ${File(displaySetting.userBubbleImagePath).name}")
                         },
                         trailingContent = {
                             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -245,16 +233,12 @@ fun SettingDisplayIllustrationPage(vm: SettingVM = koinViewModel()) {
                                     userBubbleBgPicker.launch(arrayOf("image/*"))
                                 }) { Text("选择图片") }
                             }
-                        },
+                        }, keepSupporting = true,
                     )
                     item(
                         headlineContent = { Text("AI气泡背景图") },
                         supportingContent = {
-                            Text(
-                                if (displaySetting.assistantBubbleImagePath.isNotBlank() && File(displaySetting.assistantBubbleImagePath).exists())
-                                    "当前背景: ${File(displaySetting.assistantBubbleImagePath).name}"
-                                else "选择一张图片作为AI气泡背景"
-                            )
+                            if (displaySetting.assistantBubbleImagePath.isNotBlank() && File(displaySetting.assistantBubbleImagePath).exists()) Text("当前背景: ${File(displaySetting.assistantBubbleImagePath).name}")
                         },
                         trailingContent = {
                             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -268,7 +252,7 @@ fun SettingDisplayIllustrationPage(vm: SettingVM = koinViewModel()) {
                                     aiBubbleBgPicker.launch(arrayOf("image/*"))
                                 }) { Text("选择图片") }
                             }
-                        },
+                        }, keepSupporting = true,
                     )
                     item(
                         headlineContent = { Text("气泡圆角(0=直角)") },
@@ -288,13 +272,13 @@ fun SettingDisplayIllustrationPage(vm: SettingVM = koinViewModel()) {
                                 )
                                 Text(text = "${displaySetting.bubbleCornerRadius.toInt()}")
                             }
-                        }
+                        }, keepSupporting = true,
                     )
                     item(
                         headlineContent = { Text("背景图叠加主题色遮罩") },
                         supportingContent = { Text("关=纯图片, 开=图片+主题色遮罩") },
                         trailingContent = {
-                            Switch(
+                            WxSwitch(
                                 checked = displaySetting.bubbleImageOverlayEnabled,
                                 onCheckedChange = {
                                     updateDisplaySetting(displaySetting.copy(bubbleImageOverlayEnabled = it))
@@ -307,7 +291,7 @@ fun SettingDisplayIllustrationPage(vm: SettingVM = koinViewModel()) {
 
             // Avatar Frame (QQ-style decoration)
             item {
-                CardGroup(
+                WxCardGroup(
                     modifier = Modifier.padding(horizontal = 8.dp),
                     title = { Text("头像挂件") },
                 ) {
@@ -371,7 +355,7 @@ fun SettingDisplayIllustrationPage(vm: SettingVM = koinViewModel()) {
                                             )
                                         }
                                     }
-                                },
+                                }, keepSupporting = true,
                             )
                             // 偏移 X
                             item(
@@ -386,7 +370,7 @@ fun SettingDisplayIllustrationPage(vm: SettingVM = koinViewModel()) {
                                         )
                                         Text("${displaySetting.userAvatarFrameOffsetX.toInt()}")
                                     }
-                                },
+                                }, keepSupporting = true,
                             )
                             // 偏移 Y
                             item(
@@ -401,7 +385,7 @@ fun SettingDisplayIllustrationPage(vm: SettingVM = koinViewModel()) {
                                         )
                                         Text("${displaySetting.userAvatarFrameOffsetY.toInt()}")
                                     }
-                                },
+                                }, keepSupporting = true,
                             )
                             // 缩放
                             item(
@@ -416,7 +400,7 @@ fun SettingDisplayIllustrationPage(vm: SettingVM = koinViewModel()) {
                                         )
                                         Text("${(displaySetting.userAvatarFrameScale * 100).toInt()}%")
                                     }
-                                },
+                                }, keepSupporting = true,
                             )
                         }
                     }
@@ -481,7 +465,7 @@ fun SettingDisplayIllustrationPage(vm: SettingVM = koinViewModel()) {
                                             )
                                         }
                                     }
-                                },
+                                }, keepSupporting = true,
                             )
                             // 偏移 X
                             item(
@@ -496,7 +480,7 @@ fun SettingDisplayIllustrationPage(vm: SettingVM = koinViewModel()) {
                                         )
                                         Text("${displaySetting.aiAvatarFrameOffsetX.toInt()}")
                                     }
-                                },
+                                }, keepSupporting = true,
                             )
                             // 偏移 Y
                             item(
@@ -511,7 +495,7 @@ fun SettingDisplayIllustrationPage(vm: SettingVM = koinViewModel()) {
                                         )
                                         Text("${displaySetting.aiAvatarFrameOffsetY.toInt()}")
                                     }
-                                },
+                                }, keepSupporting = true,
                             )
                             // 缩放
                             item(
@@ -526,7 +510,7 @@ fun SettingDisplayIllustrationPage(vm: SettingVM = koinViewModel()) {
                                         )
                                         Text("${(displaySetting.aiAvatarFrameScale * 100).toInt()}%")
                                     }
-                                },
+                                }, keepSupporting = true,
                             )
                         }
                     }

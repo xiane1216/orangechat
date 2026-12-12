@@ -111,6 +111,10 @@ import me.rerere.rikkahub.ui.theme.CustomColors
 import me.rerere.rikkahub.ui.theme.extendColors
 import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.koinInject
+import me.rerere.rikkahub.ui.pages.main.WxColors
+import me.rerere.rikkahub.ui.pages.main.WxSubTopBar
+import me.rerere.rikkahub.ui.pages.main.wxCardBorder
+import me.rerere.rikkahub.ui.pages.main.wxCardColors
 
 @Composable
 fun SettingMcpPage(vm: SettingVM = koinViewModel()) {
@@ -138,15 +142,9 @@ fun SettingMcpPage(vm: SettingVM = koinViewModel()) {
     var showImportDialog by remember { mutableStateOf(false) }
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     Scaffold(
+        contentColor = WxColors.t1,
         topBar = {
-            LargeFlexibleTopAppBar(
-                title = {
-                    Text(stringResource(R.string.setting_mcp_page_title))
-                },
-                navigationIcon = {
-                    BackButton()
-                },
-                actions = {
+            WxSubTopBar(title = stringResource(R.string.setting_mcp_page_title), actions = {
                     IconButton(
                         onClick = {
                             showImportDialog = true
@@ -161,13 +159,10 @@ fun SettingMcpPage(vm: SettingVM = koinViewModel()) {
                     ) {
                         Icon(HugeIcons.Add01, null)
                     }
-                },
-                scrollBehavior = scrollBehavior,
-                colors = CustomColors.topBarColors
-            )
+                })
         },
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-        containerColor = CustomColors.topBarColors.containerColor
+        containerColor = WxColors.pageBackground
     ) { innerPadding ->
         val mcpManager = koinInject<McpManager>()
         val status by mcpManager.syncingStatus.collectAsStateWithLifecycle()
@@ -278,9 +273,7 @@ private fun McpServerItem(
         modifier = modifier
     ) {
         Card(
-            colors = CardDefaults.cardColors(
-                containerColor = CustomColors.listItemColors.containerColor
-            )
+            colors = wxCardColors, border = wxCardBorder,
         ) {
             Row(
                 modifier = Modifier
@@ -838,9 +831,7 @@ private fun McpToolCard(
 ) {
     var expanded by remember { mutableStateOf(false) }
     Card(
-        colors = CardDefaults.cardColors(
-            containerColor = CustomColors.listItemColors.containerColor
-        )
+        colors = wxCardColors, border = wxCardBorder,
     ) {
         Column(
             modifier = Modifier

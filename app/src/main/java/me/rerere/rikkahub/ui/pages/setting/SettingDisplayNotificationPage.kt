@@ -37,6 +37,10 @@ import me.rerere.rikkahub.ui.components.ui.permission.rememberPermissionState
 import me.rerere.rikkahub.ui.theme.CustomColors
 import me.rerere.rikkahub.utils.plus
 import org.koin.androidx.compose.koinViewModel
+import me.rerere.rikkahub.ui.pages.main.WxCardGroup
+import me.rerere.rikkahub.ui.pages.main.WxColors
+import me.rerere.rikkahub.ui.pages.main.WxSubTopBar
+import me.rerere.rikkahub.ui.pages.main.WxSwitch
 
 @Composable
 fun SettingDisplayNotificationPage(vm: SettingVM = koinViewModel()) {
@@ -58,16 +62,12 @@ fun SettingDisplayNotificationPage(vm: SettingVM = koinViewModel()) {
     PermissionManager(permissionState = permissionState)
 
     Scaffold(
+        contentColor = WxColors.t1,
         topBar = {
-            LargeFlexibleTopAppBar(
-                title = { Text("通知与TTS") },
-                navigationIcon = { BackButton() },
-                scrollBehavior = scrollBehavior,
-                colors = CustomColors.topBarColors
-            )
+            WxSubTopBar(title = "通知与TTS")
         },
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-        containerColor = CustomColors.topBarColors.containerColor
+        containerColor = WxColors.pageBackground
     ) { contentPadding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
@@ -76,7 +76,7 @@ fun SettingDisplayNotificationPage(vm: SettingVM = koinViewModel()) {
         ) {
             // 通知设置
             item {
-                CardGroup(
+                WxCardGroup(
                     modifier = Modifier.padding(horizontal = 8.dp),
                     title = { Text("通知设置") },
                 ) {
@@ -84,7 +84,7 @@ fun SettingDisplayNotificationPage(vm: SettingVM = koinViewModel()) {
                         headlineContent = { Text(stringResource(R.string.setting_display_page_notification_message_generated)) },
                         supportingContent = { Text(stringResource(R.string.setting_display_page_notification_message_generated_desc)) },
                         trailingContent = {
-                            Switch(
+                            WxSwitch(
                                 checked = displaySetting.enableNotificationOnMessageGeneration,
                                 onCheckedChange = {
                                     if (it && !permissionState.allPermissionsGranted) {
@@ -100,7 +100,7 @@ fun SettingDisplayNotificationPage(vm: SettingVM = koinViewModel()) {
                             headlineContent = { Text(stringResource(R.string.setting_display_page_live_update_notification)) },
                             supportingContent = { Text(stringResource(R.string.setting_display_page_live_update_notification_desc)) },
                             trailingContent = {
-                                Switch(
+                                WxSwitch(
                                     checked = displaySetting.enableLiveUpdateNotification,
                                     onCheckedChange = {
                                         updateDisplaySetting(displaySetting.copy(enableLiveUpdateNotification = it))
@@ -114,7 +114,7 @@ fun SettingDisplayNotificationPage(vm: SettingVM = koinViewModel()) {
 
             // TTS设置
             item {
-                CardGroup(
+                WxCardGroup(
                     modifier = Modifier.padding(horizontal = 8.dp),
                     title = { Text(stringResource(R.string.setting_page_tts_settings)) },
                 ) {
@@ -122,7 +122,7 @@ fun SettingDisplayNotificationPage(vm: SettingVM = koinViewModel()) {
                         headlineContent = { Text(stringResource(R.string.setting_display_page_tts_only_read_quoted_title)) },
                         supportingContent = { Text(stringResource(R.string.setting_display_page_tts_only_read_quoted_desc)) },
                         trailingContent = {
-                            Switch(
+                            WxSwitch(
                                 checked = displaySetting.ttsOnlyReadQuoted,
                                 onCheckedChange = {
                                     updateDisplaySetting(displaySetting.copy(ttsOnlyReadQuoted = it))
@@ -134,7 +134,7 @@ fun SettingDisplayNotificationPage(vm: SettingVM = koinViewModel()) {
                         headlineContent = { Text(stringResource(R.string.setting_display_page_auto_play_tts_title)) },
                         supportingContent = { Text(stringResource(R.string.setting_display_page_auto_play_tts_desc)) },
                         trailingContent = {
-                            Switch(
+                            WxSwitch(
                                 checked = displaySetting.autoPlayTTSAfterGeneration,
                                 onCheckedChange = {
                                     updateDisplaySetting(displaySetting.copy(autoPlayTTSAfterGeneration = it))

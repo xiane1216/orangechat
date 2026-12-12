@@ -41,6 +41,7 @@ import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
+import me.rerere.rikkahub.ui.pages.main.WxCardGroup
 
 @Composable
 fun ImportExportTab(
@@ -186,7 +187,7 @@ fun ImportExportTab(
         }
 
         item {
-            CardGroup {
+            WxCardGroup {
                 item(
                     onClick = if (!isExporting) {
                         {
@@ -197,13 +198,7 @@ fun ImportExportTab(
                     } else null,
                     headlineContent = { Text(stringResource(R.string.backup_page_local_backup_export)) },
                     supportingContent = {
-                        Text(
-                            if (isExporting) {
-                                stringResource(R.string.backup_page_exporting)
-                            } else {
-                                stringResource(R.string.backup_page_export_desc)
-                            }
-                        )
+                        if (isExporting) Text(stringResource(R.string.backup_page_exporting))
                     },
                     leadingContent = {
                         if (isExporting) {
@@ -211,7 +206,7 @@ fun ImportExportTab(
                         } else {
                             Icon(HugeIcons.File01, null)
                         }
-                    },
+                    }, keepSupporting = true,
                 )
 
                 item(
@@ -223,13 +218,7 @@ fun ImportExportTab(
                     } else null,
                     headlineContent = { Text(stringResource(R.string.backup_page_local_backup_import)) },
                     supportingContent = {
-                        Text(
-                            if (isRestoring) {
-                                stringResource(R.string.backup_page_importing)
-                            } else {
-                                stringResource(R.string.backup_page_import_desc)
-                            }
-                        )
+                        if (isRestoring) Text(stringResource(R.string.backup_page_importing))
                     },
                     leadingContent = {
                         if (isRestoring) {
@@ -237,7 +226,7 @@ fun ImportExportTab(
                         } else {
                             Icon(HugeIcons.FileImport, null)
                         }
-                    },
+                    }, keepSupporting = true,
                 )
             }
         }
@@ -249,7 +238,7 @@ fun ImportExportTab(
         }
 
         item {
-            CardGroup {
+            WxCardGroup {
                 item(
                     onClick = if (!isRestoring) {
                         {

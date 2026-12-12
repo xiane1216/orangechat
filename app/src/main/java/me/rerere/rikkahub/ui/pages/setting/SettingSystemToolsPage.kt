@@ -88,6 +88,12 @@ import me.rerere.rikkahub.ui.theme.CustomColors
 import me.rerere.rikkahub.utils.plus
 import me.rerere.rikkahub.Screen
 import org.koin.androidx.compose.koinViewModel
+import androidx.compose.foundation.layout.size
+import me.rerere.rikkahub.ui.pages.main.WxCardGroup
+import me.rerere.rikkahub.ui.pages.main.WxColors
+import me.rerere.rikkahub.ui.pages.main.WxStatusLine
+import me.rerere.rikkahub.ui.pages.main.WxSubTopBar
+import me.rerere.rikkahub.ui.pages.main.WxSwitch
 
 @Composable
 fun SettingSystemToolsPage(vm: SettingVM = koinViewModel()) {
@@ -138,16 +144,12 @@ fun SettingSystemToolsPage(vm: SettingVM = koinViewModel()) {
     // 搜索栏状态
 
     Scaffold(
+        contentColor = WxColors.t1,
         topBar = {
-            LargeFlexibleTopAppBar(
-                title = { Text("系统工具") },
-                navigationIcon = { BackButton() },
-                scrollBehavior = scrollBehavior,
-                colors = CustomColors.topBarColors
-            )
+            WxSubTopBar(title = "系统工具")
         },
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-        containerColor = CustomColors.topBarColors.containerColor
+        containerColor = WxColors.pageBackground
     ) { contentPadding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
@@ -158,7 +160,7 @@ fun SettingSystemToolsPage(vm: SettingVM = koinViewModel()) {
 
             // 安全提示
             item {
-                CardGroup(
+                WxCardGroup(
                     title = { Text(stringResource(R.string.system_tools_security_warning_title)) },
                     modifier = Modifier.padding(horizontal = 8.dp)
                 ) {
@@ -175,6 +177,7 @@ fun SettingSystemToolsPage(vm: SettingVM = koinViewModel()) {
                                 color = MaterialTheme.colorScheme.primary
                             )
                         },
+                        keepSupporting = true,
                         onClick = {
                             navController.navigate(
                                 Screen.Legal(
@@ -189,16 +192,16 @@ fun SettingSystemToolsPage(vm: SettingVM = koinViewModel()) {
 
             // 后台保活
             item {
-            CardGroup(
+            WxCardGroup(
                 title = { Text("后台保活") },
                 modifier = Modifier.padding(horizontal = 8.dp)
             ) {
                 item(
-                    leadingContent = { Icon(imageVector = HugeIcons.Pulse01, contentDescription = null) },
+                    leadingContent = { Icon(imageVector = HugeIcons.Pulse01, contentDescription = null, tint = WxColors.t2, modifier = Modifier.size(19.dp)) },
                     headlineContent = { Text(stringResource(R.string.setting_system_tools_keep_alive)) },
                     supportingContent = { Text(stringResource(R.string.setting_system_tools_keep_alive_desc)) },
                     trailingContent = {
-                        Switch(
+                        WxSwitch(
                             checked = keepAliveEnabled,
                             onCheckedChange = { enabled ->
                                 keepAliveEnabled = enabled
@@ -223,7 +226,7 @@ fun SettingSystemToolsPage(vm: SettingVM = koinViewModel()) {
                     && !notificationPermissionState.allPermissionsGranted
                 ) {
                     item(
-                        headlineContent = { Text("⚠ 通知权限未授予") },
+                        headlineContent = { WxStatusLine(ok = false, text = "通知权限未授予") },
                         supportingContent = { Text("开启保活需要通知权限以显示常驻通知") },
                         trailingContent = {
                             FilledTonalButton(onClick = { notificationPermissionState.requestPermissions() }) {
@@ -234,7 +237,7 @@ fun SettingSystemToolsPage(vm: SettingVM = koinViewModel()) {
                 }
                 if (keepAliveEnabled && KeepAliveService.isStartFailed(context)) {
                     item(
-                        headlineContent = { Text("⚠ 保活服务启动失败", color = MaterialTheme.colorScheme.error) },
+                        headlineContent = { WxStatusLine(ok = false, text = "保活服务启动失败", color = MaterialTheme.colorScheme.error) },
                         supportingContent = {
                             Text("系统拒绝拉起常驻服务（常见于通知权限被禁或厂商后台限制）。请授予通知权限、关闭电池优化并允许自启动后，重新开关一次保活。")
                         },
@@ -276,18 +279,16 @@ fun SettingSystemToolsPage(vm: SettingVM = koinViewModel()) {
 
             // 位置服务
             item {
-            CardGroup(
+            WxCardGroup(
                 title = { Text("位置服务") },
                 modifier = Modifier.padding(horizontal = 8.dp)
             ) {
                 item(
-                    leadingContent = {
-                        Icon(imageVector = HugeIcons.Location01, contentDescription = null)
-                    },
+                    leadingContent = { Icon(imageVector = HugeIcons.Location01, contentDescription = null, tint = WxColors.t2, modifier = Modifier.size(19.dp)) },
                     headlineContent = { Text("启用位置工具") },
                     supportingContent = { Text("允许AI获取您的当前位置，并使用高德API转换为地址") },
                     trailingContent = {
-                        Switch(
+                        WxSwitch(
                             checked = systemToolsSetting.locationAccess,
                             onCheckedChange = { enabled ->
                                 if (enabled && !locationPermissionState.allPermissionsGranted) {
@@ -300,7 +301,7 @@ fun SettingSystemToolsPage(vm: SettingVM = koinViewModel()) {
                 )
                 if (systemToolsSetting.locationAccess && !locationPermissionState.allPermissionsGranted) {
                     item(
-                        headlineContent = { Text("⚠ 位置权限未授予") },
+                        headlineContent = { WxStatusLine(ok = false, text = "位置权限未授予") },
                         supportingContent = { Text("点击授权按钮授予位置权限") },
                         trailingContent = {
                             FilledTonalButton(onClick = { locationPermissionState.requestPermissions() }) { Text("授权") }
@@ -320,7 +321,7 @@ fun SettingSystemToolsPage(vm: SettingVM = koinViewModel()) {
                                 shape = MaterialTheme.shapes.small,
                                 colors = TextFieldDefaults.colors(focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent)
                             )
-                        }
+                        }, keepSupporting = true,
                     )
                 }
             }
@@ -329,16 +330,16 @@ fun SettingSystemToolsPage(vm: SettingVM = koinViewModel()) {
 
             // 通知服务
             item {
-            CardGroup(
+            WxCardGroup(
                 title = { Text("通知服务") },
                 modifier = Modifier.padding(horizontal = 8.dp)
             ) {
                 item(
-                    leadingContent = { Icon(imageVector = HugeIcons.Notification02, contentDescription = null) },
+                    leadingContent = { Icon(imageVector = HugeIcons.Notification02, contentDescription = null, tint = WxColors.t2, modifier = Modifier.size(19.dp)) },
                     headlineContent = { Text("启用通知工具") },
                     supportingContent = { Text("允许AI读取今日通知，了解您的消息动态") },
                     trailingContent = {
-                        Switch(
+                        WxSwitch(
                             checked = systemToolsSetting.notificationAccess,
                             onCheckedChange = { enabled -> updateSystemToolsSetting(systemToolsSetting.copy(notificationAccess = enabled)) }
                         )
@@ -352,7 +353,7 @@ fun SettingSystemToolsPage(vm: SettingVM = koinViewModel()) {
                             val enabled = try {
                                 Settings.Secure.getString(context.contentResolver, "enabled_notification_listeners")?.contains(cn.flattenToString()) == true
                             } catch (_: Exception) { false }
-                            if (enabled) Text("✓ 已授予通知访问权限") else Text("⚠ 需要在系统设置中授予通知访问权限")
+                            if (enabled) WxStatusLine(ok = true, text = "已授予通知访问权限") else WxStatusLine(ok = false, text = "需要在系统设置中授予通知访问权限")
                         },
                         trailingContent = {
                             val cn = android.content.ComponentName(context, me.rerere.rikkahub.data.service.RikkaNotificationListenerService::class.java)
@@ -364,7 +365,7 @@ fun SettingSystemToolsPage(vm: SettingVM = koinViewModel()) {
                                     try { context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) } catch (_: Exception) {}
                                 }) { Text("去设置") }
                             }
-                        }
+                        }, keepSupporting = true,
                     )
                 }
             }
@@ -373,16 +374,16 @@ fun SettingSystemToolsPage(vm: SettingVM = koinViewModel()) {
 
             // App使用统计
             item {
-            CardGroup(
+            WxCardGroup(
                 title = { Text("应用使用统计") },
                 modifier = Modifier.padding(horizontal = 8.dp)
             ) {
                 item(
-                    leadingContent = { Icon(imageVector = HugeIcons.SmartPhone01, contentDescription = null) },
+                    leadingContent = { Icon(imageVector = HugeIcons.SmartPhone01, contentDescription = null, tint = WxColors.t2, modifier = Modifier.size(19.dp)) },
                     headlineContent = { Text("启用应用使用工具") },
                     supportingContent = { Text("允许AI查看您的应用使用情况和轨迹，需要使用情况访问权限") },
                     trailingContent = {
-                        Switch(
+                        WxSwitch(
                             checked = systemToolsSetting.appUsageAccess,
                             onCheckedChange = { enabled -> updateSystemToolsSetting(systemToolsSetting.copy(appUsageAccess = enabled)) }
                         )
@@ -392,7 +393,7 @@ fun SettingSystemToolsPage(vm: SettingVM = koinViewModel()) {
                     item(
                         headlineContent = { Text("使用情况访问权限") },
                         supportingContent = {
-                            if (SystemTools.hasAppUsagePermission(context)) Text("✓ 已授予使用情况访问权限") else Text("⚠ 需要在系统设置中授予使用情况访问权限")
+                            if (SystemTools.hasAppUsagePermission(context)) WxStatusLine(ok = true, text = "已授予使用情况访问权限") else WxStatusLine(ok = false, text = "需要在系统设置中授予使用情况访问权限")
                         },
                         trailingContent = {
                             if (!SystemTools.hasAppUsagePermission(context)) {
@@ -400,7 +401,7 @@ fun SettingSystemToolsPage(vm: SettingVM = koinViewModel()) {
                                     try { context.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) } catch (_: Exception) {}
                                 }) { Text("去设置") }
                             }
-                        }
+                        }, keepSupporting = true,
                     )
                 }
             }
@@ -409,16 +410,16 @@ fun SettingSystemToolsPage(vm: SettingVM = koinViewModel()) {
 
             // 探索周边
             item {
-            CardGroup(
+            WxCardGroup(
                 title = { Text("探索周边") },
                 modifier = Modifier.padding(horizontal = 8.dp)
             ) {
                 item(
-                    leadingContent = { Icon(imageVector = HugeIcons.Location01, contentDescription = null) },
+                    leadingContent = { Icon(imageVector = HugeIcons.Location01, contentDescription = null, tint = WxColors.t2, modifier = Modifier.size(19.dp)) },
                     headlineContent = { Text("启用周边探索") },
                     supportingContent = { Text("允许AI使用高德API搜索周边POI，如餐厅、商店、景点等") },
                     trailingContent = {
-                        Switch(
+                        WxSwitch(
                             checked = systemToolsSetting.locationExploreEnabled,
                             onCheckedChange = { enabled ->
                                 if (enabled && !locationPermissionState.allPermissionsGranted) locationPermissionState.requestPermissions()
@@ -441,7 +442,7 @@ fun SettingSystemToolsPage(vm: SettingVM = koinViewModel()) {
                                 singleLine = true,
                                 modifier = Modifier.padding(top = 8.dp)
                             )
-                        }
+                        }, keepSupporting = true,
                     )
                 }
             }
@@ -450,16 +451,16 @@ fun SettingSystemToolsPage(vm: SettingVM = koinViewModel()) {
 
             // Supabase 数据同步
             item {
-            CardGroup(
+            WxCardGroup(
                 title = { Text("Supabase 数据同步") },
                 modifier = Modifier.padding(horizontal = 8.dp)
             ) {
                 item(
-                    leadingContent = { Icon(imageVector = HugeIcons.SmartPhone01, contentDescription = null) },
+                    leadingContent = { Icon(imageVector = HugeIcons.SmartPhone01, contentDescription = null, tint = WxColors.t2, modifier = Modifier.size(19.dp)) },
                     headlineContent = { Text("启用 Supabase 同步") },
                     supportingContent = { Text("开启后立即同步一次，之后每15分钟自动同步") },
                     trailingContent = {
-                        Switch(
+                        WxSwitch(
                             checked = systemToolsSetting.supabaseEnabled,
                             onCheckedChange = { enabled ->
                                 val newSetting = systemToolsSetting.copy(supabaseEnabled = enabled)
@@ -471,13 +472,13 @@ fun SettingSystemToolsPage(vm: SettingVM = koinViewModel()) {
                     }
                 )
                 item(
-                    leadingContent = { Icon(imageVector = HugeIcons.SmartPhone01, contentDescription = null) },
+                    leadingContent = { Icon(imageVector = HugeIcons.SmartPhone01, contentDescription = null, tint = WxColors.t2, modifier = Modifier.size(19.dp)) },
                     headlineContent = { Text("开机/亮屏/黑屏事件推送") },
                     supportingContent = {
                         Text("开启后会在设备开机、亮屏、黑屏时立即推送一条事件记录到同一张数据表。需要保持一个常驻通知以实时监听亮屏/黑屏状态，会有持续小幅耗电；如遇频繁失效，请到系统设置中把本App加入电池优化白名单。")
                     },
                     trailingContent = {
-                        Switch(
+                        WxSwitch(
                             checked = systemToolsSetting.deviceEventTrackingEnabled,
                             onCheckedChange = { enabled ->
                                 val newSetting = systemToolsSetting.copy(deviceEventTrackingEnabled = enabled)
@@ -523,7 +524,7 @@ fun SettingSystemToolsPage(vm: SettingVM = koinViewModel()) {
                         if (!systemToolsSetting.supabaseEnabled) {
                             Text("未启用")
                         } else if (supabaseSyncing) {
-                            Text("🔄 同步中...")
+                            Text("同步中...")
                         } else {
                             val currentTime = System.currentTimeMillis()
                             val triggerTime = supabaseNextTime
@@ -532,12 +533,12 @@ fun SettingSystemToolsPage(vm: SettingVM = koinViewModel()) {
                                 val remainMinutes = remaining / 60_000
                                 val remainSeconds = (remaining % 60_000) / 1000
                                 val sdf = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.getDefault())
-                                Text("🕐 下次: ${sdf.format(java.util.Date(triggerTime))}（剩余 ${remainMinutes}分${remainSeconds}秒）")
+                                Text("下次: ${sdf.format(java.util.Date(triggerTime))}（剩余 ${remainMinutes}分${remainSeconds}秒）")
                             } else {
-                                Text("✅ 已开启，等待调度...")
+                                WxStatusLine(ok = true, text = "已开启，等待调度...")
                             }
                         }
-                    }
+                    }, keepSupporting = true,
                 )
                 item(
                     headlineContent = { Text("Supabase URL") },
@@ -550,7 +551,7 @@ fun SettingSystemToolsPage(vm: SettingVM = koinViewModel()) {
                             shape = MaterialTheme.shapes.small,
                             colors = TextFieldDefaults.colors(focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent)
                         )
-                    }
+                    }, keepSupporting = true,
                 )
                 item(
                     headlineContent = { Text("Supabase API Key") },
@@ -563,7 +564,7 @@ fun SettingSystemToolsPage(vm: SettingVM = koinViewModel()) {
                             shape = MaterialTheme.shapes.small,
                             colors = TextFieldDefaults.colors(focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent)
                         )
-                    }
+                    }, keepSupporting = true,
                 )
                 item(
                     headlineContent = { Text("设备数据表名") },
@@ -576,7 +577,7 @@ fun SettingSystemToolsPage(vm: SettingVM = koinViewModel()) {
                             shape = MaterialTheme.shapes.small,
                             colors = TextFieldDefaults.colors(focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent)
                         )
-                    }
+                    }, keepSupporting = true,
                 )
                 item(
                     headlineContent = { Text("说明") },
@@ -590,16 +591,16 @@ fun SettingSystemToolsPage(vm: SettingVM = koinViewModel()) {
 
             // 相机/拍照服务
             item {
-            CardGroup(
+            WxCardGroup(
                 title = { Text("相机/拍照服务") },
                 modifier = Modifier.padding(horizontal = 8.dp)
             ) {
                 item(
-                    leadingContent = { Icon(imageVector = HugeIcons.Camera01, contentDescription = null) },
+                    leadingContent = { Icon(imageVector = HugeIcons.Camera01, contentDescription = null, tint = WxColors.t2, modifier = Modifier.size(19.dp)) },
                     headlineContent = { Text("启用拍照工具") },
                     supportingContent = { Text("允许AI在后台拍照并识别图像内容（物体、场景、文字等），照片会发送给AI进行视觉分析") },
                     trailingContent = {
-                        Switch(
+                        WxSwitch(
                             checked = systemToolsSetting.cameraAccess,
                             onCheckedChange = { enabled ->
                                 if (enabled && !cameraPermissionState.allPermissionsGranted) cameraPermissionState.requestPermissions()
@@ -610,7 +611,7 @@ fun SettingSystemToolsPage(vm: SettingVM = koinViewModel()) {
                 )
                 if (systemToolsSetting.cameraAccess && !cameraPermissionState.allPermissionsGranted) {
                     item(
-                        headlineContent = { Text("⚠ 相机权限未授予") },
+                        headlineContent = { WxStatusLine(ok = false, text = "相机权限未授予") },
                         supportingContent = { Text("点击授权按钮授予相机权限") },
                         trailingContent = {
                             FilledTonalButton(onClick = { cameraPermissionState.requestPermissions() }) { Text("授权") }
@@ -623,16 +624,16 @@ fun SettingSystemToolsPage(vm: SettingVM = koinViewModel()) {
 
             // Gadgetbridge 健康数据
             item {
-            CardGroup(
+            WxCardGroup(
                 title = { Text("Gadgetbridge 健康数据") },
                 modifier = Modifier.padding(horizontal = 8.dp)
             ) {
                 item(
-                    leadingContent = { Icon(imageVector = HugeIcons.Watch01, contentDescription = null) },
+                    leadingContent = { Icon(imageVector = HugeIcons.Watch01, contentDescription = null, tint = WxColors.t2, modifier = Modifier.size(19.dp)) },
                     headlineContent = { Text("启用 Gadgetbridge 工具") },
                     supportingContent = { Text("允许AI读取手表的健康数据（步数、心率、睡眠等），需要存储权限和 Gadgetbridge 开启自动导出") },
                     trailingContent = {
-                        Switch(
+                        WxSwitch(
                             checked = systemToolsSetting.gadgetbridgeEnabled,
                             onCheckedChange = { enabled -> updateSystemToolsSetting(systemToolsSetting.copy(gadgetbridgeEnabled = enabled)) }
                         )
@@ -650,7 +651,7 @@ fun SettingSystemToolsPage(vm: SettingVM = koinViewModel()) {
                                 shape = MaterialTheme.shapes.small,
                                 colors = TextFieldDefaults.colors(focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent)
                             )
-                        }
+                        }, keepSupporting = true,
                     )
                     val hasStoragePermission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                         android.os.Environment.isExternalStorageManager()
@@ -659,7 +660,7 @@ fun SettingSystemToolsPage(vm: SettingVM = koinViewModel()) {
                     }
                     if (!hasStoragePermission) {
                         item(
-                            headlineContent = { Text("⚠ 存储权限未授予") },
+                            headlineContent = { WxStatusLine(ok = false, text = "存储权限未授予") },
                             supportingContent = { Text("需要存储权限才能读取 Gadgetbridge 导出的数据库文件") },
                             trailingContent = {
                                 FilledTonalButton(onClick = {
@@ -679,15 +680,15 @@ fun SettingSystemToolsPage(vm: SettingVM = koinViewModel()) {
                     val dbExists = if (hasStoragePermission) GadgetbridgeReader.dbFileExists(systemToolsSetting.gadgetbridgeDbPath) else false
                     if (hasStoragePermission && !dbExists) {
                         item(
-                            headlineContent = { Text("⚠ 数据库文件未找到") },
+                            headlineContent = { WxStatusLine(ok = false, text = "数据库文件未找到") },
                             supportingContent = { Text("请在 Gadgetbridge 设置中开启\"自动导出\"功能。默认路径: /sdcard/Download/手环/Gadgetbridge.db") }
                         )
                     }
                     val gbInstalled = try { context.packageManager.getPackageInfo("nodomain.freeyourgadget.gadgetbridge", 0) != null } catch (_: Exception) { false }
                     if (!gbInstalled) {
-                        item(headlineContent = { Text("⚠ Gadgetbridge 未安装") }, supportingContent = { Text("请先安装 Gadgetbridge 应用并配对您的穿戴设备") })
+                        item(headlineContent = { WxStatusLine(ok = false, text = "Gadgetbridge 未安装") }, supportingContent = { Text("请先安装 Gadgetbridge 应用并配对您的穿戴设备") })
                     } else if (dbExists && hasStoragePermission) {
-                        item(headlineContent = { Text("✓ 数据读取正常") }, supportingContent = { Text("已找到数据库文件并拥有存储权限，AI可以读取健康数据") })
+                        item(headlineContent = { WxStatusLine(ok = true, text = "数据读取正常") }, supportingContent = { Text("已找到数据库文件并拥有存储权限，AI可以读取健康数据") })
                     }
                 }
             }
@@ -696,16 +697,16 @@ fun SettingSystemToolsPage(vm: SettingVM = koinViewModel()) {
 
             // 设置闹钟
             item {
-            CardGroup(
+            WxCardGroup(
                 title = { Text("设置闹钟") },
                 modifier = Modifier.padding(horizontal = 8.dp)
             ) {
                 item(
-                    leadingContent = { Icon(imageVector = HugeIcons.Watch01, contentDescription = null) },
+                    leadingContent = { Icon(imageVector = HugeIcons.Watch01, contentDescription = null, tint = WxColors.t2, modifier = Modifier.size(19.dp)) },
                     headlineContent = { Text("启用闹钟工具") },
                     supportingContent = { Text("允许AI通过系统时钟应用为您设置设备闹钟") },
                     trailingContent = {
-                        Switch(
+                        WxSwitch(
                             checked = systemToolsSetting.alarmEnabled,
                             onCheckedChange = { enabled -> updateSystemToolsSetting(systemToolsSetting.copy(alarmEnabled = enabled)) }
                         )
@@ -722,16 +723,16 @@ fun SettingSystemToolsPage(vm: SettingVM = koinViewModel()) {
 
             // 设定定时器
             item {
-            CardGroup(
+            WxCardGroup(
                 title = { Text("设定定时器") },
                 modifier = Modifier.padding(horizontal = 8.dp)
             ) {
                 item(
-                    leadingContent = { Icon(imageVector = HugeIcons.Watch01, contentDescription = null) },
+                    leadingContent = { Icon(imageVector = HugeIcons.Watch01, contentDescription = null, tint = WxColors.t2, modifier = Modifier.size(19.dp)) },
                     headlineContent = { Text("启用定时器工具") },
                     supportingContent = { Text("允许AI通过系统时钟应用为您设置倒计时定时器") },
                     trailingContent = {
-                        Switch(
+                        WxSwitch(
                             checked = systemToolsSetting.timerEnabled,
                             onCheckedChange = { enabled -> updateSystemToolsSetting(systemToolsSetting.copy(timerEnabled = enabled)) }
                         )
@@ -749,16 +750,16 @@ fun SettingSystemToolsPage(vm: SettingVM = koinViewModel()) {
 
             // 电量信息
             item {
-            CardGroup(
+            WxCardGroup(
                 title = { Text("电量信息") },
                 modifier = Modifier.padding(horizontal = 8.dp)
             ) {
                 item(
-                    leadingContent = { Icon(imageVector = HugeIcons.BatteryFull, contentDescription = null) },
+                    leadingContent = { Icon(imageVector = HugeIcons.BatteryFull, contentDescription = null, tint = WxColors.t2, modifier = Modifier.size(19.dp)) },
                     headlineContent = { Text("启用电量工具") },
                     supportingContent = { Text("允许AI读取设备电量、充电状态、温度和健康信息，无需额外权限") },
                     trailingContent = {
-                        Switch(
+                        WxSwitch(
                             checked = systemToolsSetting.batteryEnabled,
                             onCheckedChange = { enabled -> updateSystemToolsSetting(systemToolsSetting.copy(batteryEnabled = enabled)) }
                         )
@@ -776,16 +777,16 @@ fun SettingSystemToolsPage(vm: SettingVM = koinViewModel()) {
 
             // 音乐控制
             item {
-            CardGroup(
+            WxCardGroup(
                 title = { Text("音乐控制") },
                 modifier = Modifier.padding(horizontal = 8.dp)
             ) {
                 item(
-                    leadingContent = { Icon(imageVector = HugeIcons.MusicNote03, contentDescription = null) },
+                    leadingContent = { Icon(imageVector = HugeIcons.MusicNote03, contentDescription = null, tint = WxColors.t2, modifier = Modifier.size(19.dp)) },
                     headlineContent = { Text("启用音乐控制工具") },
                     supportingContent = { Text("允许AI查看当前播放的音乐信息，并控制播放（播放、暂停、上一首、下一首、跳转），需要通知监听权限") },
                     trailingContent = {
-                        Switch(
+                        WxSwitch(
                             checked = systemToolsSetting.musicEnabled,
                             onCheckedChange = { enabled -> updateSystemToolsSetting(systemToolsSetting.copy(musicEnabled = enabled)) }
                         )
@@ -802,7 +803,7 @@ fun SettingSystemToolsPage(vm: SettingVM = koinViewModel()) {
                                     "enabled_notification_listeners"
                                 )?.contains(cn.flattenToString()) == true
                             } catch (_: Exception) { false }
-                            if (enabled) Text("✓ 通知监听权限已开启") else Text("⚠ 需要在系统设置中开启通知监听权限")
+                            if (enabled) WxStatusLine(ok = true, text = "通知监听权限已开启") else WxStatusLine(ok = false, text = "需要在系统设置中开启通知监听权限")
                         },
                         trailingContent = {
                             val cn = android.content.ComponentName(context, me.rerere.rikkahub.data.service.RikkaNotificationListenerService::class.java)
@@ -817,7 +818,7 @@ fun SettingSystemToolsPage(vm: SettingVM = koinViewModel()) {
                                     try { context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) } catch (_: Exception) {}
                                 }) { Text("去设置") }
                             }
-                        }
+                        }, keepSupporting = true,
                     )
                     item(
                         headlineContent = { Text("说明") },
@@ -830,16 +831,16 @@ fun SettingSystemToolsPage(vm: SettingVM = koinViewModel()) {
 
             // 短信读取
             item {
-            CardGroup(
+            WxCardGroup(
                 title = { Text("短信读取") },
                 modifier = Modifier.padding(horizontal = 8.dp)
             ) {
                 item(
-                    leadingContent = { Icon(imageVector = HugeIcons.SmartPhone01, contentDescription = null) },
+                    leadingContent = { Icon(imageVector = HugeIcons.SmartPhone01, contentDescription = null, tint = WxColors.t2, modifier = Modifier.size(19.dp)) },
                     headlineContent = { Text("启用短信读取工具") },
                     supportingContent = { Text("允许AI读取设备短信收件箱，支持按发件人、关键词和时间筛选") },
                     trailingContent = {
-                        Switch(
+                        WxSwitch(
                             checked = systemToolsSetting.smsEnabled,
                             onCheckedChange = { enabled ->
                                 if (enabled && !smsPermissionState.allPermissionsGranted) {
@@ -852,7 +853,7 @@ fun SettingSystemToolsPage(vm: SettingVM = koinViewModel()) {
                 )
                 if (systemToolsSetting.smsEnabled && !smsPermissionState.allPermissionsGranted) {
                     item(
-                        headlineContent = { Text("⚠ 短信读取权限未授予") },
+                        headlineContent = { WxStatusLine(ok = false, text = "短信读取权限未授予") },
                         supportingContent = { Text("点击授权按钮授予短信读取权限") },
                         trailingContent = {
                             FilledTonalButton(onClick = { smsPermissionState.requestPermissions() }) { Text("授权") }
@@ -871,13 +872,13 @@ fun SettingSystemToolsPage(vm: SettingVM = koinViewModel()) {
 
             // 手电筒
             item {
-            CardGroup(title = { Text("手电筒") }, modifier = Modifier.padding(horizontal = 8.dp)) {
+            WxCardGroup(title = { Text("手电筒") }, modifier = Modifier.padding(horizontal = 8.dp)) {
                 item(
-                    leadingContent = { Icon(imageVector = HugeIcons.Flashlight, contentDescription = null) },
+                    leadingContent = { Icon(imageVector = HugeIcons.Flashlight, contentDescription = null, tint = WxColors.t2, modifier = Modifier.size(19.dp)) },
                     headlineContent = { Text("启用手电筒工具") },
                     supportingContent = { Text("允许AI开关设备手电筒，无需额外权限") },
                     trailingContent = {
-                        Switch(
+                        WxSwitch(
                             checked = systemToolsSetting.torchEnabled,
                             onCheckedChange = { enabled -> updateSystemToolsSetting(systemToolsSetting.copy(torchEnabled = enabled)) }
                         )
@@ -889,13 +890,13 @@ fun SettingSystemToolsPage(vm: SettingVM = koinViewModel()) {
 
             // Toast提示
             item {
-            CardGroup(title = { Text("Toast提示") }, modifier = Modifier.padding(horizontal = 8.dp)) {
+            WxCardGroup(title = { Text("Toast提示") }, modifier = Modifier.padding(horizontal = 8.dp)) {
                 item(
-                    leadingContent = { Icon(imageVector = HugeIcons.Megaphone01, contentDescription = null) },
+                    leadingContent = { Icon(imageVector = HugeIcons.Megaphone01, contentDescription = null, tint = WxColors.t2, modifier = Modifier.size(19.dp)) },
                     headlineContent = { Text("启用Toast工具") },
                     supportingContent = { Text("允许AI弹出简短Toast提示，无需额外权限") },
                     trailingContent = {
-                        Switch(
+                        WxSwitch(
                             checked = systemToolsSetting.toastEnabled,
                             onCheckedChange = { enabled -> updateSystemToolsSetting(systemToolsSetting.copy(toastEnabled = enabled)) }
                         )
@@ -907,13 +908,13 @@ fun SettingSystemToolsPage(vm: SettingVM = koinViewModel()) {
 
             // 震动
             item {
-            CardGroup(title = { Text("震动") }, modifier = Modifier.padding(horizontal = 8.dp)) {
+            WxCardGroup(title = { Text("震动") }, modifier = Modifier.padding(horizontal = 8.dp)) {
                 item(
-                    leadingContent = { Icon(imageVector = HugeIcons.SmartPhone01, contentDescription = null) },
+                    leadingContent = { Icon(imageVector = HugeIcons.SmartPhone01, contentDescription = null, tint = WxColors.t2, modifier = Modifier.size(19.dp)) },
                     headlineContent = { Text("启用震动工具") },
                     supportingContent = { Text("允许AI控制设备震动，支持单次或波形震动，无需额外权限") },
                     trailingContent = {
-                        Switch(
+                        WxSwitch(
                             checked = systemToolsSetting.vibrateEnabled,
                             onCheckedChange = { enabled -> updateSystemToolsSetting(systemToolsSetting.copy(vibrateEnabled = enabled)) }
                         )
@@ -925,13 +926,13 @@ fun SettingSystemToolsPage(vm: SettingVM = koinViewModel()) {
 
             // 屏幕亮度
             item {
-            CardGroup(title = { Text("屏幕亮度") }, modifier = Modifier.padding(horizontal = 8.dp)) {
+            WxCardGroup(title = { Text("屏幕亮度") }, modifier = Modifier.padding(horizontal = 8.dp)) {
                 item(
-                    leadingContent = { Icon(imageVector = HugeIcons.Sun02, contentDescription = null) },
+                    leadingContent = { Icon(imageVector = HugeIcons.Sun02, contentDescription = null, tint = WxColors.t2, modifier = Modifier.size(19.dp)) },
                     headlineContent = { Text("启用亮度工具") },
                     supportingContent = { Text("允许AI读取和设置屏幕亮度。写入亮度需要WRITE_SETTINGS特殊权限") },
                     trailingContent = {
-                        Switch(
+                        WxSwitch(
                             checked = systemToolsSetting.brightnessEnabled,
                             onCheckedChange = { enabled -> updateSystemToolsSetting(systemToolsSetting.copy(brightnessEnabled = enabled)) }
                         )
@@ -941,7 +942,7 @@ fun SettingSystemToolsPage(vm: SettingVM = koinViewModel()) {
                     item(
                         headlineContent = { Text("修改系统设置权限") },
                         supportingContent = {
-                            if (android.provider.Settings.System.canWrite(context)) Text("✓ 已授予修改系统设置权限") else Text("⚠ 设置亮度需要在系统设置中授予修改系统设置权限")
+                            if (android.provider.Settings.System.canWrite(context)) WxStatusLine(ok = true, text = "已授予修改系统设置权限") else WxStatusLine(ok = false, text = "设置亮度需要在系统设置中授予修改系统设置权限")
                         },
                         trailingContent = {
                             if (!android.provider.Settings.System.canWrite(context)) {
@@ -954,7 +955,7 @@ fun SettingSystemToolsPage(vm: SettingVM = koinViewModel()) {
                                     } catch (_: Exception) {}
                                 }) { Text("去设置") }
                             }
-                        }
+                        }, keepSupporting = true,
                     )
                 }
             }
@@ -963,13 +964,13 @@ fun SettingSystemToolsPage(vm: SettingVM = koinViewModel()) {
 
             // 音量控制
             item {
-            CardGroup(title = { Text("音量控制") }, modifier = Modifier.padding(horizontal = 8.dp)) {
+            WxCardGroup(title = { Text("音量控制") }, modifier = Modifier.padding(horizontal = 8.dp)) {
                 item(
-                    leadingContent = { Icon(imageVector = HugeIcons.Speaker01, contentDescription = null) },
+                    leadingContent = { Icon(imageVector = HugeIcons.Speaker01, contentDescription = null, tint = WxColors.t2, modifier = Modifier.size(19.dp)) },
                     headlineContent = { Text("启用音量工具") },
                     supportingContent = { Text("允许AI读取和设置系统音量。修改铃声/通知音量需要勿扰权限") },
                     trailingContent = {
-                        Switch(
+                        WxSwitch(
                             checked = systemToolsSetting.volumeEnabled,
                             onCheckedChange = { enabled -> updateSystemToolsSetting(systemToolsSetting.copy(volumeEnabled = enabled)) }
                         )
@@ -981,7 +982,7 @@ fun SettingSystemToolsPage(vm: SettingVM = koinViewModel()) {
                         supportingContent = {
                             val nm = context.getSystemService(android.app.NotificationManager::class.java)
                             val granted = try { nm?.isNotificationPolicyAccessGranted == true } catch (_: Exception) { false }
-                            if (granted) Text("✓ 勿扰访问权限已授予") else Text("⚠ 修改铃声/通知音量需要勿扰访问权限")
+                            if (granted) WxStatusLine(ok = true, text = "勿扰访问权限已授予") else WxStatusLine(ok = false, text = "修改铃声/通知音量需要勿扰访问权限")
                         },
                         trailingContent = {
                             val nm = context.getSystemService(android.app.NotificationManager::class.java)
@@ -991,7 +992,7 @@ fun SettingSystemToolsPage(vm: SettingVM = koinViewModel()) {
                                     try { context.startActivity(Intent(android.provider.Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)) } catch (_: Exception) {}
                                 }) { Text("去设置") }
                             }
-                        }
+                        }, keepSupporting = true,
                     )
                 }
             }
@@ -1000,13 +1001,13 @@ fun SettingSystemToolsPage(vm: SettingVM = koinViewModel()) {
 
             // WiFi信息
             item {
-            CardGroup(title = { Text("WiFi信息") }, modifier = Modifier.padding(horizontal = 8.dp)) {
+            WxCardGroup(title = { Text("WiFi信息") }, modifier = Modifier.padding(horizontal = 8.dp)) {
                 item(
-                    leadingContent = { Icon(imageVector = HugeIcons.SmartphoneWifi, contentDescription = null) },
+                    leadingContent = { Icon(imageVector = HugeIcons.SmartphoneWifi, contentDescription = null, tint = WxColors.t2, modifier = Modifier.size(19.dp)) },
                     headlineContent = { Text("启用WiFi信息工具") },
                     supportingContent = { Text("允许AI读取WiFi连接信息（SSID/信号强度/IP等），需要位置权限") },
                     trailingContent = {
-                        Switch(
+                        WxSwitch(
                             checked = systemToolsSetting.wifiInfoEnabled,
                             onCheckedChange = { enabled ->
                                 if (enabled && !locationPermissionState.allPermissionsGranted) locationPermissionState.requestPermissions()
@@ -1017,7 +1018,7 @@ fun SettingSystemToolsPage(vm: SettingVM = koinViewModel()) {
                 )
                 if (systemToolsSetting.wifiInfoEnabled && !locationPermissionState.allPermissionsGranted) {
                     item(
-                        headlineContent = { Text("⚠ 位置权限未授予") },
+                        headlineContent = { WxStatusLine(ok = false, text = "位置权限未授予") },
                         supportingContent = { Text("读取WiFi信息需要位置权限") },
                         trailingContent = {
                             FilledTonalButton(onClick = { locationPermissionState.requestPermissions() }) { Text("授权") }
@@ -1030,13 +1031,13 @@ fun SettingSystemToolsPage(vm: SettingVM = koinViewModel()) {
 
             // 电话信息
             item {
-            CardGroup(title = { Text("电话信息") }, modifier = Modifier.padding(horizontal = 8.dp)) {
+            WxCardGroup(title = { Text("电话信息") }, modifier = Modifier.padding(horizontal = 8.dp)) {
                 item(
-                    leadingContent = { Icon(imageVector = HugeIcons.SmartPhone01, contentDescription = null) },
+                    leadingContent = { Icon(imageVector = HugeIcons.SmartPhone01, contentDescription = null, tint = WxColors.t2, modifier = Modifier.size(19.dp)) },
                     headlineContent = { Text("启用电话信息工具") },
                     supportingContent = { Text("允许AI读取SIM卡/运营商/网络类型信息，需要READ_PHONE_STATE权限") },
                     trailingContent = {
-                        Switch(
+                        WxSwitch(
                             checked = systemToolsSetting.telephonyInfoEnabled,
                             onCheckedChange = { enabled ->
                                 if (enabled && !phoneStatePermissionState.allPermissionsGranted) phoneStatePermissionState.requestPermissions()
@@ -1047,7 +1048,7 @@ fun SettingSystemToolsPage(vm: SettingVM = koinViewModel()) {
                 )
                 if (systemToolsSetting.telephonyInfoEnabled && !phoneStatePermissionState.allPermissionsGranted) {
                     item(
-                        headlineContent = { Text("⚠ 电话状态权限未授予") },
+                        headlineContent = { WxStatusLine(ok = false, text = "电话状态权限未授予") },
                         supportingContent = { Text("点击授权按钮授予电话状态读取权限") },
                         trailingContent = {
                             FilledTonalButton(onClick = { phoneStatePermissionState.requestPermissions() }) { Text("授权") }
@@ -1060,13 +1061,13 @@ fun SettingSystemToolsPage(vm: SettingVM = koinViewModel()) {
 
             // 分享
             item {
-            CardGroup(title = { Text("分享") }, modifier = Modifier.padding(horizontal = 8.dp)) {
+            WxCardGroup(title = { Text("分享") }, modifier = Modifier.padding(horizontal = 8.dp)) {
                 item(
-                    leadingContent = { Icon(imageVector = HugeIcons.Share05, contentDescription = null) },
+                    leadingContent = { Icon(imageVector = HugeIcons.Share05, contentDescription = null, tint = WxColors.t2, modifier = Modifier.size(19.dp)) },
                     headlineContent = { Text("启用分享工具") },
                     supportingContent = { Text("允许AI通过系统分享面板分享文字/URL，无需额外权限") },
                     trailingContent = {
-                        Switch(
+                        WxSwitch(
                             checked = systemToolsSetting.shareEnabled,
                             onCheckedChange = { enabled -> updateSystemToolsSetting(systemToolsSetting.copy(shareEnabled = enabled)) }
                         )
@@ -1078,13 +1079,13 @@ fun SettingSystemToolsPage(vm: SettingVM = koinViewModel()) {
 
             // 设置壁纸
             item {
-            CardGroup(title = { Text("设置壁纸") }, modifier = Modifier.padding(horizontal = 8.dp)) {
+            WxCardGroup(title = { Text("设置壁纸") }, modifier = Modifier.padding(horizontal = 8.dp)) {
                 item(
-                    leadingContent = { Icon(imageVector = HugeIcons.Image02, contentDescription = null) },
+                    leadingContent = { Icon(imageVector = HugeIcons.Image02, contentDescription = null, tint = WxColors.t2, modifier = Modifier.size(19.dp)) },
                     headlineContent = { Text("启用壁纸工具") },
                     supportingContent = { Text("允许AI从本地图片文件设置壁纸（主屏/锁屏/两者），无需特殊权限") },
                     trailingContent = {
-                        Switch(
+                        WxSwitch(
                             checked = systemToolsSetting.setWallpaperEnabled,
                             onCheckedChange = { enabled -> updateSystemToolsSetting(systemToolsSetting.copy(setWallpaperEnabled = enabled)) }
                         )
@@ -1096,13 +1097,13 @@ fun SettingSystemToolsPage(vm: SettingVM = koinViewModel()) {
 
             // 唤醒屏幕
             item {
-            CardGroup(title = { Text("唤醒屏幕") }, modifier = Modifier.padding(horizontal = 8.dp)) {
+            WxCardGroup(title = { Text("唤醒屏幕") }, modifier = Modifier.padding(horizontal = 8.dp)) {
                 item(
-                    leadingContent = { Icon(imageVector = HugeIcons.FullScreen, contentDescription = null) },
+                    leadingContent = { Icon(imageVector = HugeIcons.FullScreen, contentDescription = null, tint = WxColors.t2, modifier = Modifier.size(19.dp)) },
                     headlineContent = { Text("启用唤醒屏幕工具") },
                     supportingContent = { Text("允许AI唤醒黑屏设备，无需额外权限") },
                     trailingContent = {
-                        Switch(
+                        WxSwitch(
                             checked = systemToolsSetting.wakeScreenEnabled,
                             onCheckedChange = { enabled -> updateSystemToolsSetting(systemToolsSetting.copy(wakeScreenEnabled = enabled)) }
                         )
@@ -1114,13 +1115,13 @@ fun SettingSystemToolsPage(vm: SettingVM = koinViewModel()) {
 
             // 媒体扫描
             item {
-            CardGroup(title = { Text("媒体扫描") }, modifier = Modifier.padding(horizontal = 8.dp)) {
+            WxCardGroup(title = { Text("媒体扫描") }, modifier = Modifier.padding(horizontal = 8.dp)) {
                 item(
-                    leadingContent = { Icon(imageVector = HugeIcons.Scan, contentDescription = null) },
+                    leadingContent = { Icon(imageVector = HugeIcons.Scan, contentDescription = null, tint = WxColors.t2, modifier = Modifier.size(19.dp)) },
                     headlineContent = { Text("启用媒体扫描工具") },
                     supportingContent = { Text("允许AI通知媒体库扫描指定文件路径，无需额外权限") },
                     trailingContent = {
-                        Switch(
+                        WxSwitch(
                             checked = systemToolsSetting.scanMediaEnabled,
                             onCheckedChange = { enabled -> updateSystemToolsSetting(systemToolsSetting.copy(scanMediaEnabled = enabled)) }
                         )
@@ -1132,13 +1133,13 @@ fun SettingSystemToolsPage(vm: SettingVM = koinViewModel()) {
 
             // 发送通知
             item {
-            CardGroup(title = { Text("发送通知") }, modifier = Modifier.padding(horizontal = 8.dp)) {
+            WxCardGroup(title = { Text("发送通知") }, modifier = Modifier.padding(horizontal = 8.dp)) {
                 item(
-                    leadingContent = { Icon(imageVector = HugeIcons.Notification02, contentDescription = null) },
+                    leadingContent = { Icon(imageVector = HugeIcons.Notification02, contentDescription = null, tint = WxColors.t2, modifier = Modifier.size(19.dp)) },
                     headlineContent = { Text("启用发送通知工具") },
                     supportingContent = { Text("允许AI主动发送系统通知，需要通知权限") },
                     trailingContent = {
-                        Switch(
+                        WxSwitch(
                             checked = systemToolsSetting.postNotificationEnabled,
                             onCheckedChange = { enabled ->
                                 if (enabled && !notificationPermissionState.allPermissionsGranted) notificationPermissionState.requestPermissions()
@@ -1149,7 +1150,7 @@ fun SettingSystemToolsPage(vm: SettingVM = koinViewModel()) {
                 )
                 if (systemToolsSetting.postNotificationEnabled && !notificationPermissionState.allPermissionsGranted) {
                     item(
-                        headlineContent = { Text("⚠ 通知权限未授予") },
+                        headlineContent = { WxStatusLine(ok = false, text = "通知权限未授予") },
                         supportingContent = { Text("发送通知需要通知权限") },
                         trailingContent = {
                             FilledTonalButton(onClick = { notificationPermissionState.requestPermissions() }) { Text("授权") }
@@ -1162,13 +1163,13 @@ fun SettingSystemToolsPage(vm: SettingVM = koinViewModel()) {
 
             // 存储信息
             item {
-            CardGroup(title = { Text("存储信息") }, modifier = Modifier.padding(horizontal = 8.dp)) {
+            WxCardGroup(title = { Text("存储信息") }, modifier = Modifier.padding(horizontal = 8.dp)) {
                 item(
-                    leadingContent = { Icon(imageVector = HugeIcons.HardDrive, contentDescription = null) },
+                    leadingContent = { Icon(imageVector = HugeIcons.HardDrive, contentDescription = null, tint = WxColors.t2, modifier = Modifier.size(19.dp)) },
                     headlineContent = { Text("启用存储信息工具") },
                     supportingContent = { Text("允许AI读取内部/外部存储空间使用情况，无需额外权限") },
                     trailingContent = {
-                        Switch(
+                        WxSwitch(
                             checked = systemToolsSetting.storageInfoEnabled,
                             onCheckedChange = { enabled -> updateSystemToolsSetting(systemToolsSetting.copy(storageInfoEnabled = enabled)) }
                         )
@@ -1180,13 +1181,13 @@ fun SettingSystemToolsPage(vm: SettingVM = koinViewModel()) {
 
             // 应用切换
             item {
-            CardGroup(title = { Text("应用切换") }, modifier = Modifier.padding(horizontal = 8.dp)) {
+            WxCardGroup(title = { Text("应用切换") }, modifier = Modifier.padding(horizontal = 8.dp)) {
                 item(
-                    leadingContent = { Icon(imageVector = HugeIcons.SmartPhone01, contentDescription = null) },
+                    leadingContent = { Icon(imageVector = HugeIcons.SmartPhone01, contentDescription = null, tint = WxColors.t2, modifier = Modifier.size(19.dp)) },
                     headlineContent = { Text("启用应用切换工具") },
                     supportingContent = { Text("允许 AI 启动其他应用、把橘瓣拉到前台、或用浏览器打开 URL") },
                     trailingContent = {
-                        Switch(
+                        WxSwitch(
                             checked = systemToolsSetting.appSwitchEnabled,
                             onCheckedChange = { enabled -> updateSystemToolsSetting(systemToolsSetting.copy(appSwitchEnabled = enabled)) }
                         )
@@ -1198,13 +1199,13 @@ fun SettingSystemToolsPage(vm: SettingVM = koinViewModel()) {
 
             // App 锁定
             item {
-            CardGroup(title = { Text("App 锁定") }, modifier = Modifier.padding(horizontal = 8.dp)) {
+            WxCardGroup(title = { Text("App 锁定") }, modifier = Modifier.padding(horizontal = 8.dp)) {
                 item(
-                    leadingContent = { Icon(imageVector = HugeIcons.SmartPhone01, contentDescription = null) },
+                    leadingContent = { Icon(imageVector = HugeIcons.SmartPhone01, contentDescription = null, tint = WxColors.t2, modifier = Modifier.size(19.dp)) },
                     headlineContent = { Text("启用 App 锁定工具") },
                     supportingContent = { Text("允许 AI 锁定指定 App；之后打开该 App 会被拦截，需输入密码验证才能继续使用。依赖无障碍服务检测前台应用，不是系统级强制限制，关闭无障碍权限即可绕过") },
                     trailingContent = {
-                        Switch(
+                        WxSwitch(
                             checked = systemToolsSetting.appLockEnabled,
                             onCheckedChange = { enabled -> updateSystemToolsSetting(systemToolsSetting.copy(appLockEnabled = enabled)) }
                         )
@@ -1214,7 +1215,7 @@ fun SettingSystemToolsPage(vm: SettingVM = koinViewModel()) {
                     !me.rerere.rikkahub.data.ai.tools.local.AccessibilityServiceHandle.isEnabledInSettings(context)
                 ) {
                     item(
-                        headlineContent = { Text("⚠ 无障碍服务未启用") },
+                        headlineContent = { WxStatusLine(ok = false, text = "无障碍服务未启用") },
                         supportingContent = { Text("App 锁定依赖无障碍服务检测前台应用切换，请在系统设置中开启橘瓣的无障碍权限") },
                         trailingContent = {
                             FilledTonalButton(onClick = {
@@ -1229,13 +1230,13 @@ fun SettingSystemToolsPage(vm: SettingVM = koinViewModel()) {
 
             // 截屏
             item {
-            CardGroup(title = { Text("截屏") }, modifier = Modifier.padding(horizontal = 8.dp)) {
+            WxCardGroup(title = { Text("截屏") }, modifier = Modifier.padding(horizontal = 8.dp)) {
                 item(
-                    leadingContent = { Icon(imageVector = HugeIcons.Camera01, contentDescription = null) },
+                    leadingContent = { Icon(imageVector = HugeIcons.Camera01, contentDescription = null, tint = WxColors.t2, modifier = Modifier.size(19.dp)) },
                     headlineContent = { Text("启用截屏工具") },
                     supportingContent = { Text("允许 AI 调用 take_screenshot 截取你当前的屏幕发给你；每次截屏前都会先弹窗征求你的同意。这是独立开关，不用开屏幕自动化那一堆工具。监测模式开启时无论这里是否打开都会自动带上截屏") },
                     trailingContent = {
-                        Switch(
+                        WxSwitch(
                             checked = systemToolsSetting.screenshotEnabled,
                             onCheckedChange = { enabled -> updateSystemToolsSetting(systemToolsSetting.copy(screenshotEnabled = enabled)) }
                         )
@@ -1247,13 +1248,13 @@ fun SettingSystemToolsPage(vm: SettingVM = koinViewModel()) {
 
             // 指纹验证
             item {
-            CardGroup(title = { Text("指纹验证") }, modifier = Modifier.padding(horizontal = 8.dp)) {
+            WxCardGroup(title = { Text("指纹验证") }, modifier = Modifier.padding(horizontal = 8.dp)) {
                 item(
-                    leadingContent = { Icon(imageVector = HugeIcons.FingerPrint, contentDescription = null) },
+                    leadingContent = { Icon(imageVector = HugeIcons.FingerPrint, contentDescription = null, tint = WxColors.t2, modifier = Modifier.size(19.dp)) },
                     headlineContent = { Text("启用指纹验证工具") },
                     supportingContent = { Text("允许 AI 弹出系统指纹/人脸验证框验证用户身份（如执行敏感操作前确认是本人）。需设备已录入指纹或人脸") },
                     trailingContent = {
-                        Switch(
+                        WxSwitch(
                             checked = systemToolsSetting.fingerprintEnabled,
                             onCheckedChange = { enabled -> updateSystemToolsSetting(systemToolsSetting.copy(fingerprintEnabled = enabled)) }
                         )
@@ -1270,16 +1271,16 @@ fun SettingSystemToolsPage(vm: SettingVM = koinViewModel()) {
 
             // 萤石云监控
             item {
-            CardGroup(
+            WxCardGroup(
                 title = { Text("萤石云监控") },
                 modifier = Modifier.padding(horizontal = 8.dp)
             ) {
                 item(
-                    leadingContent = { Icon(imageVector = HugeIcons.Camera01, contentDescription = null) },
+                    leadingContent = { Icon(imageVector = HugeIcons.Camera01, contentDescription = null, tint = WxColors.t2, modifier = Modifier.size(19.dp)) },
                     headlineContent = { Text("启用萤石监控工具") },
                     supportingContent = { Text("允许 AI 调用 ezviz_capture 工具抓取萤石摄像头实时画面截图并识别（看宝宝在干嘛）。需在萤石开放平台注册开发者并添加设备。") },
                     trailingContent = {
-                        Switch(
+                        WxSwitch(
                             checked = systemToolsSetting.ezvizEnabled,
                             onCheckedChange = { enabled -> updateSystemToolsSetting(systemToolsSetting.copy(ezvizEnabled = enabled)) }
                         )
@@ -1297,7 +1298,7 @@ fun SettingSystemToolsPage(vm: SettingVM = koinViewModel()) {
                                 shape = MaterialTheme.shapes.small,
                                 colors = TextFieldDefaults.colors(focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent)
                             )
-                        }
+                        }, keepSupporting = true,
                     )
                     item(
                         headlineContent = { Text("AppSecret") },
@@ -1310,7 +1311,7 @@ fun SettingSystemToolsPage(vm: SettingVM = koinViewModel()) {
                                 shape = MaterialTheme.shapes.small,
                                 colors = TextFieldDefaults.colors(focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent)
                             )
-                        }
+                        }, keepSupporting = true,
                     )
                     item(
                         headlineContent = { Text("设备序列号（可选）") },
@@ -1323,7 +1324,7 @@ fun SettingSystemToolsPage(vm: SettingVM = koinViewModel()) {
                                 shape = MaterialTheme.shapes.small,
                                 colors = TextFieldDefaults.colors(focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent)
                             )
-                        }
+                        }, keepSupporting = true,
                     )
                     item(
                         headlineContent = { Text("说明") },

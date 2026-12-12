@@ -58,6 +58,9 @@ import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.ui.theme.CustomColors
 import me.rerere.rikkahub.utils.openUrl
 import me.rerere.rikkahub.utils.plus
+import me.rerere.rikkahub.ui.pages.main.WxCardGroup
+import me.rerere.rikkahub.ui.pages.main.WxColors
+import me.rerere.rikkahub.ui.pages.main.WxSubTopBar
 
 @Composable
 fun SettingAboutPage() {
@@ -77,20 +80,12 @@ fun SettingAboutPage() {
     }
     var logoCenterPx by remember { mutableStateOf(Offset.Zero) }
     Scaffold(
+        contentColor = WxColors.t1,
         topBar = {
-            LargeFlexibleTopAppBar(
-                title = {
-                    Text(stringResource(R.string.about_page_title))
-                },
-                navigationIcon = {
-                    BackButton()
-                },
-                scrollBehavior = scrollBehavior,
-                colors = CustomColors.topBarColors,
-            )
+            WxSubTopBar(title = stringResource(R.string.about_page_title))
         },
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-        containerColor = CustomColors.topBarColors.containerColor,
+        containerColor = WxColors.pageBackground,
     ) { innerPadding ->
         EmojiBurstHost(
             modifier = Modifier.fillMaxSize(),
@@ -137,7 +132,7 @@ fun SettingAboutPage() {
                 }
 
                 item {
-                    CardGroup(
+                    WxCardGroup(
                         modifier = Modifier.padding(horizontal = 8.dp),
                     ) {
                         item(
@@ -147,29 +142,29 @@ fun SettingAboutPage() {
                                 interactionSource = remember { MutableInteractionSource() },
                                 indication = LocalIndication.current,
                             ),
-                            leadingContent = { Icon(HugeIcons.Code, null) },
+                            leadingContent = { Icon(imageVector = HugeIcons.Code, contentDescription = null, tint = WxColors.t2, modifier = Modifier.size(19.dp)) },
                             supportingContent = {
                                 Text("${BuildConfig.VERSION_NAME} / ${BuildConfig.VERSION_CODE} / ${BuildConfig.GIT_COMMIT} / ${BuildConfig.BUILD_TIME}")
                             },
-                            headlineContent = { Text(stringResource(R.string.about_page_version)) },
+                            headlineContent = { Text(stringResource(R.string.about_page_version)) }, keepSupporting = true,
                         )
                         item(
-                            leadingContent = { Icon(HugeIcons.SmartPhone01, null) },
+                            leadingContent = { Icon(imageVector = HugeIcons.SmartPhone01, contentDescription = null, tint = WxColors.t2, modifier = Modifier.size(19.dp)) },
                             supportingContent = {
                                 Text("${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL} / Android ${android.os.Build.VERSION.RELEASE} / SDK ${android.os.Build.VERSION.SDK_INT}")
                             },
-                            headlineContent = { Text(stringResource(R.string.about_page_system)) },
+                            headlineContent = { Text(stringResource(R.string.about_page_system)) }, keepSupporting = true,
                         )
                     }
                 }
 
                 item {
-                    CardGroup(
+                    WxCardGroup(
                         modifier = Modifier.padding(horizontal = 8.dp),
                     ) {
                         item(
                             onClick = { context.openUrl("https://github.com/sue1231513/orangechat") },
-                            leadingContent = { Icon(HugeIcons.Earth, null) },
+                            leadingContent = { Icon(imageVector = HugeIcons.Earth, contentDescription = null, tint = WxColors.t2, modifier = Modifier.size(19.dp)) },
                             supportingContent = {
                                 Text("https://github.com/sue1231513/orangechat")
                             },
@@ -177,7 +172,7 @@ fun SettingAboutPage() {
                         )
                         item(
                             onClick = { context.openUrl("https://github.com/sue1231513/orangechat") },
-                            leadingContent = { Icon(HugeIcons.Github, null) },
+                            leadingContent = { Icon(imageVector = HugeIcons.Github, contentDescription = null, tint = WxColors.t2, modifier = Modifier.size(19.dp)) },
                             supportingContent = {
                                 Text("https://github.com/sue1231513/orangechat")
                             },
@@ -185,7 +180,7 @@ fun SettingAboutPage() {
                         )
                         item(
                             onClick = { context.openUrl("https://github.com/sue1231513/orangechat/blob/master/LICENSE") },
-                            leadingContent = { Icon(HugeIcons.File02, null) },
+                            leadingContent = { Icon(imageVector = HugeIcons.File02, contentDescription = null, tint = WxColors.t2, modifier = Modifier.size(19.dp)) },
                             supportingContent = {
                                 Text("https://github.com/sue1231513/orangechat/blob/master/LICENSE")
                             },
@@ -195,12 +190,12 @@ fun SettingAboutPage() {
                 }
 
                 item {
-                    CardGroup(
+                    WxCardGroup(
                         modifier = Modifier.padding(horizontal = 8.dp),
                     ) {
                         item(
                             onClick = { context.openUrl("https://github.com/rikkahub/rikkahub") },
-                            leadingContent = { Icon(HugeIcons.Github, null) },
+                            leadingContent = { Icon(imageVector = HugeIcons.Github, contentDescription = null, tint = WxColors.t2, modifier = Modifier.size(19.dp)) },
                             supportingContent = {
                                 Text(stringResource(R.string.about_page_upstream_desc))
                             },
@@ -210,7 +205,7 @@ fun SettingAboutPage() {
                 }
 
                 item {
-                    CardGroup(
+                    WxCardGroup(
                         modifier = Modifier.padding(horizontal = 8.dp),
                     ) {
                         item(
@@ -222,7 +217,7 @@ fun SettingAboutPage() {
                                     )
                                 )
                             },
-                            leadingContent = { Icon(HugeIcons.File02, null) },
+                            leadingContent = { Icon(imageVector = HugeIcons.File02, contentDescription = null, tint = WxColors.t2, modifier = Modifier.size(19.dp)) },
                             supportingContent = { Text(stringResource(R.string.legal_user_agreement_desc)) },
                             headlineContent = { Text(stringResource(R.string.legal_user_agreement_title)) },
                         )
@@ -235,7 +230,7 @@ fun SettingAboutPage() {
                                     )
                                 )
                             },
-                            leadingContent = { Icon(HugeIcons.File02, null) },
+                            leadingContent = { Icon(imageVector = HugeIcons.File02, contentDescription = null, tint = WxColors.t2, modifier = Modifier.size(19.dp)) },
                             supportingContent = { Text(stringResource(R.string.legal_privacy_policy_desc)) },
                             headlineContent = { Text(stringResource(R.string.legal_privacy_policy_title)) },
                         )
@@ -248,7 +243,7 @@ fun SettingAboutPage() {
                                     )
                                 )
                             },
-                            leadingContent = { Icon(HugeIcons.SecurityCheck, null) },
+                            leadingContent = { Icon(imageVector = HugeIcons.SecurityCheck, contentDescription = null, tint = WxColors.t2, modifier = Modifier.size(19.dp)) },
                             supportingContent = { Text(stringResource(R.string.legal_disclaimer_desc)) },
                             headlineContent = { Text(stringResource(R.string.legal_disclaimer_title)) },
                         )
@@ -261,7 +256,7 @@ fun SettingAboutPage() {
                                     )
                                 )
                             },
-                            leadingContent = { Icon(HugeIcons.SecurityCheck, null) },
+                            leadingContent = { Icon(imageVector = HugeIcons.SecurityCheck, contentDescription = null, tint = WxColors.t2, modifier = Modifier.size(19.dp)) },
                             supportingContent = { Text(stringResource(R.string.legal_plugin_security_desc)) },
                             headlineContent = { Text(stringResource(R.string.legal_plugin_security_title)) },
                         )

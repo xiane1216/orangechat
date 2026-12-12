@@ -49,6 +49,10 @@ import org.koin.androidx.compose.koinViewModel
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import me.rerere.rikkahub.ui.pages.main.WxColors
+import me.rerere.rikkahub.ui.pages.main.WxSubTopBar
+import me.rerere.rikkahub.ui.pages.main.wxCardBorder
+import me.rerere.rikkahub.ui.pages.main.wxCardColors
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -81,21 +85,16 @@ fun SecurityAuditPage(vm: SecurityAuditVM = koinViewModel()) {
     }
 
     Scaffold(
+        contentColor = WxColors.t1,
         topBar = {
-            LargeFlexibleTopAppBar(
-                title = { Text("安全审计日志") },
-                navigationIcon = { BackButton() },
-                scrollBehavior = scrollBehavior,
-                actions = {
+            WxSubTopBar(title = "安全审计日志", actions = {
                     IconButton(onClick = { showClearConfirm = true }) {
                         Icon(HugeIcons.Delete01, contentDescription = "清空日志")
                     }
-                },
-                colors = CustomColors.topBarColors
-            )
+                })
         },
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-        containerColor = CustomColors.topBarColors.containerColor
+        containerColor = WxColors.pageBackground
     ) { innerPadding ->
         if (logs.isEmpty()) {
             Column(
@@ -150,9 +149,7 @@ private fun AuditLogCard(log: SecurityAuditEntity) {
 
     Card(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-        )
+        colors = wxCardColors, border = wxCardBorder,
     ) {
         Column(modifier = Modifier.padding(12.dp)) {
             Row(

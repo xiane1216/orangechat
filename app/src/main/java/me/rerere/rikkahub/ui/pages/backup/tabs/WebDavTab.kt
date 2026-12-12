@@ -72,6 +72,7 @@ import me.rerere.rikkahub.utils.onLoading
 import me.rerere.rikkahub.utils.onSuccess
 import me.rerere.rikkahub.utils.toLocalDateTime
 import java.time.Instant
+import me.rerere.rikkahub.ui.pages.main.WxCardGroup
 
 @Composable
 fun WebDavTab(
@@ -125,7 +126,7 @@ fun WebDavTab(
                 fileSummaryText = backupFileSummary
             )
 
-            CardGroup {
+            WxCardGroup {
                 item(
                     headlineContent = { Text(stringResource(R.string.backup_page_webdav_server_address)) },
                     supportingContent = {
@@ -136,7 +137,7 @@ fun WebDavTab(
                             placeholder = { Text("https://example.com/dav") },
                             singleLine = true
                         )
-                    },
+                    }, keepSupporting = true,
                 )
                 item(
                     headlineContent = { Text(stringResource(R.string.backup_page_username)) },
@@ -153,7 +154,7 @@ fun WebDavTab(
                             },
                             singleLine = true
                         )
-                    },
+                    }, keepSupporting = true,
                 )
                 item(
                     headlineContent = { Text(stringResource(R.string.backup_page_password)) },
@@ -176,7 +177,7 @@ fun WebDavTab(
                             },
                             singleLine = true
                         )
-                    },
+                    }, keepSupporting = true,
                 )
                 item(
                     headlineContent = { Text(stringResource(R.string.backup_page_path)) },
@@ -187,11 +188,11 @@ fun WebDavTab(
                             onValueChange = { updateWebDavConfig(webDavConfig.copy(path = it.trim())) },
                             singleLine = true
                         )
-                    },
+                    }, keepSupporting = true,
                 )
             }
 
-            CardGroup {
+            WxCardGroup {
                 item(
                     headlineContent = { Text(stringResource(R.string.backup_page_backup_items)) },
                     supportingContent = {
@@ -223,7 +224,7 @@ fun WebDavTab(
                             }
                         }
                     }
-                    },
+                    }, keepSupporting = true,
                 )
             }
         }
@@ -417,7 +418,7 @@ private fun BackupStatusCard(
     lastBackupText: String,
     fileSummaryText: String,
 ) {
-    CardGroup {
+    WxCardGroup {
         item(
             headlineContent = {
                 Text(
@@ -440,7 +441,7 @@ private fun BackupStatusCard(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-            },
+            }, keepSupporting = true,
         )
     }
 }
@@ -452,7 +453,7 @@ private fun WebDavBackupItemCard(
     onDelete: (WebDavBackupItem) -> Unit = {},
     onRestore: (WebDavBackupItem) -> Unit = {},
 ) {
-    CardGroup {
+    WxCardGroup {
         item(
             headlineContent = {
                 Text(
@@ -514,7 +515,7 @@ private fun WebDavBackupItemCard(
                         }
                     }
                 }
-            },
+            }, keepSupporting = true,
         )
     }
 }

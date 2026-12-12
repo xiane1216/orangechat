@@ -64,6 +64,11 @@ import me.rerere.rikkahub.ui.theme.CustomColors
 import me.rerere.rikkahub.utils.plus
 import org.koin.compose.koinInject
 import org.koin.androidx.compose.koinViewModel
+import me.rerere.rikkahub.ui.pages.main.WxCardGroup
+import me.rerere.rikkahub.ui.pages.main.WxColors
+import me.rerere.rikkahub.ui.pages.main.WxStatusLine
+import me.rerere.rikkahub.ui.pages.main.WxSubTopBar
+import me.rerere.rikkahub.ui.pages.main.WxSwitch
 
 /**
  * 微信 Bot 设置页.
@@ -108,16 +113,12 @@ fun SettingWeixinBotPage(vm: SettingVM = koinViewModel()) {
     }
 
     Scaffold(
+        contentColor = WxColors.t1,
         topBar = {
-            LargeFlexibleTopAppBar(
-                title = { Text("微信 Bot") },
-                navigationIcon = { BackButton() },
-                scrollBehavior = scrollBehavior,
-                colors = CustomColors.topBarColors
-            )
+            WxSubTopBar(title = "微信 Bot")
         },
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-        containerColor = CustomColors.topBarColors.containerColor
+        containerColor = WxColors.pageBackground
     ) { contentPadding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
@@ -126,12 +127,12 @@ fun SettingWeixinBotPage(vm: SettingVM = koinViewModel()) {
         ) {
             // 说明
             item {
-                CardGroup(
+                WxCardGroup(
                     title = { Text("说明") },
                     modifier = Modifier.padding(horizontal = 8.dp)
                 ) {
                     item(
-                        leadingContent = { Icon(imageVector = HugeIcons.MessageMultiple01, contentDescription = null) },
+                        leadingContent = { Icon(imageVector = HugeIcons.MessageMultiple01, contentDescription = null, tint = WxColors.t2, modifier = Modifier.size(19.dp)) },
                         headlineContent = { Text("微信 Bot 是什么") },
                         supportingContent = { Text("把你的微信号变成 AI 入口: 别人(或你自己)给这个微信号发消息, 会由关联的助手回复. 相当于给助手多开一个微信通道, AI/记忆/工具都用那个助手的.") }
                     )
@@ -140,7 +141,7 @@ fun SettingWeixinBotPage(vm: SettingVM = koinViewModel()) {
 
             // 扫码登录
             item {
-                CardGroup(
+                WxCardGroup(
                     title = { Text("登录") },
                     modifier = Modifier.padding(horizontal = 8.dp)
                 ) {
@@ -234,10 +235,10 @@ fun SettingWeixinBotPage(vm: SettingVM = koinViewModel()) {
                             ) {
                                 Text(if (isLoggingIn) "登录中..." else if (botSetting.botToken.isNotBlank()) "重新登录" else "扫码登录")
                             }
-                        }
+                        }, keepSupporting = true,
                     )
                     if (loginStatus.isNotBlank() && loginStatus != "未登录") {
-                        item(headlineContent = { Text("状态") }, supportingContent = { Text(loginStatus) })
+                        item(headlineContent = { Text("状态") }, supportingContent = { Text(loginStatus) }, keepSupporting = true,)
                     }
                     if (botSetting.botToken.isNotBlank()) {
                         item(
@@ -306,7 +307,7 @@ fun SettingWeixinBotPage(vm: SettingVM = koinViewModel()) {
 
             // 总开关 + 助手选择
             item {
-                CardGroup(
+                WxCardGroup(
                     title = { Text("运行") },
                     modifier = Modifier.padding(horizontal = 8.dp)
                 ) {
@@ -314,7 +315,7 @@ fun SettingWeixinBotPage(vm: SettingVM = koinViewModel()) {
                         headlineContent = { Text("启用微信 Bot") },
                         supportingContent = { Text("开启后启动后台长轮询服务. 需先扫码登录.") },
                         trailingContent = {
-                            Switch(
+                            WxSwitch(
                                 checked = botSetting.enabled,
                                 onCheckedChange = { enabled ->
                                     if (enabled) {
@@ -331,11 +332,11 @@ fun SettingWeixinBotPage(vm: SettingVM = koinViewModel()) {
                         headlineContent = { Text("关联助手") },
                         supportingContent = {
                             Text("固定使用当前助手: ${settings.getCurrentAssistant().name.ifBlank { "未命名" }}")
-                        }
+                        }, keepSupporting = true,
                     )
                     if (botSetting.enabled && botSetting.botToken.isBlank()) {
                         item(
-                            headlineContent = { Text("⚠ 尚未登录") },
+                            headlineContent = { WxStatusLine(ok = false, text = "尚未登录") },
                             supportingContent = { Text("服务需要登录后才能收发消息, 请先扫码登录") }
                         )
                     }

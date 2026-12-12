@@ -72,6 +72,10 @@ import me.rerere.rikkahub.ui.components.ui.FormItem
 import me.rerere.rikkahub.ui.theme.CustomColors
 import me.rerere.rikkahub.utils.plus
 import org.koin.androidx.compose.koinViewModel
+import me.rerere.rikkahub.ui.pages.main.WxColors
+import me.rerere.rikkahub.ui.pages.main.WxSubTopBar
+import me.rerere.rikkahub.ui.pages.main.wxCardBorder
+import me.rerere.rikkahub.ui.pages.main.wxCardColors
 
 @Composable
 fun SettingModelPage(vm: SettingVM = koinViewModel()) {
@@ -79,20 +83,12 @@ fun SettingModelPage(vm: SettingVM = koinViewModel()) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
     Scaffold(
+        contentColor = WxColors.t1,
         topBar = {
-            LargeFlexibleTopAppBar(
-                title = {
-                    Text(stringResource(R.string.setting_model_page_title))
-                },
-                navigationIcon = {
-                    BackButton()
-                },
-                scrollBehavior = scrollBehavior,
-                colors = CustomColors.topBarColors,
-            )
+            WxSubTopBar(title = stringResource(R.string.setting_model_page_title))
         },
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-        containerColor = CustomColors.topBarColors.containerColor,
+        containerColor = WxColors.pageBackground,
     ) { contentPadding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
@@ -663,9 +659,7 @@ private fun ModelFeatureCard(
 ) {
     OutlinedCard(
         modifier = modifier.fillMaxWidth(),
-        colors = CardDefaults.outlinedCardColors(
-            containerColor = CustomColors.listItemColors.containerColor
-        )
+        colors = wxCardColors, border = wxCardBorder,
     ) {
         Column(
             modifier = Modifier.padding(16.dp)
@@ -681,13 +675,7 @@ private fun ModelFeatureCard(
                     ProvideTextStyle(MaterialTheme.typography.titleMedium) {
                         title()
                     }
-                    ProvideTextStyle(
-                        MaterialTheme.typography.bodySmall.copy(
-                            color = LocalContentColor.current.copy(alpha = 0.6f)
-                        )
-                    ) {
-                        description()
-                    }
+                    // 说明文字不再显示（只留标题一行）
                 }
                 Box(
                     modifier = Modifier

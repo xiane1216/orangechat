@@ -133,6 +133,7 @@ private fun FloatingTabBar(
             .height(60.dp),
         shape = RoundedCornerShape(30.dp),
         color = WxColors.navBackground,
+        contentColor = WxColors.t1,
         shadowElevation = 8.dp,
         border = BorderStroke(1.dp, WxColors.cardBorder),
     ) {

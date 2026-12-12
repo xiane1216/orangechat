@@ -48,6 +48,12 @@ import me.rerere.rikkahub.ui.components.ui.RiskConfirmDialog
 import me.rerere.rikkahub.ui.theme.CustomColors
 import me.rerere.rikkahub.utils.plus
 import org.koin.androidx.compose.koinViewModel
+import androidx.compose.foundation.layout.size
+import me.rerere.rikkahub.ui.pages.main.WxCardGroup
+import me.rerere.rikkahub.ui.pages.main.WxColors
+import me.rerere.rikkahub.ui.pages.main.WxStatusLine
+import me.rerere.rikkahub.ui.pages.main.WxSubTopBar
+import me.rerere.rikkahub.ui.pages.main.WxSwitch
 
 /**
  * QQ Bot 设置页.
@@ -85,16 +91,12 @@ fun SettingQqBotPage(vm: SettingVM = koinViewModel()) {
     }
 
     Scaffold(
+        contentColor = WxColors.t1,
         topBar = {
-            LargeFlexibleTopAppBar(
-                title = { Text("QQ Bot [FIX1]") },
-                navigationIcon = { BackButton() },
-                scrollBehavior = scrollBehavior,
-                colors = CustomColors.topBarColors
-            )
+            WxSubTopBar(title = "QQ Bot")
         },
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-        containerColor = CustomColors.topBarColors.containerColor
+        containerColor = WxColors.pageBackground
     ) { contentPadding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
@@ -103,12 +105,12 @@ fun SettingQqBotPage(vm: SettingVM = koinViewModel()) {
         ) {
             // 说明
             item {
-                CardGroup(
+                WxCardGroup(
                     title = { Text("说明") },
                     modifier = Modifier.padding(horizontal = 8.dp)
                 ) {
                     item(
-                        leadingContent = { Icon(imageVector = HugeIcons.Message01, contentDescription = null) },
+                        leadingContent = { Icon(imageVector = HugeIcons.Message01, contentDescription = null, tint = WxColors.t2, modifier = Modifier.size(19.dp)) },
                         headlineContent = { Text("QQ Bot 是什么") },
                         supportingContent = { Text("把你的 QQ 机器人变成 AI 入口: 别人私聊你的 bot, 会由当前助手回复. 只处理私聊消息.") }
                     )
@@ -118,14 +120,14 @@ fun SettingQqBotPage(vm: SettingVM = koinViewModel()) {
                     )
                     item(
                         headlineContent = { Text("关联助手") },
-                        supportingContent = { Text("固定使用当前助手: ${settings.getCurrentAssistant().name.ifBlank { "未命名" }}") }
+                        supportingContent = { Text("固定使用当前助手: ${settings.getCurrentAssistant().name.ifBlank { "未命名" }}") }, keepSupporting = true,
                     )
                 }
             }
 
             // 凭证
             item {
-                CardGroup(
+                WxCardGroup(
                     title = { Text("机器人凭证") },
                     modifier = Modifier.padding(horizontal = 8.dp)
                 ) {
@@ -144,7 +146,7 @@ fun SettingQqBotPage(vm: SettingVM = koinViewModel()) {
                                     unfocusedIndicatorColor = Color.Transparent,
                                 )
                             )
-                        }
+                        }, keepSupporting = true,
                     )
                     item(
                         headlineContent = { Text("AppSecret") },
@@ -162,14 +164,14 @@ fun SettingQqBotPage(vm: SettingVM = koinViewModel()) {
                                     unfocusedIndicatorColor = Color.Transparent,
                                 )
                             )
-                        }
+                        }, keepSupporting = true,
                     )
                 }
             }
 
             // 开关
             item {
-                CardGroup(
+                WxCardGroup(
                     title = { Text("运行") },
                     modifier = Modifier.padding(horizontal = 8.dp)
                 ) {
@@ -177,7 +179,7 @@ fun SettingQqBotPage(vm: SettingVM = koinViewModel()) {
                         headlineContent = { Text("启用 QQ Bot") },
                         supportingContent = { Text("开启后建立 WebSocket 连接监听私聊消息. 需先填 AppID 和 Secret.") },
                         trailingContent = {
-                            Switch(
+                            WxSwitch(
                                 checked = botSetting.enabled,
                                 onCheckedChange = { enabled ->
                                     if (enabled) {
@@ -192,7 +194,7 @@ fun SettingQqBotPage(vm: SettingVM = koinViewModel()) {
                     )
                     if (botSetting.enabled && (botSetting.appId.isBlank() || botSetting.appSecret.isBlank())) {
                         item(
-                            headlineContent = { Text("⚠ 凭证未填写") },
+                            headlineContent = { WxStatusLine(ok = false, text = "凭证未填写") },
                             supportingContent = { Text("请先填写 AppID 和 AppSecret, 再开启") }
                         )
                     }

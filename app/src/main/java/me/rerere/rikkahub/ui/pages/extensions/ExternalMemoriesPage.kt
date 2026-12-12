@@ -65,6 +65,11 @@ import me.rerere.rikkahub.ui.components.ui.RikkaConfirmDialog
 import me.rerere.rikkahub.ui.theme.CustomColors
 import me.rerere.rikkahub.utils.plus
 import org.koin.androidx.compose.koinViewModel
+import me.rerere.rikkahub.ui.pages.main.WxColors
+import me.rerere.rikkahub.ui.pages.main.WxSubTopBar
+import me.rerere.rikkahub.ui.pages.main.WxSwitch
+import me.rerere.rikkahub.ui.pages.main.wxCardBorder
+import me.rerere.rikkahub.ui.pages.main.wxCardColors
 
 @Composable
 fun ExternalMemoriesPage(vm: ExternalMemoriesVM = koinViewModel()) {
@@ -78,13 +83,9 @@ fun ExternalMemoriesPage(vm: ExternalMemoriesVM = koinViewModel()) {
     var reconcileTarget by remember { mutableStateOf<ExternalMemory?>(null) }
 
     Scaffold(
+        contentColor = WxColors.t1,
         topBar = {
-            LargeFlexibleTopAppBar(
-                title = { Text("进阶记忆") },
-                navigationIcon = { BackButton() },
-                scrollBehavior = scrollBehavior,
-                colors = CustomColors.topBarColors,
-            )
+            WxSubTopBar(title = "进阶记忆")
         },
         floatingActionButton = {
             FloatingActionButton(onClick = { showAddDialog = true }) {
@@ -92,7 +93,7 @@ fun ExternalMemoriesPage(vm: ExternalMemoriesVM = koinViewModel()) {
             }
         },
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-        containerColor = CustomColors.topBarColors.containerColor,
+        containerColor = WxColors.pageBackground,
     ) { innerPadding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
@@ -341,7 +342,7 @@ private fun ReconcileDialog(
                         }
                     }
                     items(report.groups, key = { it.conversationId }) { group ->
-                        Card(colors = CustomColors.cardColorsOnSurfaceContainer) {
+                        Card(colors = wxCardColors, border = wxCardBorder,) {
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -547,7 +548,7 @@ private fun ExternalMemoryItem(
 
     Card(
         modifier = Modifier.fillMaxWidth(),
-        colors = CustomColors.cardColorsOnSurfaceContainer
+        colors = wxCardColors, border = wxCardBorder,
     ) {
         Row(
             modifier = Modifier
@@ -764,7 +765,7 @@ private fun ExternalMemoryEditDialog(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text("自动保存消息")
-                        Switch(
+                        WxSwitch(
                             checked = autoSaveMessages,
                             onCheckedChange = { autoSaveMessages = it }
                         )
@@ -777,7 +778,7 @@ private fun ExternalMemoryEditDialog(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text("Supabase 端生成日记摘要")
-                        Switch(
+                        WxSwitch(
                             checked = autoSaveDiarySummary,
                             onCheckedChange = { autoSaveDiarySummary = it }
                         )
