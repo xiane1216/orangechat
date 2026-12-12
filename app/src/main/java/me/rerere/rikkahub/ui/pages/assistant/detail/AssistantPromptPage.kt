@@ -240,7 +240,7 @@ private fun AssistantPromptContent(
         }
 
         Card(
-            colors = CardDefaults.cardColors(containerColor = WxColors.card),
+            colors = CardDefaults.cardColors(containerColor = WxColors.card, contentColor = WxColors.t1),
             shape = RoundedCornerShape(14.dp),
             border = BorderStroke(1.dp, WxColors.cardBorder),
         ) {
@@ -268,7 +268,7 @@ private fun AssistantPromptContent(
         }
 
         Card(
-            colors = CardDefaults.cardColors(containerColor = WxColors.card),
+            colors = CardDefaults.cardColors(containerColor = WxColors.card, contentColor = WxColors.t1),
             shape = RoundedCornerShape(14.dp),
             border = BorderStroke(1.dp, WxColors.cardBorder),
         ) {
@@ -409,7 +409,7 @@ private fun AssistantPromptContent(
         }
 
         Card(
-            colors = CardDefaults.cardColors(containerColor = WxColors.card),
+            colors = CardDefaults.cardColors(containerColor = WxColors.card, contentColor = WxColors.t1),
             shape = RoundedCornerShape(14.dp),
             border = BorderStroke(1.dp, WxColors.cardBorder),
         ) {
@@ -513,7 +513,7 @@ private fun AssistantPromptContent(
         }
 
         Card(
-            colors = CardDefaults.cardColors(containerColor = WxColors.card),
+            colors = CardDefaults.cardColors(containerColor = WxColors.card, contentColor = WxColors.t1),
             shape = RoundedCornerShape(14.dp),
             border = BorderStroke(1.dp, WxColors.cardBorder),
         ) {

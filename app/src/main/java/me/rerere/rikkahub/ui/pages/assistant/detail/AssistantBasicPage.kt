@@ -197,7 +197,7 @@ internal fun AssistantBasicContent(
         WxSectionHeader("资料", inset = 10.dp)
  
         Card(
-            colors = CardDefaults.cardColors(containerColor = WxColors.card),
+            colors = CardDefaults.cardColors(containerColor = WxColors.card, contentColor = WxColors.t1),
             shape = RoundedCornerShape(14.dp),
             border = BorderStroke(1.dp, WxColors.cardBorder),
         ) {
@@ -267,7 +267,7 @@ internal fun AssistantBasicContent(
 
         WxSectionHeader("聊天表现", inset = 10.dp)
         Card(
-            colors = CardDefaults.cardColors(containerColor = WxColors.card),
+            colors = CardDefaults.cardColors(containerColor = WxColors.card, contentColor = WxColors.t1),
             shape = RoundedCornerShape(14.dp),
             border = BorderStroke(1.dp, WxColors.cardBorder),
         ) {
@@ -352,7 +352,7 @@ internal fun AssistantBasicContent(
  
         WxSectionHeader("模型", inset = 10.dp)
         Card(
-            colors = CardDefaults.cardColors(containerColor = WxColors.card),
+            colors = CardDefaults.cardColors(containerColor = WxColors.card, contentColor = WxColors.t1),
             shape = RoundedCornerShape(14.dp),
             border = BorderStroke(1.dp, WxColors.cardBorder),
         ) {
@@ -664,7 +664,7 @@ internal fun AssistantBasicContent(
  
         WxSectionHeader("背景", inset = 10.dp)
         Card(
-            colors = CardDefaults.cardColors(containerColor = WxColors.card),
+            colors = CardDefaults.cardColors(containerColor = WxColors.card, contentColor = WxColors.t1),
             shape = RoundedCornerShape(14.dp),
             border = BorderStroke(1.dp, WxColors.cardBorder),
         ) {
