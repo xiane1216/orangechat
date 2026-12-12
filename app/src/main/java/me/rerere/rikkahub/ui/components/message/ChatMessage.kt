@@ -659,7 +659,10 @@ private fun MessageContentBlock(
                             ) {
                                 bubbleSegments.fastForEachIndexed { segIndex, segment ->
                                     key(segIndex) {
-                                      BubbleAvatarRow(isUser = true, model = model, assistant = assistant) {
+                                      BubbleAvatarRow(
+                                          isUser = true, model = model, assistant = assistant,
+                                          showAvatar = !displaySettings.singleAvatarForSplitBubbles || segIndex == 0,
+                                      ) {
                                         BubbleSurface(
                                             tailOnLeft = false,
                                             imagePath = displaySettings.userBubbleImagePath,
@@ -743,7 +746,10 @@ private fun MessageContentBlock(
                                       exit = RecallBubbleExit,
                                   ) {
                                   Box(modifier = Modifier.padding(top = if (segIndex > firstVisibleSeg) 12.dp else 0.dp)) {
-                                  BubbleAvatarRow(isUser = false, model = model, assistant = assistant) {
+                                  BubbleAvatarRow(
+                                      isUser = false, model = model, assistant = assistant,
+                                      showAvatar = !displaySettings.singleAvatarForSplitBubbles || segIndex == firstVisibleSeg,
+                                  ) {
                                     if (displaySettings.showAssistantBubble) {
                                         BubbleSurface(
                                             tailOnLeft = true,
@@ -1811,6 +1817,7 @@ private fun BubbleAvatarRow(
     model: Model?,
     assistant: Assistant?,
     modifier: Modifier = Modifier,
+    showAvatar: Boolean = true,
     content: @Composable () -> Unit,
 ) {
     Row(
@@ -1819,7 +1826,9 @@ private fun BubbleAvatarRow(
         horizontalArrangement = Arrangement.spacedBy(BUBBLE_AVATAR_GAP),
     ) {
         if (!isUser) {
-            ChatMessageSideAvatar(isUser = false, model = model, assistant = assistant)
+            // 分气泡单头像: 非首个气泡只留同宽空位, 保持对齐
+            if (showAvatar) ChatMessageSideAvatar(isUser = false, model = model, assistant = assistant)
+            else Spacer(modifier = Modifier.size(BUBBLE_AVATAR_SIZE))
         }
         Box(modifier = Modifier.weight(1f, fill = false)) {
             content()
@@ -1845,7 +1854,8 @@ private fun BubbleAvatarRow(
             }
         }
         if (isUser) {
-            ChatMessageSideAvatar(isUser = true, model = model, assistant = assistant)
+            if (showAvatar) ChatMessageSideAvatar(isUser = true, model = model, assistant = assistant)
+            else Spacer(modifier = Modifier.size(BUBBLE_AVATAR_SIZE))
         }
     }
 }

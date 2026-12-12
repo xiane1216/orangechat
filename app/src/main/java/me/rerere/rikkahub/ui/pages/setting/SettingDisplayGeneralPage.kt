@@ -109,6 +109,18 @@ fun SettingDisplayGeneralPage(vm: SettingVM = koinViewModel()) {
                         },
                     )
                     item(
+                        headlineContent = { Text("分气泡只显示一个头像") },
+                        supportingContent = { Text("一条消息拆成多个气泡时，只在第一个旁边显示头像") },
+                        trailingContent = {
+                            WxSwitch(
+                                checked = displaySetting.singleAvatarForSplitBubbles,
+                                onCheckedChange = {
+                                    updateDisplaySetting(displaySetting.copy(singleAvatarForSplitBubbles = it))
+                                }
+                            )
+                        },
+                    )
+                    item(
                         headlineContent = { Text("对TA的称呼") },
                         supportingContent = {
                             Text("输入框、语音通话、特权卡里对TA的称呼，默认 Daddy")
