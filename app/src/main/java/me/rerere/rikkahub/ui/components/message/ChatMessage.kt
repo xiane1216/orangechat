@@ -1826,12 +1826,23 @@ private fun BubbleAvatarRow(
         }
         // 拉黑期间被拒收: AI 气泡旁一个红色圆形感叹号
         if (!isUser && LocalContactRejected.current) {
-            Icon(
-                imageVector = HugeIcons.AlertCircle,
-                contentDescription = "被拒收",
-                tint = MaterialTheme.colorScheme.error,
-                modifier = Modifier.size(18.dp),
-            )
+            // 微信式: 红底小圆 + 细竖线 + 小圆点, 紧贴气泡
+            Canvas(
+                modifier = Modifier
+                    .offset(x = (-6).dp)
+                    .size(15.dp)
+            ) {
+                val w = size.width
+                drawCircle(color = Color(0xFFFA5151))
+                drawLine(
+                    color = Color.White,
+                    start = Offset(w / 2f, w * 0.26f),
+                    end = Offset(w / 2f, w * 0.56f),
+                    strokeWidth = w * 0.082f,
+                    cap = StrokeCap.Round,
+                )
+                drawCircle(color = Color.White, radius = w * 0.05f, center = Offset(w / 2f, w * 0.71f))
+            }
         }
         if (isUser) {
             ChatMessageSideAvatar(isUser = true, model = model, assistant = assistant)
