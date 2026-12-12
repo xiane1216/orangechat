@@ -6,6 +6,21 @@
 
 package me.rerere.rikkahub.ui.pages.assistant.detail
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.util.fastForEachIndexed
+import me.rerere.rikkahub.ui.pages.main.LcIcon
+import me.rerere.rikkahub.ui.pages.main.WxCardGroup
+import me.rerere.rikkahub.ui.pages.main.WxColors
+import me.rerere.rikkahub.ui.pages.main.WxSectionHeader
+import me.rerere.rikkahub.ui.pages.main.WxSubTopBar
+import me.rerere.rikkahub.ui.pages.main.WxSwitch
+import me.rerere.rikkahub.ui.pages.main.WxValueChevron
+import me.rerere.rikkahub.ui.pages.main.wxCard
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.PencilEdit01
 import me.rerere.hugeicons.stroke.Add01
@@ -13,6 +28,7 @@ import me.rerere.hugeicons.stroke.Delete01
 import me.rerere.hugeicons.stroke.Brain01
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -80,24 +96,12 @@ fun AssistantMemoryPage(id: String) {
     val externalMemories by vm.externalMemories.collectAsStateWithLifecycle()
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
-    Scaffold(
-        topBar = {
-            LargeFlexibleTopAppBar(
-                title = {
-                    Text(stringResource(R.string.assistant_page_tab_memory))
-                },
-                navigationIcon = {
-                    BackButton()
-                },
-                scrollBehavior = scrollBehavior,
-                colors = CustomColors.topBarColors,
-            )
-        },
-        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-        containerColor = CustomColors.topBarColors.containerColor,
-    ) { innerPadding ->
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(WxColors.pageBackground)
+    ) {
         AssistantMemoryContent(
-            modifier = Modifier.padding(innerPadding),
             assistant = assistant,
             memories = memories,
             externalMemories = externalMemories,
@@ -175,15 +179,20 @@ private fun AssistantMemoryContent(
         )
     }
 
+    // 演示稿 v13 t-mem：小标题顶栏（右上「添加」），四个开关一组，记忆条目放在一张卡里（13sp 正文 + 11sp 编号）
+    WxSubTopBar(
+        title = stringResource(R.string.assistant_page_tab_memory),
+        actionText = "添加",
+        onAction = { memoryDialogState.open(AssistantMemory(0, "")) },
+    )
     Column(
         modifier = modifier
             .fillMaxSize()
-            .padding(16.dp)
             .verticalScroll(rememberScrollState())
+            .padding(start = 14.dp, end = 14.dp, bottom = 40.dp)
             .imePadding(),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        CardGroup {
+        WxCardGroup(title = { Text(stringResource(R.string.assistant_page_memory)) }, headerTop = 6.dp) {
             item(
                 headlineContent = { Text(stringResource(R.string.assistant_page_memory)) },
                 supportingContent = {
@@ -192,7 +201,7 @@ private fun AssistantMemoryContent(
                     )
                 },
                 trailingContent = {
-                    Switch(
+                    WxSwitch(
                         checked = assistant.enableMemory,
                         onCheckedChange = {
                             onUpdateAssistant(
@@ -212,7 +221,7 @@ private fun AssistantMemoryContent(
                     )
                 },
                 trailingContent = {
-                    Switch(
+                    WxSwitch(
                         checked = assistant.useGlobalMemory,
                         onCheckedChange = {
                             onUpdateAssistant(
@@ -233,7 +242,7 @@ private fun AssistantMemoryContent(
                     )
                 },
                 trailingContent = {
-                    Switch(
+                    WxSwitch(
                         checked = assistant.enableRecentChatsReference,
                         onCheckedChange = {
                             onUpdateAssistant(
@@ -253,7 +262,7 @@ private fun AssistantMemoryContent(
                     )
                 },
                 trailingContent = {
-                    Switch(
+                    WxSwitch(
                         checked = assistant.enableTimeReminder,
                         onCheckedChange = {
                             onUpdateAssistant(
@@ -291,58 +300,47 @@ private fun AssistantMemoryContent(
                 }
             }
             item(
+                onClick = { showExternalMemoryPicker = true },
                 headlineContent = { Text("外置记忆库") },
-                supportingContent = {
-                    val count = assistant.externalMemoryIds.size
-                    Text(
-                        text = if (count == 0) "未配置" else "已选择 ${count} 个记忆库",
-                    )
-                },
                 trailingContent = {
-                    IconButton(onClick = { showExternalMemoryPicker = true }) {
-                        Icon(HugeIcons.Brain01, contentDescription = null)
-                    }
+                    val count = assistant.externalMemoryIds.size
+                    WxValueChevron(if (count == 0) "未配置" else "已选 $count 个")
                 }
             )
         }
 
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 8.dp)
-        ) {
-            Text(
-                text = stringResource(R.string.assistant_page_manage_memory_title),
-                style = MaterialTheme.typography.titleMedium,
+        WxSectionHeader(
+            text = if (memories.isEmpty()) "还没有记住什么" else "已记住 ${memories.size} 条",
+            first = false,
+            inset = 10.dp,
+        )
+        if (memories.isNotEmpty()) {
+            Column(
                 modifier = Modifier
-                    .padding(bottom = 8.dp)
-                    .align(Alignment.CenterStart)
-            )
-
-            IconButton(
-                onClick = {
-                    memoryDialogState.open(AssistantMemory(0, ""))
-                },
-                modifier = Modifier.align(Alignment.CenterEnd)
+                    .padding(start = 0.dp)
+                    .fillMaxWidth()
+                    .wxCard(WxColors.card, WxColors.cardBorder, corner = 14.dp)
             ) {
-                Icon(
-                    imageVector = HugeIcons.Add01,
-                    contentDescription = null
-                )
-            }
-        }
-
-        memories.fastForEach { memory ->
-            key(memory.id) {
-                MemoryItem(
-                    memory = memory,
-                    onEditMemory = {
-                        memoryDialogState.open(it)
-                    },
-                    onDeleteMemory = {
-                        pendingDeleteMemory = it
+                memories.fastForEachIndexed { index, memory ->
+                    key(memory.id) {
+                        if (index > 0) {
+                            HorizontalDivider(
+                                modifier = Modifier.padding(start = 14.dp),
+                                thickness = 0.5.dp,
+                                color = WxColors.divider,
+                            )
+                        }
+                        MemoryItem(
+                            memory = memory,
+                            onEditMemory = {
+                                memoryDialogState.open(it)
+                            },
+                            onDeleteMemory = {
+                                pendingDeleteMemory = it
+                            }
+                        )
                     }
-                )
+                }
             }
         }
     }
@@ -454,46 +452,42 @@ private fun MemoryItem(
     onEditMemory: (AssistantMemory) -> Unit,
     onDeleteMemory: (AssistantMemory) -> Unit
 ) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CustomColors.cardColorsOnSurfaceContainer
+    // 演示稿 .mem：正文 13sp 行距 1.6，下方 11sp 弱色小字；点一下编辑，右侧小垃圾桶删除
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onEditMemory(memory) }
+            .padding(start = 14.dp, top = 11.dp, bottom = 11.dp, end = 6.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = memory.content,
+                maxLines = 5,
+                overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp, lineHeight = 21.sp),
+                color = WxColors.t1,
+            )
+            Text(
+                text = "#${memory.id}",
+                style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                color = WxColors.t3,
+                modifier = Modifier.padding(top = 3.dp),
+            )
+        }
+        Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            verticalAlignment = Alignment.CenterVertically
+                .size(34.dp)
+                .clip(CircleShape)
+                .clickable { onDeleteMemory(memory) },
+            contentAlignment = Alignment.Center,
         ) {
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                Text(
-                    text = "#${memory.id}",
-                    style = MaterialTheme.typography.titleMediumEmphasized,
-                )
-                Text(
-                    text = memory.content,
-
-                    maxLines = 5,
-                    overflow = TextOverflow.Ellipsis,
-                    style = MaterialTheme.typography.bodySmall,
-                )
-            }
-            IconButton(
-                onClick = { onEditMemory(memory) }
-            ) {
-                Icon(HugeIcons.PencilEdit01, null)
-            }
-            IconButton(
-                onClick = { onDeleteMemory(memory) }
-            ) {
-                Icon(
-                    HugeIcons.Delete01,
-                    stringResource(R.string.assistant_page_delete)
-                )
-            }
+            LcIcon(
+                id = R.drawable.ic_lc_trash_2,
+                tint = WxColors.t3,
+                size = 16.dp,
+                contentDescription = stringResource(R.string.assistant_page_delete),
+            )
         }
     }
 }

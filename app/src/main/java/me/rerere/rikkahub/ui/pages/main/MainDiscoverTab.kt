@@ -41,34 +41,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import me.rerere.hugeicons.HugeIcons
-import me.rerere.hugeicons.stroke.AiMagic
-import me.rerere.hugeicons.stroke.Alert01
-import me.rerere.hugeicons.stroke.Book01
-import me.rerere.hugeicons.stroke.Bookshelf01
-import me.rerere.hugeicons.stroke.Brain02
-import me.rerere.hugeicons.stroke.Clapping01
-import me.rerere.hugeicons.stroke.Colors
-import me.rerere.hugeicons.stroke.Connect
-import me.rerere.hugeicons.stroke.Database02
-import me.rerere.hugeicons.stroke.GlobalSearch
-import me.rerere.hugeicons.stroke.HardDrive
-import me.rerere.hugeicons.stroke.LookTop
-import me.rerere.hugeicons.stroke.McpServer
-import me.rerere.hugeicons.stroke.Megaphone01
-import me.rerere.hugeicons.stroke.Message01
-import me.rerere.hugeicons.stroke.MessageMultiple01
-import me.rerere.hugeicons.stroke.MoneyBag02
-import me.rerere.hugeicons.stroke.Package
-import me.rerere.hugeicons.stroke.Puzzle
-import me.rerere.hugeicons.stroke.SecurityCheck
-import me.rerere.hugeicons.stroke.ServerStack01
-import me.rerere.hugeicons.stroke.Share04
-import me.rerere.hugeicons.stroke.Shield02
-import me.rerere.hugeicons.stroke.SmartPhone01
-import me.rerere.hugeicons.stroke.Sun01
-import me.rerere.hugeicons.stroke.Watch01
-import me.rerere.hugeicons.stroke.WavingHand01
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.Screen
 import me.rerere.rikkahub.data.datastore.isNotConfigured
@@ -99,7 +71,7 @@ fun MainDiscoverTab(bottomSpace: Dp, vm: SettingVM = koinViewModel()) {
             onDismissRequest = {
                 vm.updateSettings(settings.copy(sponsorAlertDismissedAt = settings.launchCount))
             },
-            icon = { Icon(HugeIcons.WavingHand01, null) },
+            icon = { LcIcon(id = R.drawable.ic_lc_hand_heart, size = 24.dp) },
             title = { Text(stringResource(R.string.setting_page_sponsor_alert_title)) },
             text = { Text(stringResource(R.string.setting_page_sponsor_alert_desc)) },
             confirmButton = {
@@ -146,7 +118,7 @@ fun MainDiscoverTab(bottomSpace: Dp, vm: SettingVM = koinViewModel()) {
                             ListItem(
                                 headlineContent = { Text(stringResource(R.string.setting_page_config_api_title)) },
                                 supportingContent = { Text(stringResource(R.string.setting_page_config_api_desc)) },
-                                leadingContent = { Icon(HugeIcons.Alert01, null) },
+                                leadingContent = { LcIcon(id = R.drawable.ic_lc_triangle_alert, size = 22.dp) },
                                 colors = ListItemDefaults.colors(containerColor = Color.Transparent)
                             )
                             TextButton(onClick = { navController.navigate(Screen.SettingProvider) }) {
@@ -170,7 +142,7 @@ fun MainDiscoverTab(bottomSpace: Dp, vm: SettingVM = koinViewModel()) {
                     headerTop = 6.dp,
                 ) {
                     item(
-                        leadingContent = { TintedIcon(HugeIcons.Sun01, SoftTint.Gold) },
+                        leadingContent = { RowIcon(R.drawable.ic_lc_sun_moon) },
                         trailingContent = {
                             Select(
                                 options = ColorMode.entries,
@@ -191,31 +163,31 @@ fun MainDiscoverTab(bottomSpace: Dp, vm: SettingVM = koinViewModel()) {
                     )
                     item(
                         onClick = { navController.navigate(Screen.SettingDisplay) },
-                        leadingContent = { TintedIcon(HugeIcons.Colors, SoftTint.Pink) },
+                        leadingContent = { RowIcon(R.drawable.ic_lc_monitor_smartphone) },
                         supportingContent = { Text(stringResource(R.string.setting_page_display_setting_desc)) },
                         headlineContent = { Text(stringResource(R.string.setting_page_display_setting)) },
                     )
                     item(
                         onClick = { navController.navigate(Screen.Assistant) },
-                        leadingContent = { TintedIcon(HugeIcons.LookTop, SoftTint.Purple) },
+                        leadingContent = { RowIcon(R.drawable.ic_lc_bot) },
                         supportingContent = { Text(stringResource(R.string.setting_page_assistant_desc)) },
                         headlineContent = { Text(stringResource(R.string.setting_page_assistant)) },
                     )
                     item(
                         onClick = { navController.navigate(Screen.Extensions) },
-                        leadingContent = { TintedIcon(HugeIcons.Puzzle, SoftTint.Teal) },
+                        leadingContent = { RowIcon(R.drawable.ic_lc_puzzle) },
                         supportingContent = { Text(stringResource(R.string.setting_page_extensions_desc)) },
                         headlineContent = { Text(stringResource(R.string.setting_page_extensions)) },
                     )
                     item(
                         onClick = { navController.navigate(Screen.SettingPlugins) },
-                        leadingContent = { TintedIcon(HugeIcons.Package, SoftTint.Coral) },
+                        leadingContent = { RowIcon(R.drawable.ic_lc_blocks) },
                         supportingContent = { Text("管理本地插件，导入ZIP插件包") },
                         headlineContent = { Text("插件管理") },
                     )
                     item(
                         onClick = { navController.navigate(Screen.SettingSecurity) },
-                        leadingContent = { TintedIcon(HugeIcons.Shield02, SoftTint.Green) },
+                        leadingContent = { RowIcon(R.drawable.ic_lc_shield_check) },
                         supportingContent = { Text("工具调用确认、自动批准、工作流拦截等安全选项") },
                         headlineContent = { Text("安全设置") },
                     )
@@ -229,43 +201,43 @@ fun MainDiscoverTab(bottomSpace: Dp, vm: SettingVM = koinViewModel()) {
                 ) {
                     item(
                         onClick = { navController.navigate(Screen.SettingModels) },
-                        leadingContent = { TintedIcon(HugeIcons.AiMagic, SoftTint.Purple) },
+                        leadingContent = { RowIcon(R.drawable.ic_lc_sparkles) },
                         supportingContent = { Text(stringResource(R.string.setting_page_default_model_desc)) },
                         headlineContent = { Text(stringResource(R.string.setting_page_default_model)) },
                     )
                     item(
                         onClick = { navController.navigate(Screen.SettingProvider) },
-                        leadingContent = { TintedIcon(HugeIcons.Brain02, SoftTint.Pink) },
+                        leadingContent = { RowIcon(R.drawable.ic_lc_server) },
                         supportingContent = { Text(stringResource(R.string.setting_page_providers_desc)) },
                         headlineContent = { Text(stringResource(R.string.setting_page_providers)) },
                     )
                     item(
                         onClick = { navController.navigate(Screen.SettingSearch) },
-                        leadingContent = { TintedIcon(HugeIcons.GlobalSearch, SoftTint.Blue) },
+                        leadingContent = { RowIcon(R.drawable.ic_lc_globe) },
                         supportingContent = { Text(stringResource(R.string.setting_page_search_service_desc)) },
                         headlineContent = { Text(stringResource(R.string.setting_page_search_service)) },
                     )
                     item(
                         onClick = { navController.navigate(Screen.SettingSpeech) },
-                        leadingContent = { TintedIcon(HugeIcons.Megaphone01, SoftTint.Coral) },
+                        leadingContent = { RowIcon(R.drawable.ic_lc_audio_lines) },
                         supportingContent = { Text(stringResource(R.string.setting_page_tts_service_desc)) },
                         headlineContent = { Text(stringResource(R.string.setting_page_tts_service)) },
                     )
                     item(
                         onClick = { navController.navigate(Screen.SettingMcp) },
-                        leadingContent = { TintedIcon(HugeIcons.McpServer, SoftTint.Teal) },
+                        leadingContent = { RowIcon(R.drawable.ic_lc_plug) },
                         supportingContent = { Text(stringResource(R.string.setting_page_mcp_desc)) },
                         headlineContent = { Text(stringResource(R.string.setting_page_mcp)) },
                     )
                     item(
                         onClick = { navController.navigate(Screen.SettingWeb) },
-                        leadingContent = { TintedIcon(HugeIcons.ServerStack01, SoftTint.Grey) },
+                        leadingContent = { RowIcon(R.drawable.ic_lc_server_cog) },
                         supportingContent = { Text(stringResource(R.string.setting_page_web_server_desc)) },
                         headlineContent = { Text(stringResource(R.string.setting_page_web_server)) },
                     )
                     item(
                         onClick = { navController.navigate(Screen.SettingSystemTools) },
-                        leadingContent = { TintedIcon(HugeIcons.SmartPhone01, SoftTint.Gold) },
+                        leadingContent = { RowIcon(R.drawable.ic_lc_smartphone) },
                         supportingContent = { Text("位置、通知、日历、闹钟等系统工具") },
                         headlineContent = { Text("系统工具") },
                     )
@@ -279,25 +251,25 @@ fun MainDiscoverTab(bottomSpace: Dp, vm: SettingVM = koinViewModel()) {
                 ) {
                     item(
                         onClick = { navController.navigate(Screen.SettingWeixinBot) },
-                        leadingContent = { TintedIcon(HugeIcons.MessageMultiple01, SoftTint.Green) },
+                        leadingContent = { RowIcon(R.drawable.ic_lc_message_circle_more) },
                         supportingContent = { Text("把微信号变成 AI 入口，扫码登录后用微信收发消息") },
                         headlineContent = { Text("微信 Bot") },
                     )
                     item(
                         onClick = { navController.navigate(Screen.SettingQqBot) },
-                        leadingContent = { TintedIcon(HugeIcons.Message01, SoftTint.Blue) },
+                        leadingContent = { RowIcon(R.drawable.ic_lc_message_square) },
                         supportingContent = { Text("填 AppID/Secret，用 QQ 私聊跟 AI 对话") },
                         headlineContent = { Text("QQ Bot") },
                     )
                     item(
                         onClick = { navController.navigate(Screen.Workflows) },
-                        leadingContent = { TintedIcon(HugeIcons.Connect, SoftTint.Purple) },
+                        leadingContent = { RowIcon(R.drawable.ic_lc_workflow) },
                         supportingContent = { Text("Tasker 风格自动化：触发器 + 条件 -> 执行动作，由 AI 编写") },
                         headlineContent = { Text("工作流") },
                     )
                     item(
                         onClick = { navController.navigate(Screen.Health) },
-                        leadingContent = { TintedIcon(HugeIcons.Watch01, SoftTint.Coral) },
+                        leadingContent = { RowIcon(R.drawable.ic_lc_watch) },
                         supportingContent = { Text("Gadgetbridge 健康数据查看") },
                         headlineContent = { Text("健康数据") },
                     )
@@ -314,13 +286,13 @@ fun MainDiscoverTab(bottomSpace: Dp, vm: SettingVM = koinViewModel()) {
                 ) {
                     item(
                         onClick = { navController.navigate(Screen.Backup) },
-                        leadingContent = { TintedIcon(HugeIcons.Database02, SoftTint.Blue) },
+                        leadingContent = { RowIcon(R.drawable.ic_lc_database_backup) },
                         supportingContent = { Text(stringResource(R.string.setting_page_data_backup_desc)) },
                         headlineContent = { Text(stringResource(R.string.setting_page_data_backup)) },
                     )
                     item(
                         onClick = { navController.navigate(Screen.SettingFiles) },
-                        leadingContent = { TintedIcon(HugeIcons.HardDrive, SoftTint.Teal) },
+                        leadingContent = { RowIcon(R.drawable.ic_lc_hard_drive) },
                         supportingContent = {
                             if (storageState.first == -1) {
                                 Text(stringResource(R.string.calculating))
@@ -350,7 +322,7 @@ fun MainDiscoverTab(bottomSpace: Dp, vm: SettingVM = koinViewModel()) {
                 ) {
                     item(
                         onClick = { navController.navigate(Screen.SettingAbout) },
-                        leadingContent = { TintedIcon(HugeIcons.Clapping01, SoftTint.Gold) },
+                        leadingContent = { RowIcon(R.drawable.ic_lc_info) },
                         supportingContent = { Text(stringResource(R.string.setting_page_about_desc)) },
                         trailingContent = {
                             Row(
@@ -377,25 +349,25 @@ fun MainDiscoverTab(bottomSpace: Dp, vm: SettingVM = koinViewModel()) {
                     )
                     item(
                         onClick = { context.openUrl("https://github.com/sue1231513/orangechat") },
-                        leadingContent = { TintedIcon(HugeIcons.Book01, SoftTint.Green) },
+                        leadingContent = { RowIcon(R.drawable.ic_lc_book_open) },
                         supportingContent = { Text(stringResource(R.string.setting_page_documentation_desc)) },
                         headlineContent = { Text(stringResource(R.string.setting_page_documentation)) },
                     )
                     item(
                         onClick = { navController.navigate(Screen.Log) },
-                        leadingContent = { TintedIcon(HugeIcons.Bookshelf01, SoftTint.Grey) },
+                        leadingContent = { RowIcon(R.drawable.ic_lc_logs) },
                         supportingContent = { Text(stringResource(R.string.setting_page_request_logs_desc)) },
                         headlineContent = { Text(stringResource(R.string.setting_page_request_logs)) },
                     )
                     item(
                         onClick = { navController.navigate(Screen.SecurityAudit) },
-                        leadingContent = { TintedIcon(HugeIcons.SecurityCheck, SoftTint.Purple) },
+                        leadingContent = { RowIcon(R.drawable.ic_lc_scan_search) },
                         supportingContent = { Text("查看插件安装、工作流拦截、敏感操作等安全事件记录") },
                         headlineContent = { Text("安全审计日志") },
                     )
                     item(
                         onClick = { navController.navigate(Screen.SettingDonate) },
-                        leadingContent = { TintedIcon(HugeIcons.MoneyBag02, SoftTint.Pink) },
+                        leadingContent = { RowIcon(R.drawable.ic_lc_hand_coins) },
                         supportingContent = { Text(stringResource(R.string.setting_page_donate_desc)) },
                         headlineContent = { Text(stringResource(R.string.setting_page_donate)) },
                     )
@@ -410,7 +382,7 @@ fun MainDiscoverTab(bottomSpace: Dp, vm: SettingVM = koinViewModel()) {
                                 Toast.makeText(context, noShareApp, Toast.LENGTH_SHORT).show()
                             }
                         },
-                        leadingContent = { TintedIcon(HugeIcons.Share04, SoftTint.Blue) },
+                        leadingContent = { RowIcon(R.drawable.ic_lc_share_2) },
                         supportingContent = { Text(stringResource(R.string.setting_page_share_desc)) },
                         headlineContent = { Text(stringResource(R.string.setting_page_share)) },
                     )

@@ -6,12 +6,22 @@
 
 package me.rerere.rikkahub.ui.pages.assistant
 
-import me.rerere.hugeicons.HugeIcons
-import me.rerere.hugeicons.stroke.Copy01
-import me.rerere.hugeicons.stroke.Add01
-import me.rerere.hugeicons.stroke.Search01
-import me.rerere.hugeicons.stroke.Delete01
-import me.rerere.hugeicons.stroke.Cancel01
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.unit.sp
+import me.rerere.rikkahub.ui.pages.main.LcIcon
+import me.rerere.rikkahub.ui.pages.main.SquareAvatar
+import me.rerere.rikkahub.ui.pages.main.WxColors
+import me.rerere.rikkahub.ui.pages.main.WxSearchBox
+import me.rerere.rikkahub.ui.pages.main.WxSubTopBar
+import me.rerere.rikkahub.ui.pages.main.WxType
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -57,12 +67,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEach
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import me.rerere.hugeicons.stroke.MoreVertical
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.Screen
 import me.rerere.rikkahub.data.datastore.DEFAULT_ASSISTANTS_IDS
@@ -115,37 +125,21 @@ fun AssistantPage(vm: AssistantVM = koinViewModel()) {
         }
     }
 
-    Scaffold(
-        topBar = {
-            LargeFlexibleTopAppBar(
-                title = {
-                    Text(stringResource(R.string.assistant_page_title))
-                },
-                navigationIcon = {
-                    BackButton()
-                },
-                actions = {
-                    IconButton(
-                        onClick = {
-                            createState.open(Assistant())
-                        }) {
-                        Icon(HugeIcons.Add01, stringResource(R.string.assistant_page_add))
-                    }
-                },
-                scrollBehavior = scrollBehavior,
-                colors = CustomColors.topBarColors,
-            )
-        },
-        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-        containerColor = CustomColors.topBarColors.containerColor,
+    // 演示稿 v13 t-alist：小标题顶栏 +「添加」，小圆角搜索条和标签芯片，助手列表一张卡（头像 36 圆角 8）
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(WxColors.pageBackground)
     ) {
+        WxSubTopBar(
+            title = stringResource(R.string.assistant_page_title),
+            actionText = stringResource(R.string.assistant_page_add),
+            onAction = { createState.open(Assistant()) },
+        )
         Column(
             modifier = Modifier
-                .fillMaxSize()
-                .padding(it)
-                .padding(top = 16.dp)
-                .consumeWindowInsets(it),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+                .fillMaxWidth()
+                .weight(1f),
         ) {
             val lazyListState = rememberLazyListState()
             val isFiltering = selectedTagIds.isNotEmpty() || searchQuery.isNotBlank()
@@ -160,25 +154,11 @@ fun AssistantPage(vm: AssistantVM = koinViewModel()) {
             val haptic = LocalHapticFeedback.current
 
             // 搜索框
-            OutlinedTextField(
+            WxSearchBox(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp),
-                placeholder = { Text(stringResource(R.string.assistant_page_search_placeholder)) },
-                leadingIcon = {
-                    Icon(HugeIcons.Search01, contentDescription = null)
-                },
-                trailingIcon = {
-                    if (searchQuery.isNotBlank()) {
-                        IconButton(onClick = { searchQuery = "" }) {
-                            Icon(HugeIcons.Cancel01, contentDescription = null)
-                        }
-                    }
-                },
-                singleLine = true,
-                shape = RoundedCornerShape(12.dp)
+                placeholder = stringResource(R.string.assistant_page_search_placeholder),
+                modifier = Modifier.padding(start = 14.dp, end = 14.dp, top = 2.dp, bottom = 10.dp),
             )
 
             // 标签过滤器
@@ -195,11 +175,11 @@ fun AssistantPage(vm: AssistantVM = koinViewModel()) {
                 modifier = Modifier
                     .fillMaxSize()
                     .imePadding(),
-                contentPadding = PaddingValues(horizontal = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 2.dp, bottom = 40.dp),
                 state = lazyListState,
             ) {
                 lazyItems(filteredAssistants, key = { assistant -> assistant.id }) { assistant ->
+                    val position = filteredAssistants.indexOf(assistant)
                     ReorderableItem(
                         state = reorderableState,
                         key = assistant.id,
@@ -211,6 +191,9 @@ fun AssistantPage(vm: AssistantVM = koinViewModel()) {
                             assistant = assistant,
                             settings = settings,
                             memories = memories,
+                            isFirst = position == 0,
+                            isLast = position == filteredAssistants.lastIndex,
+                            dragging = isDragging,
                             onEdit = {
                                 navController.navigate(Screen.AssistantDetail(id = assistant.id.toString()))
                             },
@@ -218,7 +201,7 @@ fun AssistantPage(vm: AssistantVM = koinViewModel()) {
                                 actionSheetAssistant = assistant
                             },
                             modifier = Modifier
-                                .scale(if (isDragging) 0.95f else 1f)
+                                .scale(if (isDragging) 0.97f else 1f)
                                 .fillMaxWidth()
                                 .animateItem()
                                 .then(
@@ -278,9 +261,21 @@ private fun AssistantTagsFilterRow(
             vm.updateSettings(settings.copy(assistantTags = newTags))
         }
 
+        // 「全部」放在可拖动排序的标签列表外面，避免拖动下标错位
+        Row(
+            modifier = Modifier.padding(start = 14.dp, bottom = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+        WxTagChip(
+            text = "全部",
+            selected = selectedTagIds.isEmpty(),
+            onClick = { onUpdateSelectedTagIds(emptySet()) },
+        )
+        Spacer(Modifier.width(6.dp))
         LazyRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.weight(1f),
+            contentPadding = PaddingValues(end = 14.dp),
             state = tagsListState
         ) {
             lazyItems(items = settings.assistantTags, key = { tag -> tag.id }) { tag ->
@@ -291,7 +286,9 @@ private fun AssistantTagsFilterRow(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        FilterChip(
+                        WxTagChip(
+                            text = tag.name,
+                            selected = tag.id in selectedTagIds,
                             onClick = {
                                 onUpdateSelectedTagIds(
                                     if (tag.id in selectedTagIds) {
@@ -301,11 +298,6 @@ private fun AssistantTagsFilterRow(
                                     }
                                 )
                             },
-                            label = {
-                                Text(tag.name)
-                            },
-                            selected = tag.id in selectedTagIds,
-                            shape = RoundedCornerShape(50),
                             modifier = Modifier
                                 .scale(if (isDragging) 0.95f else 1f)
                                 .longPressDraggableHandle(
@@ -315,11 +307,12 @@ private fun AssistantTagsFilterRow(
                                     onDragStopped = {
                                         haptic.performHapticFeedback(HapticFeedbackType.GestureEnd)
                                     },
-                                )
+                                ),
                         )
                     }
                 }
             }
+        }
         }
     }
 }
@@ -394,91 +387,130 @@ private fun AssistantCreationSheet(
     }
 }
 
+/** 标签芯片（演示稿 .chip）：12.5sp，圆角胶囊细描边，选中时卡片底 + 主文字色 */
+@Composable
+private fun WxTagChip(
+    text: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val shape = RoundedCornerShape(13.dp)
+    Text(
+        text = text,
+        style = WxType.chip,
+        color = if (selected) WxColors.t1 else WxColors.t2,
+        maxLines = 1,
+        modifier = modifier
+            .clip(shape)
+            .background(if (selected) WxColors.card else Color.Transparent)
+            .border(1.dp, WxColors.cardBorder, shape)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 11.dp, vertical = 4.dp),
+    )
+}
+
+/**
+ * 助手行（演示稿 .srow 高 60）：列表合起来是一张圆角卡（首行上圆角、末行下圆角、中间细分隔线），
+ * 头像 36 圆角 8，名字 15，第二行是标签小框和「记忆: N」，右侧 … 打开操作。
+ */
 @Composable
 private fun AssistantItem(
     assistant: Assistant,
     settings: Settings,
     modifier: Modifier = Modifier,
     memories: List<AssistantMemory>,
+    isFirst: Boolean,
+    isLast: Boolean,
+    dragging: Boolean,
     onEdit: () -> Unit,
     onShowActions: () -> Unit,
 ) {
-    Card(
-        modifier = modifier.fillMaxWidth(),
-        onClick = onEdit,
-        colors = CardDefaults.cardColors(
-            containerColor = CustomColors.listItemColors.containerColor
-        )
+    val name = assistant.name.ifBlank { stringResource(R.string.assistant_page_default_assistant) }
+    val shape = RoundedCornerShape(
+        topStart = if (isFirst || dragging) 14.dp else 0.dp,
+        topEnd = if (isFirst || dragging) 14.dp else 0.dp,
+        bottomStart = if (isLast || dragging) 14.dp else 0.dp,
+        bottomEnd = if (isLast || dragging) 14.dp else 0.dp,
+    )
+    Column(
+        modifier = modifier
+            .clip(shape)
+            .background(WxColors.card)
     ) {
+        if (!isFirst && !dragging) {
+            HorizontalDivider(
+                modifier = Modifier.padding(start = 62.dp),
+                thickness = 0.5.dp,
+                color = WxColors.divider,
+            )
+        }
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                .height(60.dp)
+                .clickable(onClick = onEdit)
+                .padding(start = 14.dp, end = 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            UIAvatar(
-                name = assistant.name.ifBlank { stringResource(R.string.assistant_page_default_assistant) },
-                value = assistant.avatar,
-                modifier = Modifier
-                    .size(48.dp)
-                    .heroAnimation("assistant_${assistant.id}")
-            )
-
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-
+            SquareAvatar(avatar = assistant.avatar, name = name, size = 36.dp, corner = 8.dp)
+            Spacer(Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = assistant.name.ifBlank { stringResource(R.string.assistant_page_default_assistant) },
-                    style = MaterialTheme.typography.titleMedium,
+                    text = name,
+                    style = WxType.rowTitle,
+                    color = WxColors.t1,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.padding(top = 2.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    if (assistant.enableMemory) {
-                        Tag(type = TagType.SUCCESS) {
-                            Text(stringResource(R.string.assistant_page_memory_count, memories.size))
-                        }
+                    assistant.tags.take(2).fastForEach { tagId ->
+                        val tag = settings.assistantTags.find { it.id == tagId }
+                            ?: return@fastForEach
+                        val tagShape = RoundedCornerShape(5.dp)
+                        Text(
+                            text = tag.name,
+                            style = WxType.greeting.copy(fontSize = 11.sp, lineHeight = 17.sp),
+                            color = WxColors.t2,
+                            maxLines = 1,
+                            modifier = Modifier
+                                .padding(end = 4.dp)
+                                .border(1.dp, WxColors.cardBorder, tagShape)
+                                .padding(horizontal = 6.dp),
+                        )
                     }
-
-                    if (assistant.tags.isNotEmpty()) {
-                        assistant.tags.take(2).fastForEach { tagId ->
-                            val tag = settings.assistantTags.find { it.id == tagId }
-                                ?: return@fastForEach
-                            Surface(
-                                shape = RoundedCornerShape(50),
-                                color = MaterialTheme.colorScheme.tertiaryContainer,
-                            ) {
-                                Text(
-                                    text = tag.name,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                                    style = MaterialTheme.typography.labelSmall,
-                                )
-                            }
-                        }
-                        if (assistant.tags.size > 2) {
-                            Text(
-                                text = "+${assistant.tags.size - 2}",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
+                    if (assistant.tags.size > 2) {
+                        Text(
+                            text = "+${assistant.tags.size - 2} ",
+                            style = WxType.greeting.copy(fontSize = 11.sp),
+                            color = WxColors.t3,
+                        )
                     }
+                    Text(
+                        text = if (assistant.enableMemory) {
+                            stringResource(R.string.assistant_page_memory_count, memories.size)
+                        } else "记忆: 关",
+                        style = WxType.rowSubtitle.copy(fontSize = 12.sp),
+                        color = WxColors.t2,
+                        maxLines = 1,
+                    )
                 }
             }
-
-            IconButton(
-                onClick = onShowActions
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(CircleShape)
+                    .clickable(onClick = onShowActions),
+                contentAlignment = Alignment.Center,
             ) {
-                Icon(
-                    imageVector = HugeIcons.MoreVertical,
-                    contentDescription = stringResource(R.string.assistant_page_actions)
+                LcIcon(
+                    id = R.drawable.ic_lc_ellipsis,
+                    tint = WxColors.t3,
+                    size = 18.dp,
+                    contentDescription = stringResource(R.string.assistant_page_actions),
                 )
             }
         }
@@ -528,7 +560,7 @@ private fun AssistantActionSheet(
                 headlineContent = { Text(stringResource(R.string.assistant_page_clone)) },
                 leadingContent = {
                     Icon(
-                        imageVector = HugeIcons.Copy01,
+                        painter = painterResource(R.drawable.ic_lc_copy),
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.primary
                     )
@@ -548,7 +580,7 @@ private fun AssistantActionSheet(
                     },
                     leadingContent = {
                         Icon(
-                            imageVector = HugeIcons.Delete01,
+                            painter = painterResource(R.drawable.ic_lc_trash_2),
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.error
                         )

@@ -6,6 +6,9 @@
 
 package me.rerere.rikkahub.ui.pages.setting
 
+import me.rerere.rikkahub.ui.pages.main.WxColors
+import me.rerere.rikkahub.ui.pages.main.WxSubTopBar
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -77,13 +80,8 @@ fun SettingAppLockSchedulePage() {
 
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-        topBar = {
-            LargeFlexibleTopAppBar(
-                title = { Text("应用锁") },
-                navigationIcon = { BackButton() },
-                scrollBehavior = scrollBehavior,
-            )
-        },
+        topBar = { WxSubTopBar(title = "应用锁") },
+        containerColor = WxColors.pageBackground,
     ) { innerPadding ->
         LazyColumn(
             modifier = Modifier

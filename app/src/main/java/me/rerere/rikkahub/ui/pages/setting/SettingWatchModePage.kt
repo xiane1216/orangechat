@@ -6,6 +6,9 @@
 
 package me.rerere.rikkahub.ui.pages.setting
 
+import me.rerere.rikkahub.ui.pages.main.WxColors
+import me.rerere.rikkahub.ui.pages.main.WxSubTopBar
+
 import android.content.Context
 import android.content.Intent
 import android.util.Log
@@ -118,13 +121,8 @@ fun SettingWatchModePage(vm: SettingVM = koinInject()) {
 
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-        topBar = {
-            LargeFlexibleTopAppBar(
-                title = { Text("监测模式") },
-                navigationIcon = { BackButton() },
-                scrollBehavior = scrollBehavior,
-            )
-        }
+        topBar = { WxSubTopBar(title = "监测模式") },
+        containerColor = WxColors.pageBackground
     ) { padding ->
         LazyColumn(
             modifier = Modifier

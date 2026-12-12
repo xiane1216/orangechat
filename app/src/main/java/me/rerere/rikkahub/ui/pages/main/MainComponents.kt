@@ -6,13 +6,17 @@
 
 package me.rerere.rikkahub.ui.pages.main
 
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -21,6 +25,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -30,13 +36,18 @@ import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -44,12 +55,11 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
-import me.rerere.hugeicons.HugeIcons
-import me.rerere.hugeicons.stroke.ArrowRight01
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.model.Assistant
 import me.rerere.rikkahub.data.model.Avatar
 import me.rerere.rikkahub.ui.components.ui.CardGroupScope
+import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.ui.theme.LocalDarkMode
 import java.time.Instant
 import java.time.LocalDate
@@ -173,7 +183,7 @@ object WxType {
 }
 
 private val WxRowPaddingH = 14.dp
-private val WxIconBox = 26.dp
+private val WxIconBox = 20.dp
 private val WxIconGap = 12.dp
 private val WxRowHeight = 52.dp
 
@@ -251,7 +261,7 @@ fun WxCardGroup(
                             }
                         }
                         CompositionLocalProvider(LocalContentColor provides t1) {
-                            ProvideTextStyle(WxType.rowTitle.copy(fontSize = 14.5.sp)) { item.headlineContent() }
+                            ProvideTextStyle(WxType.rowTitle) { item.headlineContent() }
                         }
                         item.supportingContent?.takeIf { showSupporting }?.let { supporting ->
                             Spacer(Modifier.height(2.dp))
@@ -277,14 +287,210 @@ fun WxCardGroup(
     }
 }
 
-/** 行尾箭头：14dp，弱文字色 */
+/** 行尾箭头：Lucide chevron-right 16dp，弱文字色 */
 @Composable
 fun WxChevron(tint: Color = WxColors.t3) {
+    LcIcon(id = R.drawable.ic_lc_chevron_right, tint = tint, size = 16.dp)
+}
+
+/** Lucide 线条图标（res/drawable/ic_lc_*.xml，描边 1.5），按 tint 着色 */
+@Composable
+fun LcIcon(
+    id: Int,
+    modifier: Modifier = Modifier,
+    tint: Color = LocalContentColor.current,
+    size: Dp = 20.dp,
+    contentDescription: String? = null,
+) {
     Icon(
-        imageVector = HugeIcons.ArrowRight01,
-        contentDescription = null,
+        painter = painterResource(id),
+        contentDescription = contentDescription,
         tint = tint,
-        modifier = Modifier.size(14.dp),
+        modifier = modifier.size(size),
+    )
+}
+
+/** 设置行前置图标：20dp 占位，19dp 线条图标，次文字色，无底色（演示稿 .ib） */
+@Composable
+fun RowIcon(id: Int, tint: Color = WxColors.t2) {
+    Box(modifier = Modifier.size(20.dp), contentAlignment = Alignment.Center) {
+        LcIcon(id = id, tint = tint, size = 19.dp)
+    }
+}
+
+/** 行尾的值 + 箭头（演示稿 .val + .chev） */
+@Composable
+fun WxValueChevron(value: String) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            text = value,
+            style = WxType.trailing.copy(fontSize = 13.sp),
+            color = WxColors.t2,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.widthIn(max = 180.dp),
+        )
+        Spacer(Modifier.width(4.dp))
+        WxChevron()
+    }
+}
+
+/**
+ * 二级页顶栏（演示稿 .top）：高 52，左侧 Lucide 返回箭头，标题居中 16sp，右侧可放文字按钮（13sp 次文字色）或图标。
+ */
+@Composable
+fun WxSubTopBar(
+    title: String,
+    actionText: String? = null,
+    onAction: (() -> Unit)? = null,
+    actions: @Composable RowScope.() -> Unit = {},
+) {
+    val navController = LocalNavController.current
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .statusBarsPadding()
+            .height(52.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .align(Alignment.CenterStart)
+                .padding(start = 6.dp)
+                .size(34.dp)
+                .clip(CircleShape)
+                .clickable { navController.popBackStack() },
+            contentAlignment = Alignment.Center,
+        ) {
+            LcIcon(id = R.drawable.ic_lc_chevron_left, tint = WxColors.t1, size = 20.dp, contentDescription = "返回")
+        }
+        Text(
+            text = title,
+            style = WxType.pageTitle,
+            color = WxColors.t1,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+            modifier = Modifier
+                .align(Alignment.Center)
+                .fillMaxWidth(0.6f),
+        )
+        CompositionLocalProvider(LocalContentColor provides WxColors.t1) {
+            Row(
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .padding(end = 14.dp),
+                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (actionText != null) {
+                    Text(
+                        text = actionText,
+                        style = WxType.trailing.copy(fontSize = 13.sp),
+                        color = WxColors.t2,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .then(if (onAction != null) Modifier.clickable(onClick = onAction) else Modifier)
+                            .padding(horizontal = 2.dp, vertical = 4.dp),
+                    )
+                }
+                actions()
+            }
+        }
+    }
+}
+
+/** 搜索框（演示稿 .search）：高 34，圆角 10，卡片底 + 细描边，15dp 放大镜，13sp 弱文字占位 */
+@Composable
+fun WxSearchBox(
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(34.dp)
+            .wxCard(WxColors.card, WxColors.cardBorder, corner = 10.dp)
+            .padding(horizontal = 11.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        LcIcon(id = R.drawable.ic_lc_search, tint = WxColors.t3, size = 15.dp)
+        Spacer(Modifier.width(7.dp))
+        Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+            val textStyle = WxType.rowSubtitle.copy(fontSize = 13.sp, color = WxColors.t1)
+            if (value.isEmpty()) {
+                Text(text = placeholder, style = textStyle.copy(color = WxColors.t3), maxLines = 1)
+            }
+            BasicTextField(
+                value = value,
+                onValueChange = onValueChange,
+                singleLine = true,
+                textStyle = textStyle,
+                cursorBrush = SolidColor(WxColors.t2),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        if (value.isNotEmpty()) {
+            LcIcon(
+                id = R.drawable.ic_lc_x,
+                tint = WxColors.t3,
+                size = 15.dp,
+                contentDescription = "清除",
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .clickable { onValueChange("") },
+            )
+        }
+    }
+}
+
+/** 开关强调色（演示稿 --acc）：深 #6F9E80 / 浅 #5FAE7B */
+val wxAccent: Color
+    @Composable get() = if (LocalDarkMode.current) Color(0xFF6F9E80) else Color(0xFF5FAE7B)
+
+/** 小开关（演示稿 .sw）：38×22，圆角 11，白色 18dp 圆点；关时底色为分隔线色 */
+@Composable
+fun WxSwitch(
+    checked: Boolean,
+    onCheckedChange: ((Boolean) -> Unit)?,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    accent: Color = wxAccent,
+) {
+    val offset by animateDpAsState(if (checked) 18.dp else 2.dp, label = "wxSwitch")
+    val track = if (checked) accent else WxColors.divider
+    Box(
+        modifier = modifier
+            .size(width = 38.dp, height = 22.dp)
+            .clip(RoundedCornerShape(11.dp))
+            .background(if (enabled) track else track.copy(alpha = 0.5f))
+            .then(
+                if (onCheckedChange != null && enabled) {
+                    Modifier.clickable { onCheckedChange(!checked) }
+                } else Modifier
+            ),
+    ) {
+        Box(
+            modifier = Modifier
+                .padding(start = offset, top = 2.dp)
+                .size(18.dp)
+                .shadow(1.dp, CircleShape)
+                .clip(CircleShape)
+                .background(Color.White),
+        )
+    }
+}
+
+/** 分组标题（演示稿 .sh）：12sp 次文字色，左 24（相对屏幕），上 20 下 8 */
+@Composable
+fun WxSectionHeader(text: String, first: Boolean = false, inset: Dp = 24.dp) {
+    // inset：距父容器左边；父容器已有 14 边距时传 10.dp，合计仍是距屏幕 24
+    Text(
+        text = text,
+        style = WxType.sectionTitle,
+        color = WxColors.t2,
+        modifier = Modifier.padding(start = inset, top = if (first) 6.dp else 20.dp, bottom = 8.dp),
     )
 }
 

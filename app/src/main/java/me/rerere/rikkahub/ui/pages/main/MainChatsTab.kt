@@ -7,7 +7,10 @@
 package me.rerere.rikkahub.ui.pages.main
 
 import androidx.compose.foundation.LocalIndication
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -26,6 +29,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -44,6 +48,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -53,15 +58,6 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.paging.compose.collectAsLazyPagingItems
 import androidx.paging.compose.itemKey
-import me.rerere.hugeicons.HugeIcons
-import me.rerere.hugeicons.stroke.BubbleChatAdd
-import me.rerere.hugeicons.stroke.Delete01
-import me.rerere.hugeicons.stroke.Folder01
-import me.rerere.hugeicons.stroke.Forward02
-import me.rerere.hugeicons.stroke.Pin
-import me.rerere.hugeicons.stroke.PinOff
-import me.rerere.hugeicons.stroke.Refresh01
-import me.rerere.hugeicons.stroke.Search01
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.Screen
 import me.rerere.rikkahub.data.datastore.getAssistantById
@@ -69,6 +65,8 @@ import me.rerere.rikkahub.data.model.Avatar
 import me.rerere.rikkahub.data.model.Conversation
 import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.utils.navigateToChatPage
+import java.time.LocalDate
+import java.time.ZoneId
 
 @Composable
 fun MainChatsTab(vm: MainVM, bottomSpace: Dp) {
@@ -85,20 +83,27 @@ fun MainChatsTab(vm: MainVM, bottomSpace: Dp) {
         MainTopBar(
             title = "訊息",
             actions = {
-                MainTopBarIcon(
-                    icon = HugeIcons.Search01,
+                MainTopBarLcIcon(
+                    id = R.drawable.ic_lc_search,
                     contentDescription = "搜索",
                     onClick = { navController.navigate(Screen.MessageSearch) },
                 )
-                MainTopBarIcon(
-                    icon = HugeIcons.BubbleChatAdd,
+                MainTopBarLcIcon(
+                    id = R.drawable.ic_lc_circle_plus,
                     contentDescription = "新聊天",
                     onClick = { navigateToChatPage(navController) },
                 )
             }
         )
 
-        // 全部 / 文件夹 筛选已去掉：列表始终显示全部会话（置顶在前）；长按菜单仍可「移到文件夹」
+        // 按时间分组（演示稿 v13）：置顶 / 今天 / 昨天 / 近 7 天 默认展开；本月及更早按月份默认收起。
+        // 组标题吸顶，点一下展开 / 收起，右侧小数字是组内条数（按已加载的会话计）。
+        // 展开 / 收起状态存成「与默认相反的组」集合（进程内全局状态），切 tab 回来还记得。
+        val toggled = chatGroupToggles.value
+        val today = remember { LocalDate.now() }
+        val loaded = conversations.itemSnapshotList.items
+        val groups = remember(loaded, today) { buildChatGroups(loaded, today) }
+
         LazyColumn(
             modifier = Modifier
                 .fillMaxWidth()
@@ -115,34 +120,63 @@ fun MainChatsTab(vm: MainVM, bottomSpace: Dp) {
                     )
                 }
             }
-            items(
-                count = conversations.itemCount,
-                key = conversations.itemKey { it.id.toString() },
-            ) { index ->
-                val conversation = conversations[index] ?: return@items
-                val assistant = settings.getAssistantById(conversation.assistantId)
-                val updateAtMillis = conversation.updateAt.toEpochMilli()
-                val preview by produceState(
-                    initialValue = vm.cachedPreview(conversation.id) ?: "",
-                    conversation.id,
-                    updateAtMillis,
-                ) {
-                    value = vm.lastMessagePreview(conversation.id, updateAtMillis)
+            groups.forEach { group ->
+                val open = group.defaultOpen != (group.key in toggled)
+                stickyHeader(key = "group_" + group.key) {
+                    ChatGroupHeader(
+                        title = group.key,
+                        count = group.count,
+                        open = open,
+                        onToggle = {
+                            val current = chatGroupToggles.value
+                            chatGroupToggles.value =
+                                if (group.key in current) current - group.key else current + group.key
+                        },
+                    )
                 }
-                ConversationRow(
-                    conversation = conversation,
-                    preview = preview,
-                    avatar = assistant?.avatar ?: Avatar.Dummy,
-                    assistantName = assistant?.contactDisplayName()
-                        ?: stringResource(R.string.assistant_page_default_assistant),
-                    loading = jobs.containsKey(conversation.id),
-                    onClick = { navigateToChatPage(navController, conversation.id) },
-                    onPin = { vm.togglePin(conversation) },
-                    onRegenerateTitle = { vm.regenerateTitle(conversation) },
-                    onMoveToFolder = { moveFolderTarget = conversation },
-                    onMoveToAssistant = { moveAssistantTarget = conversation },
-                    onDelete = { deleteTarget = conversation },
-                )
+                if (open) {
+                    items(
+                        count = group.count,
+                        key = { i -> conversations.peek(group.start + i)?.id?.toString() ?: "pos_${group.start + i}" },
+                    ) { i ->
+                        val index = group.start + i
+                        if (index >= conversations.itemCount) return@items
+                        val conversation = conversations[index] ?: return@items
+                        val assistant = settings.getAssistantById(conversation.assistantId)
+                        val updateAtMillis = conversation.updateAt.toEpochMilli()
+                        val preview by produceState(
+                            initialValue = vm.cachedPreview(conversation.id) ?: "",
+                            conversation.id,
+                            updateAtMillis,
+                        ) {
+                            value = vm.lastMessagePreview(conversation.id, updateAtMillis)
+                        }
+                        ConversationRow(
+                            conversation = conversation,
+                            preview = preview,
+                            avatar = assistant?.avatar ?: Avatar.Dummy,
+                            assistantName = assistant?.contactDisplayName()
+                                ?: stringResource(R.string.assistant_page_default_assistant),
+                            loading = jobs.containsKey(conversation.id),
+                            showDivider = i < group.count - 1,
+                            onClick = { navigateToChatPage(navController, conversation.id) },
+                            onPin = { vm.togglePin(conversation) },
+                            onRegenerateTitle = { vm.regenerateTitle(conversation) },
+                            onMoveToFolder = { moveFolderTarget = conversation },
+                            onMoveToAssistant = { moveAssistantTarget = conversation },
+                            onDelete = { deleteTarget = conversation },
+                        )
+                    }
+                }
+            }
+            // 末尾若是收起的组，列表不会再访问后面的会话，分页就不会继续加载；
+            // 这里访问一下最后一条，让分页把更早的会话也加载进来（月份分组才完整）。
+            item("load_more") {
+                val count = conversations.itemCount
+                if (count > 0) {
+                    conversations[count - 1]
+                }
+                Spacer(Modifier.height(1.dp))
             }
         }
     }
@@ -286,6 +320,7 @@ private fun ConversationRow(
     avatar: Avatar,
     assistantName: String,
     loading: Boolean,
+    showDivider: Boolean,
     onClick: () -> Unit,
     onPin: () -> Unit,
     onRegenerateTitle: () -> Unit,
@@ -376,23 +411,15 @@ private fun ConversationRow(
                                     .background(MaterialTheme.colorScheme.primary)
                             )
                         }
-                        if (conversation.isPinned) {
-                            Icon(
-                                imageVector = HugeIcons.Pin,
-                                contentDescription = null,
-                                tint = WxColors.t3,
-                                modifier = Modifier
-                                    .padding(start = 6.dp)
-                                    .size(12.dp),
-                            )
-                        }
                     }
                 }
-                HorizontalDivider(
-                    modifier = Modifier.align(Alignment.BottomStart),
-                    thickness = 0.5.dp,
-                    color = WxColors.divider,
-                )
+                if (showDivider) {
+                    HorizontalDivider(
+                        modifier = Modifier.align(Alignment.BottomStart),
+                        thickness = 0.5.dp,
+                        color = WxColors.divider,
+                    )
+                }
             }
         }
 
@@ -407,7 +434,7 @@ private fun ConversationRow(
                         else stringResource(R.string.pin_chat)
                     )
                 },
-                leadingIcon = { Icon(if (conversation.isPinned) HugeIcons.PinOff else HugeIcons.Pin, null) },
+                leadingIcon = { LcIcon(id = if (conversation.isPinned) R.drawable.ic_lc_pin_off else R.drawable.ic_lc_pin, size = 20.dp) },
                 onClick = {
                     showMenu = false
                     onPin()
@@ -415,7 +442,7 @@ private fun ConversationRow(
             )
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.chat_page_regenerate_title)) },
-                leadingIcon = { Icon(HugeIcons.Refresh01, null) },
+                leadingIcon = { LcIcon(id = R.drawable.ic_lc_refresh_cw, size = 20.dp) },
                 onClick = {
                     showMenu = false
                     onRegenerateTitle()
@@ -423,7 +450,7 @@ private fun ConversationRow(
             )
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.chat_page_move_to_folder)) },
-                leadingIcon = { Icon(HugeIcons.Folder01, null) },
+                leadingIcon = { LcIcon(id = R.drawable.ic_lc_folder_input, size = 20.dp) },
                 onClick = {
                     showMenu = false
                     onMoveToFolder()
@@ -431,7 +458,7 @@ private fun ConversationRow(
             )
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.chat_page_move_to_assistant)) },
-                leadingIcon = { Icon(HugeIcons.Forward02, null) },
+                leadingIcon = { LcIcon(id = R.drawable.ic_lc_forward, size = 20.dp) },
                 onClick = {
                     showMenu = false
                     onMoveToAssistant()
@@ -439,12 +466,118 @@ private fun ConversationRow(
             )
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.chat_page_delete)) },
-                leadingIcon = { Icon(HugeIcons.Delete01, null) },
+                leadingIcon = { LcIcon(id = R.drawable.ic_lc_trash_2, size = 20.dp) },
                 onClick = {
                     showMenu = false
                     onDelete()
                 },
             )
         }
+    }
+}
+
+/** 聊天分组里「与默认相反」的组（默认展开的被收起、默认收起的被展开），进程内记住 */
+private val chatGroupToggles = mutableStateOf(emptySet<String>())
+
+/** 一个时间分组：标题、在分页列表里的起始下标、条数、默认是否展开 */
+private data class ChatGroup(
+    val key: String,
+    val start: Int,
+    val count: Int,
+    val defaultOpen: Boolean,
+)
+
+/** 会话所属分组标题：置顶 / 今天 / 昨天 / 近 7 天 / 本月 / M月（今年）/ yyyy年M月 */
+private fun chatGroupKey(conversation: Conversation, today: LocalDate): String {
+    if (conversation.isPinned) return "置顶"
+    val date = conversation.updateAt.atZone(ZoneId.systemDefault()).toLocalDate()
+    return when {
+        !date.isBefore(today) -> "今天"
+        date == today.minusDays(1) -> "昨天"
+        !date.isBefore(today.minusDays(6)) -> "近 7 天"
+        date.year == today.year && date.monthValue == today.monthValue -> "本月"
+        date.year == today.year -> "${date.monthValue}月"
+        else -> "${date.year}年${date.monthValue}月"
+    }
+}
+
+/** 列表已按置顶、更新时间倒序，同组会话是连续的，按顺序切段即可 */
+private fun buildChatGroups(items: List<Conversation>, today: LocalDate): List<ChatGroup> {
+    val result = mutableListOf<ChatGroup>()
+    var currentKey: String? = null
+    var start = 0
+    items.forEachIndexed { index, conversation ->
+        val key = chatGroupKey(conversation, today)
+        if (key != currentKey) {
+            if (currentKey != null) {
+                result.add(ChatGroup(currentKey!!, start, index - start, isDefaultOpen(currentKey!!)))
+            }
+            currentKey = key
+            start = index
+        }
+    }
+    if (currentKey != null) {
+        result.add(ChatGroup(currentKey!!, start, items.size - start, isDefaultOpen(currentKey!!)))
+    }
+    return result
+}
+
+private fun isDefaultOpen(key: String): Boolean =
+    key == "置顶" || key == "今天" || key == "昨天" || key == "近 7 天"
+
+/** 分组标题（演示稿 .gh）：高 34，12sp 次文字色，左侧 13dp 下箭头（收起时转 -90°），右侧条数小胶囊，吸顶时用页面底色 */
+@Composable
+private fun ChatGroupHeader(
+    title: String,
+    count: Int,
+    open: Boolean,
+    onToggle: () -> Unit,
+) {
+    val rotation by animateFloatAsState(if (open) 0f else -90f, label = "groupChevron")
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(34.dp)
+            .background(WxColors.pageBackground)
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onToggle,
+            )
+            .padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        LcIcon(
+            id = R.drawable.ic_lc_chevron_down,
+            tint = WxColors.t3,
+            size = 13.dp,
+            modifier = Modifier.rotate(rotation),
+        )
+        Spacer(Modifier.width(6.dp))
+        Text(
+            text = title,
+            style = WxType.sectionTitle,
+            color = WxColors.t2,
+            modifier = Modifier.weight(1f),
+        )
+        val pillShape = RoundedCornerShape(9.dp)
+        Text(
+            text = count.toString(),
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontSize = 11.sp,
+                lineHeight = 16.sp,
+                letterSpacing = 0.sp,
+            ),
+            color = WxColors.t3,
+            modifier = Modifier
+                .clip(pillShape)
+                .then(
+                    if (open) Modifier
+                    else Modifier
+                        .background(WxColors.card)
+                        .border(1.dp, WxColors.cardBorder, pillShape)
+                )
+                .padding(horizontal = 7.dp),
+        )
     }
 }

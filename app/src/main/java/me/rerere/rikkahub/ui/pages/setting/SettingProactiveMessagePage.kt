@@ -6,6 +6,20 @@
 
 package me.rerere.rikkahub.ui.pages.setting
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import me.rerere.rikkahub.ui.pages.main.WxColors
+import me.rerere.rikkahub.ui.pages.main.WxSubTopBar
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -88,90 +102,119 @@ fun SettingProactiveMessagePage(vm: SettingVM = koinInject()) {
         )
     }
 
-    Scaffold(
-        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-        topBar = {
-            LargeFlexibleTopAppBar(
-                title = { Text("主动消息") },
-                navigationIcon = { BackButton() },
-                scrollBehavior = scrollBehavior,
-            )
+    val proactive = settings.proactiveMessageSetting
+    val palette = guardPalette()
+
+    fun updateProactive(newSetting: me.rerere.rikkahub.data.datastore.ProactiveMessageSetting) {
+        vm.updateSettings(settings.copy(proactiveMessageSetting = newSetting))
+    }
+
+    // 演示稿 v13 t-pro：玫瑰色状态卡 + 10sp 分组小标签 + 16 圆角卡，长说明收进可点开的折叠条；
+    // 下次触发时间去掉了钟表 emoji，放进状态卡
+    var nextTime by remember { mutableStateOf(ProactiveMessageService.getNextTriggerTime(context)) }
+    var now by remember { mutableStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(proactive) {
+        nextTime = ProactiveMessageService.getNextTriggerTime(context)
+        now = System.currentTimeMillis()
+        while (true) {
+            kotlinx.coroutines.delay(1_000L)
+            now = System.currentTimeMillis()
+            if (now % 10_000L < 1_000L) {
+                nextTime = ProactiveMessageService.getNextTriggerTime(context)
+            }
         }
-    ) { padding ->
+    }
+
+    val overlayPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(WxColors.pageBackground)
+    ) {
+        WxSubTopBar(title = "主动消息")
         LazyColumn(
             modifier = Modifier
-                .fillMaxSize()
-                .padding(padding),
+                .fillMaxWidth()
+                .weight(1f),
+            contentPadding = PaddingValues(bottom = 40.dp),
         ) {
             item {
-                CardGroup {
-                    item(
-                        headlineContent = { Text("启用主动消息") },
-                        supportingContent = { Text("开启后AI立即主动发一条消息，之后按设定间隔循环") },
-                        trailingContent = {
-                            Switch(
-                                checked = settings.proactiveMessageSetting.enabled,
+                Spacer(Modifier.height(6.dp))
+                GuardHeroCard(
+                    cap = "主动消息",
+                    title = {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (proactive.enabled) {
+                                GuardPulseDot(palette.green)
+                                Spacer(Modifier.width(4.dp))
+                            }
+                            Text(
+                                text = if (proactive.enabled) "已开启" else "已关闭",
+                                fontSize = 20.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = WxColors.t1,
+                            )
+                        }
+                    },
+                    subtitle = {
+                        val triggerTime = nextTime
+                        val line1 = if (!proactive.enabled) {
+                            "开启后，他会按间隔主动找你说话"
+                        } else if (triggerTime != null && triggerTime > now) {
+                            val remaining = triggerTime - now
+                            val remainMinutes = remaining / 60_000
+                            val remainSeconds = (remaining % 60_000) / 1000
+                            val hm = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault())
+                                .format(java.util.Date(triggerTime))
+                            "下次触发 $hm（剩余 ${remainMinutes}分${remainSeconds}秒）"
+                        } else {
+                            "等待调度中…"
+                        }
+                        Text(
+                            text = if (proactive.enabled) "$line1\n你回复后计时重置，不回复就继续循环" else line1,
+                            fontSize = 12.sp,
+                            lineHeight = 18.sp,
+                            color = WxColors.t2,
+                        )
+                    },
+                )
+            }
+
+            item { GuardGroupLabel("总开关") }
+            item {
+                GuardCard {
+                    GuardRow(
+                        title = "启用主动消息",
+                        subtitle = "按间隔主动找你说话",
+                        trailing = {
+                            GuardSwitch(
+                                checked = proactive.enabled,
                                 onCheckedChange = { enabled ->
                                     if (enabled) {
                                         showProactiveRiskDialog = true
                                     } else {
-                                        val newSetting = settings.proactiveMessageSetting.copy(enabled = false)
-                                        vm.updateSettings(settings.copy(proactiveMessageSetting = newSetting))
+                                        updateProactive(proactive.copy(enabled = false))
                                         ProactiveMessageService.cancel(context)
                                     }
                                 }
                             )
                         }
                     )
-                    if (settings.proactiveMessageSetting.enabled) {
-                        var nextTime by remember { mutableStateOf(ProactiveMessageService.getNextTriggerTime(context)) }
-                        LaunchedEffect(settings.proactiveMessageSetting) {
-                            nextTime = ProactiveMessageService.getNextTriggerTime(context)
-                            while (true) {
-                                kotlinx.coroutines.delay(10_000L)
-                                nextTime = ProactiveMessageService.getNextTriggerTime(context)
-                            }
-                        }
-                        item(
-                            headlineContent = { Text("下次触发时间") },
-                            supportingContent = {
-                                val currentTime = System.currentTimeMillis()
-                                val triggerTime = nextTime
-                                if (triggerTime != null && triggerTime > currentTime) {
-                                    val remaining = triggerTime - currentTime
-                                    val remainMinutes = remaining / 60_000
-                                    val remainSeconds = (remaining % 60_000) / 1000
-                                    val sdf = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.getDefault())
-                                    Text("🕐 ${sdf.format(java.util.Date(triggerTime))}（剩余 ${remainMinutes}分${remainSeconds}秒）")
-                                } else {
-                                    Text("等待调度中...")
-                                }
-                            }
-                        )
-                    }
                     // 悬浮球开关（仅在主动消息启用时显示）
-                    if (settings.proactiveMessageSetting.enabled) {
-                        val overlayPermissionLauncher = rememberLauncherForActivityResult(
-                            contract = ActivityResultContracts.StartActivityForResult()
-                        ) { }
+                    if (proactive.enabled) {
                         val hasOverlayPermission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                             Settings.canDrawOverlays(context)
                         } else true
-
-                        item(
-                            headlineContent = { Text("悬浮球提醒") },
-                            supportingContent = {
-                                Text(
-                                    if (hasOverlayPermission) {
-                                        "主动消息到达时以悬浮球形式提醒，点击直接进入聊天页"
-                                    } else {
-                                        "需要先授予「显示在其他应用上层」权限才能显示悬浮球"
-                                    }
-                                )
-                            },
-                            trailingContent = {
-                                Switch(
-                                    checked = settings.proactiveMessageSetting.floatingBubbleEnabled,
+                        GuardRowDivider()
+                        GuardRow(
+                            title = "悬浮球提醒",
+                            subtitle = if (hasOverlayPermission) "消息到达时用悬浮球提醒" else "需要先允许「显示在其他应用上层」",
+                            trailing = {
+                                GuardSwitch(
+                                    checked = proactive.floatingBubbleEnabled,
                                     onCheckedChange = { enabled ->
                                         if (enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(context)) {
                                             // 无 overlay 权限，引导用户去系统设置授权
@@ -180,17 +223,11 @@ fun SettingProactiveMessagePage(vm: SettingVM = koinInject()) {
                                                 Uri.parse("package:${context.packageName}")
                                             )
                                             overlayPermissionLauncher.launch(intent)
-                                            return@Switch
-                                        }
-                                        vm.updateSettings(
-                                            settings.copy(
-                                                proactiveMessageSetting = settings.proactiveMessageSetting.copy(
-                                                    floatingBubbleEnabled = enabled
-                                                )
-                                            )
-                                        )
-                                        if (!enabled) {
-                                            me.rerere.rikkahub.data.service.FloatingBubbleService.dismiss(context)
+                                        } else {
+                                            updateProactive(proactive.copy(floatingBubbleEnabled = enabled))
+                                            if (!enabled) {
+                                                me.rerere.rikkahub.data.service.FloatingBubbleService.dismiss(context)
+                                            }
                                         }
                                     }
                                 )
@@ -199,199 +236,165 @@ fun SettingProactiveMessagePage(vm: SettingVM = koinInject()) {
                     }
                 }
             }
+
+            item { GuardGroupLabel("间隔") }
             item {
-                CardGroup {
-                    item(
-                        headlineContent = { Text("最小间隔 (分钟)") },
-                        supportingContent = {
-                            OutlinedTextField(
-                                value = settings.proactiveMessageSetting.minIntervalMinutes.toString(),
-                                onValueChange = { value ->
-                                    val minutes = value.toIntOrNull()
-                                    if (minutes != null && minutes > 0) {
-                                        vm.updateSettings(
-                                            settings.copy(
-                                                proactiveMessageSetting = settings.proactiveMessageSetting.copy(
-                                                    minIntervalMinutes = minutes
-                                                )
-                                            )
-                                        )
-                                    }
-                                },
-                                placeholder = { Text("30") },
-                                singleLine = true,
-                                modifier = Modifier.padding(top = 8.dp),
+                GuardCard {
+                    GuardRow(
+                        title = "最小间隔",
+                        subtitle = "分钟",
+                        trailing = {
+                            GuardMiniNumber(
+                                value = proactive.minIntervalMinutes,
+                                valid = { it > 0 },
+                                onCommit = { updateProactive(settings.proactiveMessageSetting.copy(minIntervalMinutes = it)) },
                             )
-                        },
+                        }
                     )
-                    item(
-                        headlineContent = { Text("最大间隔 (分钟)") },
-                        supportingContent = {
-                            OutlinedTextField(
-                                value = settings.proactiveMessageSetting.maxIntervalMinutes.toString(),
-                                onValueChange = { value ->
-                                    val minutes = value.toIntOrNull()
-                                    if (minutes != null && minutes >= settings.proactiveMessageSetting.minIntervalMinutes) {
-                                        vm.updateSettings(
-                                            settings.copy(
-                                                proactiveMessageSetting = settings.proactiveMessageSetting.copy(
-                                                    maxIntervalMinutes = minutes
-                                                )
-                                            )
-                                        )
-                                    }
-                                },
-                                placeholder = { Text("90") },
-                                singleLine = true,
-                                modifier = Modifier.padding(top = 8.dp),
+                    GuardRowDivider()
+                    GuardRow(
+                        title = "最大间隔",
+                        subtitle = "分钟",
+                        trailing = {
+                            GuardMiniNumber(
+                                value = proactive.maxIntervalMinutes,
+                                valid = { it >= settings.proactiveMessageSetting.minIntervalMinutes },
+                                onCommit = { updateProactive(settings.proactiveMessageSetting.copy(maxIntervalMinutes = it)) },
                             )
-                        },
+                        }
                     )
                 }
             }
-            // 激进模式开关（与主动消息互斥）
+
+            // 激进模式（与主动消息互斥）
+            item { GuardGroupLabel("激进模式") }
             item {
-                CardGroup {
-                    item(
-                        headlineContent = { Text("激进模式") },
-                        supportingContent = {
-                            Text("开启后，每次手机切换应用、开屏锁屏、回到桌面都会触发 AI 思考。AI 会根据用户的手机动向自主决定是否主动发消息或切屏。\n\n可以独立开启，不需要同时开启主动消息。\n\n这是一个常驻前台服务，会持续小幅耗电。需要开启使用情况访问权限。\n\nAI 大多数时候会选择 [PASS] 跳过，只在觉得有话要说时才会发消息。")
-                        },
-                        trailingContent = {
-                            Switch(
-                                checked = settings.proactiveMessageSetting.aggressiveModeEnabled,
+                GuardCard {
+                    GuardRow(
+                        title = "激进模式",
+                        subtitle = "切换应用或锁屏时，想想要不要说话",
+                        trailing = {
+                            GuardSwitch(
+                                checked = proactive.aggressiveModeEnabled,
                                 onCheckedChange = { enabled ->
                                     if (enabled) {
                                         showAggressiveRiskDialog = true
                                     } else {
-                                        val newSetting = settings.proactiveMessageSetting.copy(aggressiveModeEnabled = false)
-                                        vm.updateSettings(settings.copy(proactiveMessageSetting = newSetting))
+                                        updateProactive(proactive.copy(aggressiveModeEnabled = false))
                                         me.rerere.rikkahub.data.service.DeviceEventAiTriggerService.stop(context)
                                     }
                                 }
                             )
                         }
                     )
-                    // 最小间隔设置（仅当激进模式开启时显示）
-                    if (settings.proactiveMessageSetting.aggressiveModeEnabled) {
-                        item(
-                            headlineContent = { Text("激进模式最小间隔 (秒)") },
-                            supportingContent = {
-                                OutlinedTextField(
-                                    value = settings.proactiveMessageSetting.aggressiveMinIntervalSeconds.toString(),
-                                    onValueChange = { value ->
-                                        val seconds = value.toIntOrNull()
-                                        if (seconds != null && seconds >= 10) {
-                                            vm.updateSettings(
-                                                settings.copy(
-                                                    proactiveMessageSetting = settings.proactiveMessageSetting.copy(
-                                                        aggressiveMinIntervalSeconds = seconds
-                                                    )
-                                                )
-                                            )
-                                        }
-                                    },
-                                    placeholder = { Text("60") },
-                                    singleLine = true,
-                                    modifier = Modifier.padding(top = 8.dp),
+                    if (proactive.aggressiveModeEnabled) {
+                        GuardRowDivider()
+                        GuardRow(
+                            title = "最小间隔",
+                            subtitle = "两次思考之间至少隔多少秒，最小 10 秒",
+                            trailing = {
+                                GuardMiniNumber(
+                                    value = proactive.aggressiveMinIntervalSeconds,
+                                    valid = { it >= 10 },
+                                    onCommit = { updateProactive(settings.proactiveMessageSetting.copy(aggressiveMinIntervalSeconds = it)) },
                                 )
-                                Text("两次 AI 思考之间的最小间隔（秒）。防抖+限流，避免频繁触发浪费 token。最小10秒。")
-                            },
+                            }
                         )
-                        // 防抖等待时间设置（仅当激进模式开启时显示）
-                        item(
-                            headlineContent = { Text("激进模式防抖等待 (秒)") },
-                            supportingContent = {
-                                OutlinedTextField(
-                                    value = settings.proactiveMessageSetting.aggressiveDebounceSeconds.toString(),
-                                    onValueChange = { value ->
-                                        val seconds = value.toIntOrNull()
-                                        if (seconds != null && seconds >= 3) {
-                                            vm.updateSettings(
-                                                settings.copy(
-                                                    proactiveMessageSetting = settings.proactiveMessageSetting.copy(
-                                                        aggressiveDebounceSeconds = seconds
-                                                    )
-                                                )
-                                            )
-                                        }
-                                    },
-                                    placeholder = { Text("30") },
-                                    singleLine = true,
-                                    modifier = Modifier.padding(top = 8.dp),
+                        GuardRowDivider()
+                        GuardRow(
+                            title = "防抖等待",
+                            subtitle = "检测到操作后等几秒再思考，最小 3 秒",
+                            trailing = {
+                                GuardMiniNumber(
+                                    value = proactive.aggressiveDebounceSeconds,
+                                    valid = { it >= 3 },
+                                    onCommit = { updateProactive(settings.proactiveMessageSetting.copy(aggressiveDebounceSeconds = it)) },
                                 )
-                                Text("检测到切换应用/开关屏/回桌面等操作后，等待多少秒再让 AI 思考（期间的新操作会重新计时）。设多少就是精确多少秒，不是随机值。最小3秒。")
-                            },
+                            }
                         )
                     }
                 }
             }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                item {
-                    val hasExactAlarm = ProactiveMessageWorker.canScheduleExactAlarms(context)
-                    CardGroup {
-                        item(
-                            headlineContent = { Text("精确闹钟权限") },
-                            supportingContent = {
+            item {
+                Box(modifier = Modifier.padding(start = 14.dp, end = 14.dp, top = 12.dp)) {
+                    GuardFold(title = "激进模式会多耗电吗") {
+                        Text(
+                            "这是一个常驻前台服务，会持续小幅耗电。需要开启使用情况访问权限。\n" +
+                                "可以独立开启，不需要同时开启主动消息。\n" +
+                                "AI 大多数时候会选择 [PASS] 跳过，只在觉得有话要说时才会发消息。\n" +
+                                "检测到切换应用、开关屏、回桌面后，等「防抖等待」的秒数再思考（期间的新操作会重新计时）。",
+                            fontSize = 12.sp,
+                            lineHeight = 19.sp,
+                            color = WxColors.t2,
+                        )
+                    }
+                }
+            }
+
+            item { GuardGroupLabel("权限") }
+            item {
+                val isIgnoring = ProactiveMessageWorker.isIgnoringBatteryOptimizations(context)
+                GuardCard {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        val hasExactAlarm = ProactiveMessageWorker.canScheduleExactAlarms(context)
+                        GuardRow(
+                            title = "精确闹钟权限",
+                            subtitle = if (hasExactAlarm) "已授予，定时触发将更准确" else "未授予，触发时间可能不精确（已用 WorkManager 兜底）",
+                            trailing = {
                                 if (hasExactAlarm) {
-                                    Text("已授予精确闹钟权限，定时触发将更准确")
+                                    GuardTag("已授予")
                                 } else {
-                                    Text("未授予精确闹钟权限，触发时间可能不精确。已自动使用 WorkManager 作为备用方案。")
+                                    GuardMiniButton("去开启") {
+                                        try {
+                                            val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                                                data = Uri.fromParts("package", context.packageName, null)
+                                            }
+                                            context.startActivity(intent)
+                                        } catch (e: Exception) {
+                                            val intent = Intent(Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS)
+                                            context.startActivity(intent)
+                                        }
+                                    }
                                 }
-                            },
-                            onClick = if (!hasExactAlarm) {
-                                {
+                            }
+                        )
+                        GuardRowDivider()
+                    }
+                    GuardRow(
+                        title = "电池优化",
+                        subtitle = if (isIgnoring) "已忽略，后台触发更稳定" else "未忽略，系统可能限制后台活动导致消息无法准时触发",
+                        trailing = {
+                            if (isIgnoring) {
+                                GuardTag("已忽略")
+                            } else {
+                                GuardMiniButton("去关闭") {
                                     try {
-                                        val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                                        val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
                                             data = Uri.fromParts("package", context.packageName, null)
                                         }
                                         context.startActivity(intent)
                                     } catch (e: Exception) {
-                                        val intent = Intent(Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS)
+                                        val intent = Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
                                         context.startActivity(intent)
                                     }
                                 }
-                            } else null
+                            }
+                        }
+                    )
+                }
+            }
+            item {
+                Box(modifier = Modifier.padding(start = 14.dp, end = 14.dp, top = 12.dp)) {
+                    GuardFold(title = "说明") {
+                        Text(
+                            "启用后，AI 会在设定的最小和最大间隔之间随机一个时间点主动给你发消息。你回复后计时器重置，重新开始随机计时；不回复则继续循环发消息。AI 可以自己思考选择要不要回复，如果觉得没什么好说的可以跳过。\n" +
+                                "同时使用 AlarmManager + WorkManager 双重调度，确保消息能准时触发。\n" +
+                                "强制跳转：开启后 AI 会自行判断是否需要拉起屏幕。",
+                            fontSize = 12.sp,
+                            lineHeight = 19.sp,
+                            color = WxColors.t2,
                         )
                     }
-                }
-            }
-            item {
-                val isIgnoring = ProactiveMessageWorker.isIgnoringBatteryOptimizations(context)
-                CardGroup {
-                    item(
-                        headlineContent = { Text("电池优化") },
-                        supportingContent = {
-                            if (isIgnoring) {
-                                Text("已忽略电池优化，后台触发更稳定")
-                            } else {
-                                Text("未忽略电池优化，系统可能限制后台活动导致消息无法准时触发。建议关闭电池优化。")
-                            }
-                        },
-                        onClick = if (!isIgnoring) {
-                            {
-                                try {
-                                    val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
-                                        data = Uri.fromParts("package", context.packageName, null)
-                                    }
-                                    context.startActivity(intent)
-                                } catch (e: Exception) {
-                                    val intent = Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
-                                    context.startActivity(intent)
-                                }
-                            }
-                        } else null
-                    )
-                }
-            }
-            item {
-                CardGroup {
-                    item(
-                        headlineContent = { Text("说明") },
-                        supportingContent = {
-                            Text("启用后，AI 会在设定的最小和最大间隔之间随机一个时间点主动给你发消息。你回复后计时器重置，重新开始随机计时；不回复则继续循环发消息。AI 可以自己思考选择要不要回复，如果觉得没什么好说的可以跳过。\n\n提示：同时使用 AlarmManager + WorkManager 双重调度，确保消息能准时触发。\n\n强制跳转：开启后 AI 会自行判断是否需要拉起屏幕。")
-                        },
-                    )
                 }
             }
         }

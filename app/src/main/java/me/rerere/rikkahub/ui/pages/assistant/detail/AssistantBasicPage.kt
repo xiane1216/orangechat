@@ -6,6 +6,24 @@
 
 package me.rerere.rikkahub.ui.pages.assistant.detail
  
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.sp
+import me.rerere.rikkahub.ui.pages.main.WxColors
+import me.rerere.rikkahub.ui.pages.main.WxSectionHeader
+import me.rerere.rikkahub.ui.pages.main.WxSubTopBar
+import me.rerere.rikkahub.ui.pages.main.WxSwitch
+import me.rerere.rikkahub.ui.pages.main.WxType
+import me.rerere.rikkahub.ui.pages.main.WxValueChevron
+import me.rerere.rikkahub.ui.pages.main.wxCard
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -75,24 +93,13 @@ fun AssistantBasicPage(id: String) {
     val workspaces by vm.workspaces.collectAsStateWithLifecycle()
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
  
-    Scaffold(
-        topBar = {
-            LargeFlexibleTopAppBar(
-                title = {
-                    Text(stringResource(R.string.assistant_page_tab_basic))
-                },
-                navigationIcon = {
-                    BackButton()
-                },
-                scrollBehavior = scrollBehavior,
-                colors = CustomColors.topBarColors,
-            )
-        },
-        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-        containerColor = CustomColors.topBarColors.containerColor,
-    ) { innerPadding ->
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(WxColors.pageBackground)
+    ) {
+        WxSubTopBar(title = "人设")
         AssistantBasicContent(
-            modifier = Modifier.padding(innerPadding),
             assistant = assistant,
             providers = providers,
             tags = tags,
@@ -102,7 +109,7 @@ fun AssistantBasicPage(id: String) {
         )
     }
 }
- 
+
 @Composable
 internal fun AssistantBasicContent(
     modifier: Modifier = Modifier,
@@ -116,17 +123,44 @@ internal fun AssistantBasicContent(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .padding(16.dp)
             .verticalScroll(rememberScrollState())
+            .padding(start = 14.dp, end = 14.dp, top = 6.dp, bottom = 40.dp)
             .imePadding(),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Column(
+        // 演示稿 v13 t-basic：头像名字一张小卡（点头像更换），下面 资料 / 聊天表现 / 模型 / 背景 四组
+        var editingName by remember { mutableStateOf<String?>(null) }
+        editingName?.let { initial ->
+            var value by remember { mutableStateOf(initial) }
+            AlertDialog(
+                onDismissRequest = { editingName = null },
+                title = { Text(stringResource(R.string.assistant_page_name)) },
+                text = {
+                    OutlinedTextField(
+                        value = value,
+                        onValueChange = { value = it },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        onUpdate(assistant.copy(name = value))
+                        editingName = null
+                    }) { Text(stringResource(R.string.assistant_page_save)) }
+                },
+                dismissButton = {
+                    TextButton(onClick = { editingName = null }) {
+                        Text(stringResource(R.string.assistant_page_cancel))
+                    }
+                },
+            )
+        }
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+                .wxCard(WxColors.card, WxColors.cardBorder, corner = 16.dp)
+                .padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             UIAvatar(
                 value = assistant.avatar,
@@ -139,35 +173,53 @@ internal fun AssistantBasicContent(
                     )
                 },
                 modifier = Modifier
-                    .size(80.dp)
+                    .size(48.dp)
                     .heroAnimation("assistant_${assistant.id}")
             )
-        }
- 
-        Card(
-            colors = CustomColors.cardColorsOnSurfaceContainer
-        ) {
-            FormItem(
-                label = {
-                    Text(stringResource(R.string.assistant_page_name))
-                },
-                modifier = Modifier.padding(8.dp),
- 
-            ) {
-                OutlinedTextField(
-                    value = assistant.name,
-                    onValueChange = {
-                        onUpdate(
-                            assistant.copy(
-                                name = it
-                            )
-                        )
-                    },
-                    modifier = Modifier.fillMaxWidth()
+            Spacer(Modifier.width(13.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = assistant.name.ifBlank { stringResource(R.string.assistant_page_default_assistant) },
+                    style = WxType.rowTitle.copy(fontSize = 16.sp),
+                    color = WxColors.t1,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = "点头像更换",
+                    style = WxType.greeting,
+                    color = WxColors.t2,
+                    modifier = Modifier.padding(top = 3.dp),
                 )
             }
+        }
+
+        WxSectionHeader("资料", inset = 10.dp)
  
-            HorizontalDivider()
+        Card(
+            colors = CardDefaults.cardColors(containerColor = WxColors.card),
+            shape = RoundedCornerShape(14.dp),
+            border = BorderStroke(1.dp, WxColors.cardBorder),
+        ) {
+            // 名称不再整行铺开输入框：点这一行弹小输入框
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 52.dp)
+                    .clickable { editingName = assistant.name }
+                    .padding(horizontal = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = stringResource(R.string.assistant_page_name),
+                    style = WxType.rowTitle,
+                    color = WxColors.t1,
+                    modifier = Modifier.weight(1f),
+                )
+                WxValueChevron(assistant.name.ifBlank { stringResource(R.string.assistant_page_default_assistant) })
+            }
+ 
+            HorizontalDivider(thickness = 0.5.dp, color = WxColors.divider)
  
             FormItem(
                 label = {
@@ -184,7 +236,7 @@ internal fun AssistantBasicContent(
                 )
             }
  
-            HorizontalDivider()
+            HorizontalDivider(thickness = 0.5.dp, color = WxColors.divider)
  
             FormItem(
                 label = {
@@ -211,18 +263,21 @@ internal fun AssistantBasicContent(
                 )
             }
  
-            HorizontalDivider()
- 
+        }
+
+        WxSectionHeader("聊天表现", inset = 10.dp)
+        Card(
+            colors = CardDefaults.cardColors(containerColor = WxColors.card),
+            shape = RoundedCornerShape(14.dp),
+            border = BorderStroke(1.dp, WxColors.cardBorder),
+        ) {
             FormItem(
                 modifier = Modifier.padding(8.dp),
                 label = {
                     Text(stringResource(R.string.assistant_page_use_assistant_avatar))
                 },
-                description = {
-                    Text(stringResource(R.string.assistant_page_use_assistant_avatar_desc))
-                },
                 tail = {
-                    Switch(
+                    WxSwitch(
                         checked = assistant.useAssistantAvatar,
                         onCheckedChange = {
                             onUpdate(
@@ -235,18 +290,15 @@ internal fun AssistantBasicContent(
                 }
             )
  
-            HorizontalDivider()
+            HorizontalDivider(thickness = 0.5.dp, color = WxColors.divider)
  
             FormItem(
                 modifier = Modifier.padding(8.dp),
                 label = {
                     Text(stringResource(R.string.assistant_page_split_bubble_by_line_title))
                 },
-                description = {
-                    Text(stringResource(R.string.assistant_page_split_bubble_by_line_desc))
-                },
                 tail = {
-                    Switch(
+                    WxSwitch(
                         checked = assistant.splitBubbleByLine,
                         onCheckedChange = {
                             onUpdate(
@@ -264,11 +316,8 @@ internal fun AssistantBasicContent(
                 label = {
                     Text(stringResource(R.string.assistant_page_split_user_bubble_by_line_title))
                 },
-                description = {
-                    Text(stringResource(R.string.assistant_page_split_user_bubble_by_line_desc))
-                },
                 tail = {
-                    Switch(
+                    WxSwitch(
                         checked = assistant.splitUserBubbleByLine,
                         onCheckedChange = {
                             onUpdate(
@@ -286,11 +335,8 @@ internal fun AssistantBasicContent(
                 label = {
                     Text("允许撤回消息")
                 },
-                description = {
-                    Text("开启后 AI 可以撤回自己之前说过的话，你会看到「撤回了一条消息」")
-                },
                 tail = {
-                    Switch(
+                    WxSwitch(
                         checked = assistant.allowRecallBubbles,
                         onCheckedChange = {
                             onUpdate(
@@ -304,8 +350,11 @@ internal fun AssistantBasicContent(
             )
         }
  
+        WxSectionHeader("模型", inset = 10.dp)
         Card(
-            colors = CustomColors.cardColorsOnSurfaceContainer
+            colors = CardDefaults.cardColors(containerColor = WxColors.card),
+            shape = RoundedCornerShape(14.dp),
+            border = BorderStroke(1.dp, WxColors.cardBorder),
         ) {
             FormItem(
                 modifier = Modifier.padding(8.dp),
@@ -330,7 +379,7 @@ internal fun AssistantBasicContent(
                     )
                 }
             )
-            HorizontalDivider()
+            HorizontalDivider(thickness = 0.5.dp, color = WxColors.divider)
             FormItem(
                 modifier = Modifier.padding(8.dp),
                 label = {
@@ -344,7 +393,7 @@ internal fun AssistantBasicContent(
                     )
                 },
                 tail = {
-                    Switch(
+                    WxSwitch(
                         checked = assistant.temperature != null,
                         onCheckedChange = { enabled ->
                             onUpdate(
@@ -383,7 +432,7 @@ internal fun AssistantBasicContent(
                     )
                 }
             }
-            HorizontalDivider()
+            HorizontalDivider(thickness = 0.5.dp, color = WxColors.divider)
             FormItem(
                 modifier = Modifier.padding(8.dp),
                 label = {
@@ -397,7 +446,7 @@ internal fun AssistantBasicContent(
                     )
                 },
                 tail = {
-                    Switch(
+                    WxSwitch(
                         checked = assistant.topP != null,
                         onCheckedChange = { enabled ->
                             onUpdate(
@@ -436,7 +485,7 @@ internal fun AssistantBasicContent(
                     )
                 }
             }
-            HorizontalDivider()
+            HorizontalDivider(thickness = 0.5.dp, color = WxColors.divider)
             FormItem(
                 modifier = Modifier.padding(8.dp),
                 label = {
@@ -471,7 +520,7 @@ internal fun AssistantBasicContent(
                     color = MaterialTheme.colorScheme.secondary.copy(alpha = 0.75f),
                 )
             }
-            HorizontalDivider()
+            HorizontalDivider(thickness = 0.5.dp, color = WxColors.divider)
             FormItem(
                 modifier = Modifier.padding(8.dp),
                 label = {
@@ -538,7 +587,7 @@ internal fun AssistantBasicContent(
                     )
                 }
             }
-            HorizontalDivider()
+            HorizontalDivider(thickness = 0.5.dp, color = WxColors.divider)
             FormItem(
                 modifier = Modifier.padding(8.dp),
                 label = {
@@ -548,7 +597,7 @@ internal fun AssistantBasicContent(
                     Text(stringResource(R.string.assistant_page_stream_output_desc))
                 },
                 tail = {
-                    Switch(
+                    WxSwitch(
                         checked = assistant.streamOutput,
                         onCheckedChange = {
                             onUpdate(
@@ -560,7 +609,7 @@ internal fun AssistantBasicContent(
                     )
                 }
             )
-            HorizontalDivider()
+            HorizontalDivider(thickness = 0.5.dp, color = WxColors.divider)
             FormItem(
                 modifier = Modifier.padding(8.dp),
                 label = {
@@ -574,7 +623,7 @@ internal fun AssistantBasicContent(
                     }
                 )
             }
-            HorizontalDivider()
+            HorizontalDivider(thickness = 0.5.dp, color = WxColors.divider)
             FormItem(
                 modifier = Modifier.padding(8.dp),
                 label = {
@@ -613,8 +662,11 @@ internal fun AssistantBasicContent(
             }
         }
  
+        WxSectionHeader("背景", inset = 10.dp)
         Card(
-            colors = CustomColors.cardColorsOnSurfaceContainer
+            colors = CardDefaults.cardColors(containerColor = WxColors.card),
+            shape = RoundedCornerShape(14.dp),
+            border = BorderStroke(1.dp, WxColors.cardBorder),
         ) {
             BackgroundPicker(
                 modifier = Modifier.padding(8.dp),
@@ -631,7 +683,7 @@ internal fun AssistantBasicContent(
  
             if (assistant.background != null) {
                 val backgroundOpacity = assistant.backgroundOpacity.coerceIn(0f, 1f)
-                HorizontalDivider()
+                HorizontalDivider(thickness = 0.5.dp, color = WxColors.divider)
                 FormItem(
                     modifier = Modifier.padding(8.dp),
                     label = {

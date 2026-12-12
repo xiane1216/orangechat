@@ -6,6 +6,12 @@
 
 package me.rerere.rikkahub.ui.pages.setting
 
+import androidx.compose.foundation.background
+import me.rerere.rikkahub.ui.pages.main.WxCardGroup
+import me.rerere.rikkahub.ui.pages.main.WxColors
+import me.rerere.rikkahub.ui.pages.main.WxSubTopBar
+import me.rerere.rikkahub.ui.pages.main.WxSwitch
+
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -86,34 +92,31 @@ fun SettingDisplayMessagePage(vm: SettingVM = koinViewModel()) {
         }
     }
 
-    Scaffold(
-        topBar = {
-            LargeFlexibleTopAppBar(
-                title = { Text("消息显示") },
-                navigationIcon = { BackButton() },
-                scrollBehavior = scrollBehavior,
-                colors = CustomColors.topBarColors
-            )
-        },
-        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-        containerColor = CustomColors.topBarColors.containerColor
-    ) { contentPadding ->
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(WxColors.pageBackground)
+    ) {
+        WxSubTopBar(title = "消息显示")
         LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = contentPadding + PaddingValues(8.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f),
+            contentPadding = PaddingValues(start = 14.dp, end = 14.dp, bottom = 40.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             // 消息显示设置
             item {
-                CardGroup(
-                    modifier = Modifier.padding(horizontal = 8.dp),
+                // 演示稿 v13 t-msg：开关行只留标题（说明句不再占一行），分 消息显示 / 思考 / 字体 三组
+                WxCardGroup(
                     title = { Text(stringResource(R.string.setting_page_message_display_settings)) },
+                    headerTop = 6.dp,
                 ) {
                     item(
                         headlineContent = { Text(stringResource(R.string.setting_display_page_show_user_avatar_title)) },
                         supportingContent = { Text(stringResource(R.string.setting_display_page_show_user_avatar_desc)) },
                         trailingContent = {
-                            Switch(
+                            WxSwitch(
                                 checked = displaySetting.showUserAvatar,
                                 onCheckedChange = {
                                     updateDisplaySetting(displaySetting.copy(showUserAvatar = it))
@@ -125,7 +128,7 @@ fun SettingDisplayMessagePage(vm: SettingVM = koinViewModel()) {
                         headlineContent = { Text(stringResource(R.string.setting_display_page_show_assistant_bubble_title)) },
                         supportingContent = { Text(stringResource(R.string.setting_display_page_show_assistant_bubble_desc)) },
                         trailingContent = {
-                            Switch(
+                            WxSwitch(
                                 checked = displaySetting.showAssistantBubble,
                                 onCheckedChange = {
                                     updateDisplaySetting(displaySetting.copy(showAssistantBubble = it))
@@ -137,7 +140,7 @@ fun SettingDisplayMessagePage(vm: SettingVM = koinViewModel()) {
                         headlineContent = { Text(stringResource(R.string.setting_display_page_chat_list_model_icon_title)) },
                         supportingContent = { Text(stringResource(R.string.setting_display_page_chat_list_model_icon_desc)) },
                         trailingContent = {
-                            Switch(
+                            WxSwitch(
                                 checked = displaySetting.showModelIcon,
                                 onCheckedChange = {
                                     updateDisplaySetting(displaySetting.copy(showModelIcon = it))
@@ -149,7 +152,7 @@ fun SettingDisplayMessagePage(vm: SettingVM = koinViewModel()) {
                         headlineContent = { Text(stringResource(R.string.setting_display_page_show_model_name_title)) },
                         supportingContent = { Text(stringResource(R.string.setting_display_page_show_model_name_desc)) },
                         trailingContent = {
-                            Switch(
+                            WxSwitch(
                                 checked = displaySetting.showModelName,
                                 onCheckedChange = {
                                     updateDisplaySetting(displaySetting.copy(showModelName = it))
@@ -161,7 +164,7 @@ fun SettingDisplayMessagePage(vm: SettingVM = koinViewModel()) {
                         headlineContent = { Text(stringResource(R.string.setting_display_page_show_date_below_name_title)) },
                         supportingContent = { Text(stringResource(R.string.setting_display_page_show_date_below_name_desc)) },
                         trailingContent = {
-                            Switch(
+                            WxSwitch(
                                 checked = displaySetting.showDateBelowName,
                                 onCheckedChange = {
                                     updateDisplaySetting(displaySetting.copy(showDateBelowName = it))
@@ -173,7 +176,7 @@ fun SettingDisplayMessagePage(vm: SettingVM = koinViewModel()) {
                         headlineContent = { Text(stringResource(R.string.setting_display_page_show_token_usage_title)) },
                         supportingContent = { Text(stringResource(R.string.setting_display_page_show_token_usage_desc)) },
                         trailingContent = {
-                            Switch(
+                            WxSwitch(
                                 checked = displaySetting.showTokenUsage,
                                 onCheckedChange = {
                                     updateDisplaySetting(displaySetting.copy(showTokenUsage = it))
@@ -181,11 +184,15 @@ fun SettingDisplayMessagePage(vm: SettingVM = koinViewModel()) {
                             )
                         },
                     )
+                }
+            }
+            item {
+                WxCardGroup(title = { Text("思考") }) {
                     item(
                         headlineContent = { Text(stringResource(R.string.setting_display_page_show_thinking_content_title)) },
                         supportingContent = { Text(stringResource(R.string.setting_display_page_show_thinking_content_desc)) },
                         trailingContent = {
-                            Switch(
+                            WxSwitch(
                                 checked = displaySetting.showThinkingContent,
                                 onCheckedChange = {
                                     updateDisplaySetting(displaySetting.copy(showThinkingContent = it))
@@ -197,7 +204,7 @@ fun SettingDisplayMessagePage(vm: SettingVM = koinViewModel()) {
                         headlineContent = { Text(stringResource(R.string.setting_display_page_auto_collapse_thinking_title)) },
                         supportingContent = { Text(stringResource(R.string.setting_display_page_auto_collapse_thinking_desc)) },
                         trailingContent = {
-                            Switch(
+                            WxSwitch(
                                 checked = displaySetting.autoCloseThinking,
                                 onCheckedChange = {
                                     updateDisplaySetting(displaySetting.copy(autoCloseThinking = it))
@@ -209,7 +216,7 @@ fun SettingDisplayMessagePage(vm: SettingVM = koinViewModel()) {
                         headlineContent = { Text(stringResource(R.string.setting_display_page_enable_latex_rendering_title)) },
                         supportingContent = { Text(stringResource(R.string.setting_display_page_enable_latex_rendering_desc)) },
                         trailingContent = {
-                            Switch(
+                            WxSwitch(
                                 checked = displaySetting.enableLatexRendering,
                                 onCheckedChange = {
                                     updateDisplaySetting(displaySetting.copy(enableLatexRendering = it))
@@ -217,6 +224,10 @@ fun SettingDisplayMessagePage(vm: SettingVM = koinViewModel()) {
                             )
                         },
                     )
+                }
+            }
+            item {
+                WxCardGroup(title = { Text("字体") }, showSupporting = true) {
                     val chatFontFamilyOptions = listOf(
                         ChatFontFamily.DEFAULT to stringResource(R.string.setting_display_page_chat_font_family_default),
                         ChatFontFamily.SERIF to stringResource(R.string.setting_display_page_chat_font_family_serif),
@@ -320,9 +331,9 @@ fun SettingDisplayMessagePage(vm: SettingVM = koinViewModel()) {
 
             // 自定义字体
             item {
-                CardGroup(
-                    modifier = Modifier.padding(horizontal = 8.dp),
+                WxCardGroup(
                     title = { Text("自定义字体") },
+                    showSupporting = true,
                 ) {
                     item(
                         headlineContent = { Text("导入自定义字体") },

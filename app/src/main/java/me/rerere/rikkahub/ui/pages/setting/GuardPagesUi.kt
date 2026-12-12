@@ -6,6 +6,12 @@
 
 package me.rerere.rikkahub.ui.pages.setting
 
+import me.rerere.rikkahub.ui.pages.main.WxColors
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.res.painterResource
+import androidx.compose.material3.Icon
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -119,7 +125,7 @@ internal fun guardPalette(): GuardPalette {
 internal fun GuardGroupLabel(text: String, isFirst: Boolean = false) {
     Text(
         text = text,
-        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
+        color = WxColors.t2,
         fontSize = 10.sp,
         letterSpacing = 1.4.sp,
         fontWeight = FontWeight.Medium,
@@ -138,8 +144,9 @@ internal fun GuardCard(content: @Composable ColumnScope.() -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 14.dp)
-            .shadow(1.dp, RoundedCornerShape(16.dp), clip = true)
-            .background(MaterialTheme.colorScheme.surfaceContainer),
+            .clip(RoundedCornerShape(16.dp))
+            .background(WxColors.card)
+            .border(1.dp, WxColors.cardBorder, RoundedCornerShape(16.dp)),
         content = content,
     )
 }
@@ -150,8 +157,8 @@ internal fun GuardRowDivider() {
     Box(
         Modifier
             .fillMaxWidth()
-            .height(1.dp)
-            .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+            .height(0.5.dp)
+            .background(WxColors.divider)
     )
 }
 
@@ -178,11 +185,11 @@ internal fun GuardRow(
                 .weight(1f)
                 .then(if (leading != null) Modifier.padding(start = 12.dp) else Modifier)
         ) {
-            Text(title, fontSize = 15.sp, fontWeight = FontWeight.Medium, color = cs.onSurface)
+            Text(title, fontSize = 15.sp, fontWeight = FontWeight.Normal, color = WxColors.t1)
             if (!subtitle.isNullOrBlank()) {
                 Spacer(Modifier.height(3.dp))
                 Text(
-                    subtitle, fontSize = 12.sp, color = cs.onSurfaceVariant,
+                    subtitle, fontSize = 12.sp, color = WxColors.t2,
                     lineHeight = 17.sp,
                 )
             }
@@ -512,4 +519,87 @@ internal fun GuardFootnote(text: String) {
             .fillMaxWidth()
             .padding(horizontal = 24.dp, vertical = 6.dp),
     )
+}
+
+// 小数字框（演示稿 .miniv）：细描边圆角 8，13sp 居中，可直接改；输入合法（valid 返回 true）时才写回
+@Composable
+internal fun GuardMiniNumber(
+    value: Int,
+    valid: (Int) -> Boolean,
+    onCommit: (Int) -> Unit,
+) {
+    var text by remember(value) { mutableStateOf(value.toString()) }
+    Box(
+        Modifier
+            .defaultMinSize(minWidth = 44.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .border(1.dp, WxColors.cardBorder, RoundedCornerShape(8.dp))
+            .padding(horizontal = 10.dp, vertical = 3.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        BasicTextField(
+            value = text,
+            onValueChange = { input ->
+                val digits = input.filter { it.isDigit() }.take(5)
+                text = digits
+                val n = digits.toIntOrNull()
+                if (n != null && valid(n)) onCommit(n)
+            },
+            singleLine = true,
+            textStyle = MaterialTheme.typography.bodyMedium.copy(
+                fontSize = 13.sp,
+                color = WxColors.t1,
+                textAlign = TextAlign.Center,
+            ),
+            cursorBrush = SolidColor(WxColors.t2),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            modifier = Modifier.width(34.dp),
+        )
+    }
+}
+
+// 步进器（演示稿 .step）：− N +，圆形细描边小按钮；count 为 0 且 showEmpty 时中间换成「没了」小标签
+@Composable
+internal fun GuardStepper(
+    value: Int,
+    onMinus: () -> Unit,
+    onPlus: () -> Unit,
+    showEmpty: Boolean = false,
+) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        if (showEmpty && value <= 0) {
+            GuardTag("没了", GuardTagStyle.Warn)
+            Spacer(Modifier.width(6.dp))
+        } else {
+            GuardStepButton(me.rerere.rikkahub.R.drawable.ic_lc_minus, "减少", onMinus)
+            Text(
+                text = value.toString(),
+                fontSize = 14.sp,
+                color = WxColors.t1,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.width(26.dp),
+            )
+        }
+        GuardStepButton(me.rerere.rikkahub.R.drawable.ic_lc_plus, "增加", onPlus)
+    }
+}
+
+@Composable
+private fun GuardStepButton(icon: Int, description: String, onClick: () -> Unit) {
+    val palette = guardPalette()
+    Box(
+        Modifier
+            .size(24.dp)
+            .clip(CircleShape)
+            .border(1.dp, palette.line, CircleShape)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            painter = painterResource(icon),
+            contentDescription = description,
+            tint = WxColors.t2,
+            modifier = Modifier.size(13.dp),
+        )
+    }
 }

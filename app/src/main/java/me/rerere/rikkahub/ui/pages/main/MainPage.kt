@@ -50,59 +50,29 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import me.rerere.hugeicons.HugeIcons
-import me.rerere.hugeicons.stroke.Comment02
-import me.rerere.hugeicons.stroke.User
 import me.rerere.hugeicons.stroke.UserList
+import me.rerere.rikkahub.R
 import org.koin.androidx.compose.koinViewModel
 
-private data class MainTab(val label: String, val icon: ImageVector)
-
-/** 微信式「发现」图标：描边圆 + 斜放的菱形指针（24 视口，描边 1.6，圆头） */
-private val WxDiscoverIcon: ImageVector by lazy {
-    ImageVector.Builder(
-        name = "WxDiscover",
-        defaultWidth = 24.dp,
-        defaultHeight = 24.dp,
-        viewportWidth = 24f,
-        viewportHeight = 24f,
-    ).apply {
-        // 外圆
-        path(
-            stroke = SolidColor(Color.Black),
-            strokeLineWidth = 1.6f,
-            strokeLineCap = StrokeCap.Round,
-            strokeLineJoin = StrokeJoin.Round,
-        ) {
-            moveTo(12f, 2.8f)
-            arcTo(9.2f, 9.2f, 0f, false, true, 12f, 21.2f)
-            arcTo(9.2f, 9.2f, 0f, false, true, 12f, 2.8f)
-            close()
-        }
-        // 斜放的菱形指针（右上 -> 左下）
-        path(
-            stroke = SolidColor(Color.Black),
-            strokeLineWidth = 1.6f,
-            strokeLineCap = StrokeCap.Round,
-            strokeLineJoin = StrokeJoin.Round,
-        ) {
-            moveTo(15.5f, 8.5f)
-            lineTo(13.4f, 13.4f)
-            lineTo(8.5f, 15.5f)
-            lineTo(10.6f, 10.6f)
-            close()
-        }
-    }.build()
-}
+/**
+ * 底部导航项：聊天 / 发现 / 我 用 Lucide 线条图标（选中时换 1.8 粗描边版本）；
+ * 联系人保持原来的 HugeIcons.UserList 不变。
+ */
+private data class MainTab(
+    val label: String,
+    val iconRes: Int? = null,
+    val iconResSelected: Int? = null,
+    val vector: ImageVector? = null,
+)
 
 private val mainTabs = listOf(
-    MainTab("聊天", HugeIcons.Comment02),
-    MainTab("联系人", HugeIcons.UserList),
-    MainTab("发现", WxDiscoverIcon),
-    MainTab("我", HugeIcons.User),
+    MainTab("聊天", R.drawable.ic_lc_message_circle, R.drawable.ic_lc_message_circle_b),
+    MainTab("联系人", vector = HugeIcons.UserList),
+    MainTab("发现", R.drawable.ic_lc_compass, R.drawable.ic_lc_compass_b),
+    MainTab("我", R.drawable.ic_lc_user_round, R.drawable.ic_lc_user_round_b),
 )
 
 /**
@@ -187,8 +157,9 @@ private fun RowScope.TabItem(
     selected: Boolean,
     onClick: () -> Unit,
 ) {
-    // 演示稿 .ni / .ni.on：选中为主文字色，未选中为次文字色，不加底色
+    // 演示稿 .ni / .ni.on：选中图标与文字为主文字色；未选中图标弱文字色、文字次文字色，不加底色
     val color = if (selected) WxColors.t1 else WxColors.t2
+    val iconColor = if (selected) WxColors.t1 else WxColors.t3
     Column(
         modifier = Modifier
             .weight(1f)
@@ -201,12 +172,18 @@ private fun RowScope.TabItem(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Icon(
-            imageVector = tab.icon,
-            contentDescription = tab.label,
-            tint = color,
-            modifier = Modifier.size(21.dp),
-        )
+        val res = if (selected) (tab.iconResSelected ?: tab.iconRes) else tab.iconRes
+        if (res != null) {
+            LcIcon(id = res, tint = iconColor, size = 22.dp, contentDescription = tab.label)
+        } else if (tab.vector != null) {
+            // 联系人图标保持原样（HugeIcons.UserList，21dp）
+            Icon(
+                imageVector = tab.vector,
+                contentDescription = tab.label,
+                tint = color,
+                modifier = Modifier.size(21.dp),
+            )
+        }
         Spacer(Modifier.height(3.dp))
         Text(
             text = tab.label,
@@ -249,6 +226,24 @@ fun MainTopBar(
             )
         }
     }
+}
+
+/** 顶栏右侧 Lucide 图标按钮（演示稿 .tr）：22dp，描边 1.5，主文字色 */
+@Composable
+fun MainTopBarLcIcon(
+    id: Int,
+    contentDescription: String,
+    onClick: () -> Unit,
+) {
+    LcIcon(
+        id = id,
+        tint = WxColors.t1,
+        size = 22.dp,
+        contentDescription = contentDescription,
+        modifier = Modifier
+            .clip(CircleShape)
+            .clickable(onClick = onClick),
+    )
 }
 
 /** 顶栏右侧小图标按钮：图标 20dp，主文字色，无圆形水波占位（间距由顶栏控制） */

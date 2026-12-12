@@ -6,51 +6,50 @@
 
 package me.rerere.rikkahub.ui.pages.assistant.detail
 
-import me.rerere.hugeicons.HugeIcons
-import me.rerere.hugeicons.stroke.BookOpen01
-import me.rerere.hugeicons.stroke.Brain02
-import me.rerere.hugeicons.stroke.ArrowRight01
-import me.rerere.hugeicons.stroke.Code
-import me.rerere.hugeicons.stroke.Message02
-import me.rerere.hugeicons.stroke.Settings03
-import me.rerere.hugeicons.stroke.Puzzle
-import me.rerere.hugeicons.stroke.Wrench01
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material3.Icon
-import androidx.compose.material3.LargeFlexibleTopAppBar
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.Screen
-import me.rerere.rikkahub.data.model.Assistant
-import me.rerere.rikkahub.ui.components.nav.BackButton
-import me.rerere.rikkahub.ui.components.ui.CardGroup
-import me.rerere.rikkahub.ui.components.ui.UIAvatar
+import me.rerere.rikkahub.data.datastore.findModelById
 import me.rerere.rikkahub.ui.context.LocalNavController
-import me.rerere.rikkahub.ui.hooks.heroAnimation
-import me.rerere.rikkahub.ui.theme.CustomColors
-import me.rerere.rikkahub.utils.plus
+import me.rerere.rikkahub.ui.pages.main.RowIcon
+import me.rerere.rikkahub.ui.pages.main.SquareAvatar
+import me.rerere.rikkahub.ui.pages.main.WxCardGroup
+import me.rerere.rikkahub.ui.pages.main.WxColors
+import me.rerere.rikkahub.ui.pages.main.WxSubTopBar
+import me.rerere.rikkahub.ui.pages.main.WxType
+import me.rerere.rikkahub.ui.pages.main.wxCard
 import org.koin.androidx.compose.koinViewModel
 import org.koin.core.parameter.parametersOf
 
+/**
+ * 助手详情 / 联系人资料里的「更多设置」（演示稿 v13 t-adet）：
+ * 顶部一张小资料卡（头像 48、名字、当前聊天模型、「切换」去人设页选模型），下面 助手 / 进阶 两组入口，只留名称。
+ */
 @Composable
 fun AssistantDetailPage(id: String) {
     val vm: AssistantDetailVM = koinViewModel(
@@ -59,135 +58,114 @@ fun AssistantDetailPage(id: String) {
         }
     )
     val assistant by vm.assistant.collectAsStateWithLifecycle()
+    val settings by vm.settings.collectAsStateWithLifecycle()
     val navController = LocalNavController.current
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val name = assistant.name.ifBlank { stringResource(R.string.assistant_page_default_assistant) }
+    val modelName = (assistant.chatModelId ?: settings.chatModelId).let { mid ->
+        settings.findModelById(mid)?.let { m -> m.displayName.ifBlank { m.modelId } }
+    } ?: "默认"
 
-    Scaffold(
-        topBar = {
-            LargeFlexibleTopAppBar(
-                title = {
-                    Text(
-                        text = assistant.name.ifBlank {
-                            stringResource(R.string.assistant_page_default_assistant)
-                        },
-                        maxLines = 1,
-                    )
-                },
-                navigationIcon = {
-                    BackButton()
-                },
-                scrollBehavior = scrollBehavior,
-                colors = CustomColors.topBarColors
-            )
-        },
-        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-        containerColor = CustomColors.topBarColors.containerColor
-    ) { innerPadding ->
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(WxColors.pageBackground)
+    ) {
+        WxSubTopBar(title = name)
         LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = innerPadding + PaddingValues(8.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f),
+            contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 6.dp, bottom = 40.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            item {
-                AssistantHeader(
-                    assistant = assistant,
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 16.dp)
-                )
-            }
-
-            item {
-                CardGroup(
-                    modifier = Modifier.padding(horizontal = 8.dp),
+            item("header") {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .wxCard(WxColors.card, WxColors.cardBorder, corner = 16.dp)
+                        .padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    item(
-                        onClick = { navController.navigate(Screen.AssistantBasic(id)) },
-                        leadingContent = { Icon(HugeIcons.Settings03, null) },
-                        supportingContent = { Text(stringResource(R.string.assistant_detail_basic_desc)) },
-                        headlineContent = { Text(stringResource(R.string.assistant_page_tab_basic)) },
-                        trailingContent = { Icon(HugeIcons.ArrowRight01, null) },
-                    )
-                    item(
-                        onClick = { navController.navigate(Screen.AssistantPrompt(id)) },
-                        leadingContent = { Icon(HugeIcons.Message02, null) },
-                        supportingContent = { Text(stringResource(R.string.assistant_detail_prompt_desc)) },
-                        headlineContent = { Text(stringResource(R.string.assistant_page_tab_prompt)) },
-                        trailingContent = { Icon(HugeIcons.ArrowRight01, null) },
-                    )
-                    item(
-                        onClick = { navController.navigate(Screen.AssistantInjections(id)) },
-                        leadingContent = { Icon(HugeIcons.Puzzle, null) },
-                        supportingContent = { Text(stringResource(R.string.assistant_detail_extensions_desc)) },
-                        headlineContent = { Text(stringResource(R.string.assistant_page_tab_extensions)) },
-                        trailingContent = { Icon(HugeIcons.ArrowRight01, null) },
-                    )
-                    item(
-                        onClick = { navController.navigate(Screen.AssistantMemory(id)) },
-                        leadingContent = { Icon(HugeIcons.Brain02, null) },
-                        supportingContent = { Text(stringResource(R.string.assistant_detail_memory_desc)) },
-                        headlineContent = { Text(stringResource(R.string.assistant_page_tab_memory)) },
-                        trailingContent = { Icon(HugeIcons.ArrowRight01, null) },
-                    )
-                    item(
-                        onClick = { navController.navigate(Screen.AssistantRequest(id)) },
-                        leadingContent = { Icon(HugeIcons.Code, null) },
-                        supportingContent = { Text(stringResource(R.string.assistant_detail_request_desc)) },
-                        headlineContent = { Text(stringResource(R.string.assistant_page_tab_request)) },
-                        trailingContent = { Icon(HugeIcons.ArrowRight01, null) },
-                    )
-                    item(
-                        onClick = { navController.navigate(Screen.AssistantMcp(id)) },
-                        leadingContent = { Icon(HugeIcons.Wrench01, null) },
-                        supportingContent = { Text(stringResource(R.string.assistant_detail_mcp_desc)) },
-                        headlineContent = { Text(stringResource(R.string.assistant_page_tab_mcp)) },
-                        trailingContent = { Icon(HugeIcons.ArrowRight01, null) },
-                    )
-                    item(
-                        onClick = { navController.navigate(Screen.AssistantLocalTool(id)) },
-                        leadingContent = { Icon(HugeIcons.BookOpen01, null) },
-                        supportingContent = { Text(stringResource(R.string.assistant_detail_local_tools_desc)) },
-                        headlineContent = { Text(stringResource(R.string.assistant_page_tab_local_tools)) },
-                        trailingContent = { Icon(HugeIcons.ArrowRight01, null) },
+                    SquareAvatar(avatar = assistant.avatar, name = name, size = 48.dp, corner = 9.dp)
+                    Spacer(Modifier.width(13.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = name,
+                            style = WxType.rowTitle.copy(fontSize = 16.sp),
+                            color = WxColors.t1,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = "聊天模型 · $modelName",
+                            style = WxType.greeting,
+                            color = WxColors.t2,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(top = 3.dp),
+                        )
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    val pill = RoundedCornerShape(12.dp)
+                    Text(
+                        text = "切换",
+                        style = WxType.greeting,
+                        color = WxColors.t2,
+                        modifier = Modifier
+                            .clip(pill)
+                            .border(1.dp, WxColors.cardBorder, pill)
+                            .clickable { navController.navigate(Screen.AssistantBasic(id)) }
+                            .padding(horizontal = 10.dp, vertical = 3.dp),
                     )
                 }
             }
-        }
-    }
-}
 
-@Composable
-private fun AssistantHeader(
-    assistant: Assistant,
-    modifier: Modifier = Modifier
-) {
-    Column(
-        modifier = modifier.fillMaxWidth(),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        UIAvatar(
-            value = assistant.avatar,
-            name = assistant.name.ifBlank { stringResource(R.string.assistant_page_default_assistant) },
-            onUpdate = null,
-            modifier = Modifier
-                .size(100.dp)
-                .heroAnimation("assistant_${assistant.id}")
-        )
+            item("assistant") {
+                WxCardGroup(title = { Text("助手") }) {
+                    item(
+                        onClick = { navController.navigate(Screen.AssistantBasic(id)) },
+                        leadingContent = { RowIcon(R.drawable.ic_lc_user_round_cog) },
+                        headlineContent = { Text(stringResource(R.string.assistant_page_tab_basic)) },
+                    )
+                    item(
+                        onClick = { navController.navigate(Screen.AssistantPrompt(id)) },
+                        leadingContent = { RowIcon(R.drawable.ic_lc_scroll_text) },
+                        headlineContent = { Text(stringResource(R.string.assistant_page_tab_prompt)) },
+                    )
+                    item(
+                        onClick = { navController.navigate(Screen.AssistantMemory(id)) },
+                        leadingContent = { RowIcon(R.drawable.ic_lc_brain) },
+                        headlineContent = { Text(stringResource(R.string.assistant_page_tab_memory)) },
+                    )
+                }
+            }
 
-        Text(
-            text = assistant.name.ifBlank { stringResource(R.string.assistant_page_default_assistant) },
-            style = MaterialTheme.typography.headlineSmall,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
+            item("advanced") {
+                WxCardGroup(title = { Text("进阶") }) {
+                    item(
+                        onClick = { navController.navigate(Screen.AssistantInjections(id)) },
+                        leadingContent = { RowIcon(R.drawable.ic_lc_puzzle) },
+                        headlineContent = { Text(stringResource(R.string.assistant_page_tab_extensions)) },
+                    )
+                    item(
+                        onClick = { navController.navigate(Screen.AssistantRequest(id)) },
+                        leadingContent = { RowIcon(R.drawable.ic_lc_braces) },
+                        headlineContent = { Text(stringResource(R.string.assistant_page_tab_request)) },
+                    )
+                    item(
+                        onClick = { navController.navigate(Screen.AssistantMcp(id)) },
+                        leadingContent = { RowIcon(R.drawable.ic_lc_plug) },
+                        headlineContent = { Text(stringResource(R.string.assistant_page_tab_mcp)) },
+                    )
+                    item(
+                        onClick = { navController.navigate(Screen.AssistantLocalTool(id)) },
+                        leadingContent = { RowIcon(R.drawable.ic_lc_wrench) },
+                        headlineContent = { Text(stringResource(R.string.assistant_page_tab_local_tools)) },
+                    )
+                }
+            }
 
-        if (assistant.systemPrompt.isNotBlank()) {
-            Text(
-                text = assistant.systemPrompt.take(100) + if (assistant.systemPrompt.length > 100) "..." else "",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
+            item("bottom") { Spacer(Modifier.navigationBarsPadding()) }
         }
     }
 }

@@ -6,13 +6,29 @@
 
 package me.rerere.rikkahub.ui.pages.assistant.detail
 
-import me.rerere.hugeicons.HugeIcons
-import me.rerere.hugeicons.stroke.ArrowDown01
-import me.rerere.hugeicons.stroke.ArrowUp01
-import me.rerere.hugeicons.stroke.Add01
-import me.rerere.hugeicons.stroke.Delete01
-import me.rerere.hugeicons.stroke.Cancel01
-import me.rerere.hugeicons.stroke.Refresh03
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import me.rerere.rikkahub.ui.pages.main.LcIcon
+import me.rerere.rikkahub.ui.pages.main.WxColors
+import me.rerere.rikkahub.ui.pages.main.WxSectionHeader
+import me.rerere.rikkahub.ui.pages.main.WxSubTopBar
+import me.rerere.rikkahub.ui.pages.main.WxSwitch
+import me.rerere.rikkahub.ui.pages.main.WxType
+import me.rerere.rikkahub.ui.pages.main.wxCard
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -59,6 +75,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -111,24 +128,13 @@ fun AssistantPromptPage(id: String) {
     val settings by vm.settings.collectAsStateWithLifecycle()
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
-    Scaffold(
-        topBar = {
-            LargeFlexibleTopAppBar(
-                title = {
-                    Text(stringResource(R.string.assistant_page_tab_prompt))
-                },
-                navigationIcon = {
-                    BackButton()
-                },
-                scrollBehavior = scrollBehavior,
-                colors = CustomColors.topBarColors,
-            )
-        },
-        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-        containerColor = CustomColors.topBarColors.containerColor,
-    ) { innerPadding ->
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(WxColors.pageBackground)
+    ) {
+        WxSubTopBar(title = stringResource(R.string.assistant_page_tab_prompt))
         AssistantPromptContent(
-            modifier = Modifier.padding(innerPadding),
             assistant = assistant,
             settings = settings,
             onUpdate = { vm.update(it) }
@@ -146,67 +152,97 @@ private fun AssistantPromptContent(
     val context = LocalContext.current
     val templateTransformer = koinInject<TemplateTransformer>()
 
+    val systemPromptValue = rememberTextFieldState(
+        initialText = assistant.systemPrompt,
+    )
+    LaunchedEffect(Unit) {
+        snapshotFlow { systemPromptValue.text }.collect {
+            onUpdate(
+                assistant.copy(
+                    systemPrompt = it.toString()
+                )
+            )
+        }
+    }
+    var showPromptEditor by remember { mutableStateOf(false) }
+
+    if (showPromptEditor) {
+        SystemPromptEditorDialog(
+            state = systemPromptValue,
+            title = stringResource(R.string.assistant_page_system_prompt),
+            onDismiss = { showPromptEditor = false },
+        )
+    }
+
     Column(
         modifier = modifier
             .fillMaxSize()
-            .padding(16.dp)
             .imePadding()
-            .verticalScroll(rememberScrollState()),
+            .verticalScroll(rememberScrollState())
+            .padding(start = 14.dp, end = 14.dp, bottom = 40.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Card(
-            colors = CustomColors.cardColorsOnSurfaceContainer
-        ) {
+        // 演示稿 v13 t-prompt：系统提示词是一张卡，正文 13sp 行距 1.65 最多 6 行，
+        // 底部左「点开全屏编辑」右浅灰字数；点开进全屏编辑页
+        Column {
+            WxSectionHeader(text = stringResource(R.string.assistant_page_system_prompt), first = true, inset = 10.dp)
             Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .wxCard(WxColors.card, WxColors.cardBorder, corner = 14.dp)
+                    .clickable { showPromptEditor = true }
+                    .padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 10.dp)
             ) {
-                val systemPromptValue = rememberTextFieldState(
-                    initialText = assistant.systemPrompt,
+                val promptText = systemPromptValue.text.toString()
+                Text(
+                    text = promptText.ifBlank { "还没有写提示词，点这里开始写" },
+                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp, lineHeight = 21.sp),
+                    color = if (promptText.isBlank()) WxColors.t3 else WxColors.t1,
+                    maxLines = 6,
+                    overflow = TextOverflow.Ellipsis,
                 )
-                LaunchedEffect(Unit) {
-                    snapshotFlow { systemPromptValue.text }.collect {
-                        onUpdate(
-                            assistant.copy(
-                                systemPrompt = it.toString()
-                            )
-                        )
-                    }
-                }
-
-                TextArea(
-                    state = systemPromptValue,
-                    label = stringResource(R.string.assistant_page_system_prompt),
-                    minLines = 5,
-                    maxLines = 10
-                )
-
-                Column {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     Text(
-                        text = stringResource(R.string.assistant_page_available_variables),
-                        style = MaterialTheme.typography.labelSmall
+                        text = "点开全屏编辑",
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                        color = WxColors.t3,
+                        modifier = Modifier.weight(1f),
                     )
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(2.dp),
-                        verticalArrangement = Arrangement.spacedBy(2.dp),
-                    ) {
-                        DefaultPlaceholderProvider.placeholders.forEach { (k, info) ->
-                            Tag(
-                                onClick = {
-                                    systemPromptValue.insertAtCursor("{{$k}}")
-                                }
-                            ) {
-                                info.displayName()
-                                Text(": {{$k}}")
-                            }
-                        }
+                    Text(
+                        text = "${promptText.length} 字",
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                        color = WxColors.t3,
+                    )
+                }
+            }
+            Text(
+                text = stringResource(R.string.assistant_page_available_variables),
+                style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.5.sp),
+                color = WxColors.t3,
+                modifier = Modifier.padding(start = 10.dp, top = 7.dp, bottom = 6.dp),
+            )
+            FlowRow(
+                modifier = Modifier.padding(horizontal = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                DefaultPlaceholderProvider.placeholders.forEach { (k, _) ->
+                    PromptVarTag("{{$k}}") {
+                        systemPromptValue.insertAtCursor("{{$k}}")
                     }
                 }
             }
         }
 
         Card(
-            colors = CustomColors.cardColorsOnSurfaceContainer
+            colors = CardDefaults.cardColors(containerColor = WxColors.card),
+            shape = RoundedCornerShape(14.dp),
+            border = BorderStroke(1.dp, WxColors.cardBorder),
         ) {
             FormItem(
                 modifier = Modifier.padding(8.dp),
@@ -217,7 +253,7 @@ private fun AssistantPromptContent(
                     Text(stringResource(R.string.assistant_page_allow_conversation_system_prompt_desc))
                 },
                 tail = {
-                    Switch(
+                    WxSwitch(
                         checked = assistant.allowConversationSystemPrompt,
                         onCheckedChange = {
                             onUpdate(
@@ -232,7 +268,9 @@ private fun AssistantPromptContent(
         }
 
         Card(
-            colors = CustomColors.cardColorsOnSurfaceContainer
+            colors = CardDefaults.cardColors(containerColor = WxColors.card),
+            shape = RoundedCornerShape(14.dp),
+            border = BorderStroke(1.dp, WxColors.cardBorder),
         ) {
             FormItem(
                 modifier = Modifier.padding(8.dp),
@@ -249,7 +287,7 @@ private fun AssistantPromptContent(
                             enabled = assistant.messageTemplate != "{{ message }}",
                         ) {
                             Icon(
-                                imageVector = HugeIcons.Refresh03,
+                                painter = painterResource(R.drawable.ic_lc_refresh_cw),
                                 contentDescription = null,
                             )
                         }
@@ -371,7 +409,9 @@ private fun AssistantPromptContent(
         }
 
         Card(
-            colors = CustomColors.cardColorsOnSurfaceContainer
+            colors = CardDefaults.cardColors(containerColor = WxColors.card),
+            shape = RoundedCornerShape(14.dp),
+            border = BorderStroke(1.dp, WxColors.cardBorder),
         ) {
             FormItem(
                 modifier = Modifier.padding(8.dp),
@@ -425,7 +465,7 @@ private fun AssistantPromptContent(
                                     )
                                 }
                             ) {
-                                Icon(HugeIcons.Cancel01, null)
+                                Icon(painterResource(R.drawable.ic_lc_x), null, modifier = Modifier.size(20.dp))
                             }
                         }
                         OutlinedTextField(
@@ -467,13 +507,15 @@ private fun AssistantPromptContent(
                     },
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Icon(HugeIcons.Add01, null)
+                    Icon(painterResource(R.drawable.ic_lc_plus), null, modifier = Modifier.size(20.dp))
                 }
             }
         }
 
         Card(
-            colors = CustomColors.cardColorsOnSurfaceContainer
+            colors = CardDefaults.cardColors(containerColor = WxColors.card),
+            shape = RoundedCornerShape(14.dp),
+            border = BorderStroke(1.dp, WxColors.cardBorder),
         ) {
             FormItem(
                 modifier = Modifier.padding(8.dp),
@@ -508,7 +550,7 @@ private fun AssistantPromptContent(
                     },
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Icon(HugeIcons.Add01, null)
+                    Icon(painterResource(R.drawable.ic_lc_plus), null, modifier = Modifier.size(20.dp))
                 }
             }
         }
@@ -545,7 +587,7 @@ private fun AssistantRegexCard(
                         .weight(1f)
                         .widthIn(max = 200.dp)
                 )
-                Switch(
+                WxSwitch(
                     checked = regex.enabled,
                     onCheckedChange = { enabled ->
                         onUpdate(
@@ -568,7 +610,7 @@ private fun AssistantRegexCard(
                     }
                 ) {
                     Icon(
-                        imageVector = if (expanded) HugeIcons.ArrowUp01 else HugeIcons.ArrowDown01,
+                        painter = painterResource(if (expanded) R.drawable.ic_lc_chevron_up else R.drawable.ic_lc_chevron_down),
                         contentDescription = null
                     )
                 }
@@ -719,10 +761,150 @@ private fun AssistantRegexCard(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
-                        Icon(HugeIcons.Delete01, null)
+                        Icon(painterResource(R.drawable.ic_lc_trash_2), null, modifier = Modifier.size(20.dp))
                         Text(stringResource(R.string.delete))
                     }
                 }
+            }
+        }
+    }
+}
+
+/** 变量小代码标签（演示稿 .var）：11sp 等宽，细描边圆角 6，点一下插到光标处 */
+@Composable
+private fun PromptVarTag(text: String, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(6.dp)
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, fontFamily = JetbrainsMono),
+        color = WxColors.t2,
+        modifier = Modifier
+            .clip(shape)
+            .border(1.dp, WxColors.cardBorder, shape)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 6.dp, vertical = 1.dp),
+    )
+}
+
+/**
+ * 全屏编辑（演示稿 v13 t-editor）：只有小标题、正文（13sp 行距 1.75）和底部一条细工具栏
+ * （左：变量 · 撤销 · 重做，右：浅灰字数）。改动直接写回同一个 TextFieldState，自动保存。
+ */
+@Composable
+private fun SystemPromptEditorDialog(
+    state: TextFieldState,
+    title: String,
+    onDismiss: () -> Unit,
+) {
+    var showVars by remember { mutableStateOf(false) }
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false,
+        ),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(WxColors.pageBackground)
+                .imePadding()
+                .navigationBarsPadding()
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .statusBarsPadding()
+                    .height(52.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.CenterStart)
+                        .padding(start = 6.dp)
+                        .size(34.dp)
+                        .clip(CircleShape)
+                        .clickable(onClick = onDismiss),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    LcIcon(id = R.drawable.ic_lc_chevron_left, tint = WxColors.t1, size = 20.dp, contentDescription = "返回")
+                }
+                Text(
+                    text = title,
+                    style = WxType.pageTitle,
+                    color = WxColors.t1,
+                    modifier = Modifier.align(Alignment.Center),
+                )
+                Text(
+                    text = "完成",
+                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
+                    color = WxColors.t2,
+                    modifier = Modifier
+                        .align(Alignment.CenterEnd)
+                        .padding(end = 14.dp)
+                        .clip(RoundedCornerShape(6.dp))
+                        .clickable(onClick = onDismiss)
+                        .padding(horizontal = 2.dp, vertical = 4.dp),
+                )
+            }
+            BasicTextField(
+                state = state,
+                textStyle = MaterialTheme.typography.bodySmall.copy(
+                    fontSize = 13.sp,
+                    lineHeight = 23.sp,
+                    color = WxColors.t1,
+                ),
+                cursorBrush = SolidColor(WxColors.t2),
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .padding(start = 18.dp, end = 18.dp, top = 4.dp, bottom = 16.dp),
+            )
+            if (showVars) {
+                FlowRow(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 18.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    DefaultPlaceholderProvider.placeholders.forEach { (k, _) ->
+                        PromptVarTag("{{$k}}") {
+                            state.insertAtCursor("{{$k}}")
+                        }
+                    }
+                }
+            }
+            HorizontalDivider(thickness = 0.5.dp, color = WxColors.divider)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(44.dp)
+                    .padding(horizontal = 18.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                val barStyle = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp)
+                Text(
+                    text = "变量",
+                    style = barStyle,
+                    color = if (showVars) WxColors.t1 else WxColors.t3,
+                    modifier = Modifier.clickable { showVars = !showVars },
+                )
+                Text(text = " · ", style = barStyle, color = WxColors.t3)
+                Text(
+                    text = "撤销",
+                    style = barStyle,
+                    color = if (state.undoState.canUndo) WxColors.t2 else WxColors.t3,
+                    modifier = Modifier.clickable { state.undoState.undo() },
+                )
+                Text(text = " · ", style = barStyle, color = WxColors.t3)
+                Text(
+                    text = "重做",
+                    style = barStyle,
+                    color = if (state.undoState.canRedo) WxColors.t2 else WxColors.t3,
+                    modifier = Modifier.clickable { state.undoState.redo() },
+                )
+                Spacer(Modifier.weight(1f))
+                Text(text = "${state.text.length} 字", style = barStyle, color = WxColors.t3)
             }
         }
     }

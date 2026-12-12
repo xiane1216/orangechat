@@ -9,6 +9,7 @@ package me.rerere.rikkahub.ui.pages.main
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,6 +27,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
@@ -48,18 +50,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import me.rerere.hugeicons.HugeIcons
-import me.rerere.hugeicons.stroke.ArrowRight01
-import me.rerere.hugeicons.stroke.Brain01
-import me.rerere.hugeicons.stroke.BubbleChat
-import me.rerere.hugeicons.stroke.Call02
-import me.rerere.hugeicons.stroke.Edit01
-import me.rerere.hugeicons.stroke.IdentityCard
-import me.rerere.hugeicons.stroke.PencilEdit01
-import me.rerere.hugeicons.stroke.QuillWrite01
-import me.rerere.hugeicons.stroke.Setting07
-import me.rerere.hugeicons.stroke.Star
-import me.rerere.hugeicons.stroke.UserBlock01
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.Screen
 import me.rerere.rikkahub.service.VoiceCallService
@@ -89,27 +79,24 @@ fun ContactProfilePage(id: String) {
             .background(WxColors.pageBackground)
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .statusBarsPadding()
-                    .padding(horizontal = 8.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                CompositionLocalProvider(LocalContentColor provides WxColors.t1) { BackButton() }
-                Spacer(Modifier.weight(1f))
-                if (assistant != null) {
-                    IconButton(onClick = {
-                        vm.updateAssistant(assistant.id) { it.copy(contactStarred = !it.contactStarred) }
-                    }) {
-                        Icon(
-                            imageVector = HugeIcons.Star,
-                            contentDescription = "星标",
+            WxSubTopBar(
+                title = "",
+                actions = {
+                    if (assistant != null) {
+                        LcIcon(
+                            id = R.drawable.ic_lc_star,
                             tint = if (assistant.contactStarred) SoftTint.Gold else WxColors.t2,
+                            size = 20.dp,
+                            contentDescription = "星标",
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .clickable {
+                                    vm.updateAssistant(assistant.id) { it.copy(contactStarred = !it.contactStarred) }
+                                },
                         )
                     }
-                }
-            }
+                },
+            )
 
             if (assistant == null) {
                 Text(
@@ -122,194 +109,117 @@ fun ContactProfilePage(id: String) {
             }
 
             val displayName = assistant.contactDisplayName()
+            val aid = assistant.id.toString()
             LazyColumn(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f),
-                contentPadding = PaddingValues(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 24.dp),
+                contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 6.dp, bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
+                // 演示稿 v11 .pcard：头像 + 名字 + 昵称一行，下面两颗胶囊按钮「发消息」「语音通话」
                 item("header") {
-                    Row(
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.Top,
+                            .wxCard(WxColors.card, WxColors.cardBorder, corner = 16.dp)
+                            .padding(16.dp),
                     ) {
-                        SquareAvatar(
-                            avatar = assistant.avatar,
-                            name = displayName,
-                            size = 56.dp,
-                            corner = 10.dp,
-                        )
-                        Spacer(Modifier.width(16.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            SquareAvatar(
+                                avatar = assistant.avatar,
+                                name = displayName,
+                                size = 56.dp,
+                                corner = 10.dp,
+                            )
+                            Spacer(Modifier.width(14.dp))
+                            Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = displayName,
                                     style = WxType.profileName,
                                     color = WxColors.t1,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f, fill = false),
                                 )
-                                IconButton(
-                                    onClick = { editingRemark = assistant.contactRemark.ifBlank { displayName } },
-                                    modifier = Modifier.size(32.dp),
-                                ) {
-                                    Icon(
-                                        imageVector = HugeIcons.PencilEdit01,
-                                        contentDescription = "编辑备注名",
-                                        tint = WxColors.t2,
-                                        modifier = Modifier.size(16.dp),
-                                    )
+                                Spacer(Modifier.height(5.dp))
+                                ProfileLine(label = "昵称", value = assistant.contactNickname.ifBlank { assistant.name })
+                                // Rely ID / 地区：他用 set_my_profile 设置过才显示（演示稿只留昵称一行）
+                                if (assistant.contactRelyId.isNotBlank()) {
+                                    ProfileLine(label = "Rely ID", value = assistant.contactRelyId)
+                                }
+                                if (assistant.contactRegion.isNotBlank()) {
+                                    ProfileLine(label = "地区", value = assistant.contactRegion)
                                 }
                             }
-                            Spacer(Modifier.height(4.dp))
-                            ProfileLine(label = "昵称", value = assistant.contactNickname)
-                            ProfileLine(label = "Rely ID", value = assistant.contactRelyId)
-                            ProfileLine(label = "地区", value = assistant.contactRegion)
                         }
-                    }
-                }
-
-                item("remark") {
-                    WxCardGroup(
-                        modifier = Modifier.padding(horizontal = 6.dp),
-                        title = { Text("备注") },
-                    ) {
-                        item(
-                            onClick = { editingRemark = assistant.contactRemark.ifBlank { displayName } },
-                            leadingContent = { TintedIcon(HugeIcons.Edit01, SoftTint.Pink) },
-                            trailingContent = {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(
-                                        text = displayName,
-                                        style = WxType.trailing,
-                                        color = WxColors.t2,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.widthIn(max = 140.dp),
-                                    )
-                                    Spacer(Modifier.width(4.dp))
-                                    WxChevron()
-                                }
-                            },
-                            headlineContent = { Text("备注名") },
-                        )
-                    }
-                }
-
-                item("info") {
-                    val aid = assistant.id.toString()
-                    WxCardGroup(
-                        modifier = Modifier.padding(horizontal = 6.dp),
-                        title = { Text("资料") },
-                    ) {
-                        item(
-                            onClick = { navController.navigate(Screen.AssistantBasic(aid)) },
-                            leadingContent = { TintedIcon(HugeIcons.IdentityCard, SoftTint.Purple) },
-                            trailingContent = { ArrowIcon() },
-                            headlineContent = { Text("人设") },
-                        )
-                        item(
-                            onClick = { navController.navigate(Screen.AssistantMemory(aid)) },
-                            leadingContent = { TintedIcon(HugeIcons.Brain01, SoftTint.Blue) },
-                            trailingContent = { ArrowIcon() },
-                            headlineContent = { Text("记忆") },
-                        )
-                        item(
-                            onClick = { navController.navigate(Screen.AssistantPrompt(aid)) },
-                            leadingContent = { TintedIcon(HugeIcons.QuillWrite01, SoftTint.Gold) },
-                            trailingContent = { ArrowIcon() },
-                            headlineContent = { Text("提示词") },
-                        )
-                        item(
-                            onClick = { navController.navigate(Screen.AssistantDetail(aid)) },
-                            leadingContent = { TintedIcon(HugeIcons.Setting07, SoftTint.Grey) },
-                            trailingContent = { ArrowIcon() },
-                            headlineContent = { Text("更多设置") },
-                        )
-                    }
-                }
-
-                item("block") {
-                    WxCardGroup(
-                        modifier = Modifier.padding(horizontal = 6.dp),
-                    ) {
-                        item(
-                            onClick = { vm.setContactBlocked(assistant.id, !assistant.contactBlocked) },
-                            leadingContent = { TintedIcon(HugeIcons.UserBlock01, SoftTint.Coral) },
-                            trailingContent = {
-                                Switch(
-                                    checked = assistant.contactBlocked,
-                                    onCheckedChange = { vm.setContactBlocked(assistant.id, it) },
-                                )
-                            },
-                            supportingContent = { Text("他还能发，但消息会被拒收") },
-                            headlineContent = { Text("加入黑名单") },
-                        )
-                    }
-                }
-
-                item("send") {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 6.dp, vertical = 8.dp)
-                            .wxCard(WxColors.card, WxColors.cardBorder)
-                            .clickable {
+                        Spacer(Modifier.height(14.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            ProfilePill(
+                                icon = R.drawable.ic_lc_message_circle,
+                                text = "发消息",
+                                modifier = Modifier.weight(1f),
+                            ) {
                                 vm.openChatWithAssistant(assistant.id) { chatId ->
                                     navigateToChatPage(navController, chatId)
                                 }
                             }
-                            .padding(vertical = 12.dp),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(
-                            imageVector = HugeIcons.BubbleChat,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(20.dp),
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            text = "发消息",
-                            style = MaterialTheme.typography.titleSmall.copy(fontSize = 14.5.sp),
-                            color = MaterialTheme.colorScheme.primary,
-                        )
-                    }
-                }
-
-                item("voice_call") {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 6.dp)
-                            .wxCard(WxColors.card, WxColors.cardBorder)
-                            .clickable {
+                            ProfilePill(
+                                icon = R.drawable.ic_lc_phone,
+                                text = "语音通话",
+                                modifier = Modifier.weight(1f),
+                            ) {
                                 vm.openVoiceCallWithAssistant(assistant.id) { chatId ->
                                     // 同一时刻只允许一路通话: 已有通话时回到那一路
                                     val activeId = VoiceCallService.activeConversationId.value
                                     navController.navigate(Screen.VoiceCall(activeId ?: chatId.toString()))
                                 }
                             }
-                            .padding(vertical = 12.dp),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(
-                            imageVector = HugeIcons.Call02,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(20.dp),
+                        }
+                    }
+                }
+
+                item("info") {
+                    WxCardGroup {
+                        item(
+                            onClick = { editingRemark = assistant.contactRemark.ifBlank { displayName } },
+                            leadingContent = { RowIcon(R.drawable.ic_lc_user_round_pen) },
+                            trailingContent = { WxValueChevron(displayName) },
+                            headlineContent = { Text("备注名") },
                         )
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            text = "语音通话",
-                            style = MaterialTheme.typography.titleSmall.copy(fontSize = 14.5.sp),
-                            color = MaterialTheme.colorScheme.primary,
+                        item(
+                            onClick = { navController.navigate(Screen.AssistantBasic(aid)) },
+                            leadingContent = { RowIcon(R.drawable.ic_lc_id_card) },
+                            headlineContent = { Text("人设") },
+                        )
+                        item(
+                            onClick = { navController.navigate(Screen.AssistantPrompt(aid)) },
+                            leadingContent = { RowIcon(R.drawable.ic_lc_scroll_text) },
+                            headlineContent = { Text("提示词") },
+                        )
+                        item(
+                            onClick = { navController.navigate(Screen.AssistantMemory(aid)) },
+                            leadingContent = { RowIcon(R.drawable.ic_lc_brain) },
+                            headlineContent = { Text("记忆") },
+                        )
+                        item(
+                            onClick = { navController.navigate(Screen.AssistantDetail(aid)) },
+                            leadingContent = { RowIcon(R.drawable.ic_lc_settings_2) },
+                            headlineContent = { Text("更多设置") },
+                        )
+                    }
+                }
+
+                item("block") {
+                    WxCardGroup {
+                        item(
+                            leadingContent = { RowIcon(R.drawable.ic_lc_ban) },
+                            trailingContent = {
+                                WxSwitch(
+                                    checked = assistant.contactBlocked,
+                                    onCheckedChange = { vm.setContactBlocked(assistant.id, it) },
+                                )
+                            },
+                            headlineContent = { Text("加入黑名单") },
                         )
                     }
                 }
@@ -360,15 +270,39 @@ fun ContactProfilePage(id: String) {
 private fun ProfileLine(label: String, value: String) {
     Text(
         text = "$label：${value.ifBlank { "未设置" }}",
-        style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp),
+        style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp, lineHeight = 20.sp),
         color = WxColors.t2,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
-        modifier = Modifier.padding(top = 3.dp),
     )
 }
 
+/** 资料卡里的胶囊按钮（演示稿 .pill）：高 40，圆角 20，细描边，17dp 图标 + 14sp 文字 */
 @Composable
-private fun ArrowIcon() {
-    WxChevron()
+private fun ProfilePill(
+    icon: Int,
+    text: String,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    val shape = RoundedCornerShape(20.dp)
+    Row(
+        modifier = modifier
+            .height(40.dp)
+            .clip(shape)
+            .background(WxColors.t1.copy(alpha = 0.03f))
+            .border(1.dp, WxColors.cardBorder, shape)
+            .clickable(onClick = onClick),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        LcIcon(id = icon, tint = WxColors.t2, size = 17.dp)
+        Spacer(Modifier.width(6.dp))
+        Text(
+            text = text,
+            style = WxType.rowTitle.copy(fontSize = 14.sp),
+            color = WxColors.t1,
+            maxLines = 1,
+        )
+    }
 }

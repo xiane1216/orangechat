@@ -469,6 +469,14 @@ class RouteActivity : ComponentActivity() {
                                 NewFriendsPage()
                             }
 
+                            entry<Screen.CompanionHub> {
+                                me.rerere.rikkahub.ui.pages.main.CompanionPage()
+                            }
+
+                            entry<Screen.MeSettings> {
+                                me.rerere.rikkahub.ui.pages.main.MeSettingsPage()
+                            }
+
                             entry<Screen.Chat>(
                                 metadata = NavDisplay.transitionSpec { fadeIn() togetherWith fadeOut() }
                                         + NavDisplay.popTransitionSpec { fadeIn() togetherWith fadeOut() }
@@ -947,6 +955,12 @@ sealed interface Screen : NavKey {
 
     @Serializable
     data object NewFriends : Screen
+
+    @Serializable
+    data object CompanionHub : Screen
+
+    @Serializable
+    data object MeSettings : Screen
 
     @Serializable
     data class Chat(

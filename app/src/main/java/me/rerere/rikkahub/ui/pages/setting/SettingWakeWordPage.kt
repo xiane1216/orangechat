@@ -6,6 +6,9 @@
 
 package me.rerere.rikkahub.ui.pages.setting
 
+import me.rerere.rikkahub.ui.pages.main.WxColors
+import me.rerere.rikkahub.ui.pages.main.WxSubTopBar
+
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -77,13 +80,8 @@ fun SettingWakeWordPage(vm: SettingVM = koinInject()) {
 
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-        topBar = {
-            LargeFlexibleTopAppBar(
-                title = { Text("语音唤醒") },
-                navigationIcon = { BackButton() },
-                scrollBehavior = scrollBehavior,
-            )
-        }
+        topBar = { WxSubTopBar(title = "语音唤醒") },
+        containerColor = WxColors.pageBackground
     ) { padding ->
         LazyColumn(
             modifier = Modifier

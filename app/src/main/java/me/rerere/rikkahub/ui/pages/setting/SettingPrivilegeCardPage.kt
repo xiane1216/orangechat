@@ -6,6 +6,14 @@
 
 package me.rerere.rikkahub.ui.pages.setting
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import me.rerere.rikkahub.ui.pages.main.WxColors
+import me.rerere.rikkahub.ui.pages.main.WxSubTopBar
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -70,24 +78,6 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-// 低饱和点缀色：爸爸=雾蓝紫，宝宝=灰粉
-private val DaddyTint = Color(0xFF6A74AD)
-private val BabyTint = Color(0xFFC2859A)
-
-private fun cardIcon(id: String): ImageVector = when (id) {
-    "calm" -> Lucide.Wind
-    "makeup" -> Lucide.Heart
-    "kiss" -> Lucide.Smile
-    "sleep" -> Lucide.Moon
-    "apologize" -> Lucide.PenLine
-    "invincible" -> Lucide.Shield
-    "latenight" -> Lucide.Star
-    "game" -> Lucide.Gamepad2
-    "friends" -> Lucide.Users
-    "obey" -> Lucide.Award
-    else -> Lucide.Heart
-}
-
 private val LogTimeFormat = SimpleDateFormat("MM月dd日 HH:mm", Locale.getDefault())
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -119,29 +109,48 @@ fun SettingPrivilegeCardPage(vm: SettingVM = koinInject()) {
         )
     }
 
-    Scaffold(
-        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-        topBar = {
-            LargeFlexibleTopAppBar(
-                title = { Text("小乖特权卡") },
-                navigationIcon = { BackButton() },
-                scrollBehavior = scrollBehavior,
-            )
-        }
-    ) { padding ->
+    val palette = guardPalette()
+    val daddyTotal = PrivilegeCards.DADDY.sumOf { setting.countOf(it.side, it.id) }
+    val babyTotal = PrivilegeCards.BABY.sumOf { setting.countOf(it.side, it.id) }
+
+    // 演示稿 v13 t-pc：状态卡显示两边剩余张数；十种卡分两张卡片，每行卡名 + 一行小字规则 + − N + 步进，
+    // 用完显示「没了」；使用记录带来源小标签
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(WxColors.pageBackground)
+    ) {
+        WxSubTopBar(title = "小乖特权卡")
         LazyColumn(
             modifier = Modifier
-                .fillMaxSize()
-                .padding(padding),
+                .fillMaxWidth()
+                .weight(1f),
+            contentPadding = PaddingValues(bottom = 40.dp),
         ) {
-            // 启用开关
             item {
-                CardGroup {
-                    item(
-                        headlineContent = { Text("启用小乖特权卡") },
-                        supportingContent = { Text("开启后，AI 在聊天中可以查看、使用、发放特权卡（自动记账，手动调整也会记录）") },
-                        trailingContent = {
-                            Switch(
+                Spacer(Modifier.height(6.dp))
+                GuardHeroCard(
+                    cap = "小乖特权卡",
+                    title = {
+                        Row(
+                            modifier = Modifier.padding(top = 2.dp),
+                            horizontalArrangement = Arrangement.spacedBy(24.dp),
+                        ) {
+                            HeroNumber(daddyTotal, "${title}的卡")
+                            HeroNumber(babyTotal, "宝宝的卡")
+                        }
+                    },
+                )
+            }
+
+            item { GuardGroupLabel("总开关") }
+            item {
+                GuardCard {
+                    GuardRow(
+                        title = "启用小乖特权卡",
+                        subtitle = "聊天里可以用卡、发卡，自动记账",
+                        trailing = {
+                            GuardSwitch(
                                 checked = setting.enabled,
                                 onCheckedChange = { enabled ->
                                     vm.updateSettings(
@@ -155,129 +164,117 @@ fun SettingPrivilegeCardPage(vm: SettingVM = koinInject()) {
             }
 
             if (setting.enabled) {
-                // 玩法说明
                 item {
-                    CardGroup {
-                        item(
-                            headlineContent = { Text("怎么玩") },
-                            supportingContent = {
-                                Text(
-                                    "${title}的卡由你发给他，他在关键时刻使用（消气、和好、亲亲抱抱、哄睡、认错）；" +
-                                        "宝宝的卡由他发给你，你用他必须认（无敌、熬夜、玩游戏、陪朋友、${title}听话）。" +
-                                        "在聊天里说「我要用熬夜卡」或「给你发一张和好卡」，他会自动用工具记账。下面的加减号用于你手动补卡或扣卡。"
-                                )
-                            }
-                        )
+                    Box(modifier = Modifier.padding(start = 14.dp, end = 14.dp, top = 12.dp)) {
+                        GuardFold(title = "怎么玩") {
+                            Text(
+                                "${title}的卡由你发给他，他在关键时刻使用（消气、和好、亲亲抱抱、哄睡、认错）；\n" +
+                                    "宝宝的卡由他发给你，你用他必须认（无敌、熬夜、玩游戏、陪朋友、${title}听话）。\n" +
+                                    "在聊天里说「我要用熬夜卡」或「给你发一张和好卡」，他会自动用工具记账。下面的加减号用于你手动补卡或扣卡。",
+                                fontSize = 12.sp,
+                                lineHeight = 19.sp,
+                                color = WxColors.t2,
+                            )
+                        }
                     }
                 }
 
-                // TA的卡
+                item { GuardGroupLabel("${title}的卡 · 我发给他的") }
                 item {
-                    SectionHeader(title = "${title}的卡", tint = DaddyTint, icon = Lucide.Crown, subtitle = "我发给他的 · 由${title}使用")
-                }
-                item {
-                    CardGroup {
-                        PrivilegeCards.DADDY.forEach { card ->
+                    GuardCard {
+                        PrivilegeCards.DADDY.forEachIndexed { index, card ->
                             val displayCard = PrivilegeCards.withTitle(card, title)
-                            item(
-                                leadingContent = { CardIcon(card.id, DaddyTint) },
-                                headlineContent = {
-                                    CardHeadline(name = displayCard.name, count = setting.countOf(card.side, card.id), DaddyTint)
-                                },
-                                supportingContent = { Text(displayCard.desc) },
-                                trailingContent = {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        IconButton(onClick = { adjust(card.side, card, -1) }) {
-                                            Icon(Lucide.Minus, contentDescription = "减少一张${displayCard.name}")
-                                        }
-                                        IconButton(onClick = { adjust(card.side, card, 1) }) {
-                                            Icon(Lucide.Plus, contentDescription = "增加一张${displayCard.name}")
-                                        }
-                                    }
+                            if (index > 0) GuardRowDivider()
+                            GuardRow(
+                                title = displayCard.name,
+                                subtitle = displayCard.desc,
+                                trailing = {
+                                    GuardStepper(
+                                        value = setting.countOf(card.side, card.id),
+                                        onMinus = { adjust(card.side, card, -1) },
+                                        onPlus = { adjust(card.side, card, 1) },
+                                        showEmpty = true,
+                                    )
                                 }
                             )
                         }
                     }
                 }
 
-                // 宝宝的卡
+                item { GuardGroupLabel("宝宝的卡 · 他发给我的") }
                 item {
-                    SectionHeader(title = "宝宝的卡", tint = BabyTint, icon = Lucide.Heart, subtitle = "他发给我的 · 由宝宝使用")
-                }
-                item {
-                    CardGroup {
-                        PrivilegeCards.BABY.forEach { card ->
+                    GuardCard {
+                        PrivilegeCards.BABY.forEachIndexed { index, card ->
                             val displayCard = PrivilegeCards.withTitle(card, title)
-                            item(
-                                leadingContent = { CardIcon(card.id, BabyTint) },
-                                headlineContent = {
-                                    CardHeadline(name = displayCard.name, count = setting.countOf(card.side, card.id), BabyTint)
-                                },
-                                supportingContent = { Text(displayCard.desc) },
-                                trailingContent = {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        IconButton(onClick = { adjust(card.side, card, -1) }) {
-                                            Icon(Lucide.Minus, contentDescription = "减少一张${displayCard.name}")
-                                        }
-                                        IconButton(onClick = { adjust(card.side, card, 1) }) {
-                                            Icon(Lucide.Plus, contentDescription = "增加一张${displayCard.name}")
-                                        }
-                                    }
+                            if (index > 0) GuardRowDivider()
+                            GuardRow(
+                                title = displayCard.name,
+                                subtitle = displayCard.desc,
+                                trailing = {
+                                    GuardStepper(
+                                        value = setting.countOf(card.side, card.id),
+                                        onMinus = { adjust(card.side, card, -1) },
+                                        onPlus = { adjust(card.side, card, 1) },
+                                        showEmpty = true,
+                                    )
                                 }
                             )
                         }
                     }
                 }
 
-                // 使用记录
+                item { GuardGroupLabel("使用记录") }
                 item {
-                    CardGroup(
-                        title = {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Lucide.History, contentDescription = null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Spacer(Modifier.width(6.dp))
-                                Text("使用记录", fontWeight = FontWeight.Bold)
-                            }
-                        }
-                    ) {
+                    GuardCard {
                         if (setting.logs.isEmpty()) {
-                            item(
-                                headlineContent = { Text("还没有记录") },
-                                supportingContent = { Text("AI 或你第一次动卡之后，会记在这里") },
+                            GuardRow(
+                                title = "还没有记录",
+                                subtitle = "AI 或你第一次动卡之后，会记在这里",
                             )
                         } else {
-                            setting.logs.take(20).forEach { log ->
-                                item(
-                                    leadingContent = { CardIcon(log.cardId, if (log.side == PrivilegeCards.SIDE_DADDY) DaddyTint else BabyTint, small = true) },
-                                    headlineContent = { LogHeadline(log) },
-                                    supportingContent = {
-                                        Text(
-                                            buildString {
-                                                append(if (log.by == "ai") "聊天中" else "手动调整")
-                                                if (log.note.isNotBlank()) append(" · ${log.note}")
-                                                append(" · ${LogTimeFormat.format(Date(log.at))}")
-                                            }
-                                        )
+                            setting.logs.take(20).forEachIndexed { index, log ->
+                                if (index > 0) GuardRowDivider()
+                                GuardRow(
+                                    title = when {
+                                        log.delta < 0 -> "使用了「${log.cardName}」"
+                                        log.delta == 1 -> "增加一张「${log.cardName}」"
+                                        else -> "「${log.cardName}」+${log.delta}"
+                                    },
+                                    subtitle = buildString {
+                                        append(LogTimeFormat.format(Date(log.at)))
+                                        if (log.note.isNotBlank()) append(" · ${log.note}")
+                                    },
+                                    trailing = {
+                                        if (log.by == "ai") {
+                                            GuardTag("聊天中")
+                                        } else {
+                                            GuardTag("手动调整", GuardTagStyle.Blue)
+                                        }
                                     }
                                 )
                             }
                         }
-                        item(
-                            onClick = { showResetDialog = true },
-                            leadingContent = {
-                                Box(
-                                    modifier = Modifier
-                                        .size(32.dp)
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .background(MaterialTheme.colorScheme.errorContainer),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(Lucide.RotateCcw, contentDescription = null, modifier = Modifier.size(17.dp), tint = MaterialTheme.colorScheme.onErrorContainer)
-                                }
-                            },
-                            headlineContent = { Text("重置所有卡牌") },
-                            supportingContent = { Text("全部恢复为默认 3 张，并清空使用记录") },
-                        )
+                    }
+                }
+
+                item { Spacer(Modifier.height(12.dp)) }
+                item {
+                    GuardCard {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { showResetDialog = true }
+                                .padding(horizontal = 16.dp, vertical = 14.dp)
+                        ) {
+                            Text("重置所有卡牌", fontSize = 15.sp, color = Color(0xFFD07A72))
+                            Spacer(Modifier.height(3.dp))
+                            Text(
+                                "全部恢复为默认 3 张，并清空使用记录",
+                                fontSize = 12.sp,
+                                lineHeight = 17.sp,
+                                color = WxColors.t2,
+                            )
+                        }
                     }
                 }
             }
@@ -304,71 +301,17 @@ fun SettingPrivilegeCardPage(vm: SettingVM = koinInject()) {
     }
 }
 
+/** 状态卡里的大数字（演示稿 .hnum）：20sp 数字 + 12sp 次文字说明 */
 @Composable
-private fun SectionHeader(title: String, subtitle: String, tint: Color, icon: ImageVector) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp)
-    ) {
-        Icon(icon, contentDescription = null, modifier = Modifier.size(17.dp), tint = tint)
-        Spacer(Modifier.width(7.dp))
-        Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = tint)
-        Spacer(Modifier.width(8.dp))
-        Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-}
-
-@Composable
-private fun CardIcon(cardId: String, tint: Color, small: Boolean = false) {
-    val size = if (small) 32.dp else 40.dp
-    val iconSize = if (small) 16.dp else 20.dp
-    Box(
-        modifier = Modifier
-            .size(size)
-            .clip(RoundedCornerShape(if (small) 10.dp else 12.dp))
-            .background(tint.copy(alpha = 0.10f)),
-        contentAlignment = Alignment.Center
-    ) {
-        Icon(cardIcon(cardId), contentDescription = null, modifier = Modifier.size(iconSize), tint = tint)
-    }
-}
-
-@Composable
-private fun CardHeadline(name: String, count: Int, tint: Color) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(name, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.width(8.dp))
-        Surface(
-            shape = RoundedCornerShape(999.dp),
-            color = if (count > 0) tint.copy(alpha = 0.12f) else MaterialTheme.colorScheme.surfaceContainerHighest,
-        ) {
-            Text(
-                text = if (count > 0) "× $count" else "没了",
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold,
-                color = if (count > 0) tint else MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 9.dp, vertical = 2.dp)
-            )
-        }
-    }
-}
-
-@Composable
-private fun LogHeadline(log: PrivilegeCardLog) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
+private fun HeroNumber(value: Int, label: String) {
+    Column {
         Text(
-            text = when {
-                log.delta < 0 -> "使用了「${log.cardName}」"
-                else -> "「${log.cardName}」+${log.delta}"
-            },
-            fontWeight = FontWeight.Medium
+            text = value.toString(),
+            fontSize = 20.sp,
+            fontWeight = FontWeight.Medium,
+            color = WxColors.t1,
         )
-        Spacer(Modifier.width(8.dp))
-        Text(
-            text = "${log.delta}",
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Bold,
-            color = if (log.delta < 0) BabyTint else DaddyTint
-        )
+        Spacer(Modifier.height(2.dp))
+        Text(text = label, fontSize = 12.sp, color = WxColors.t2)
     }
 }
