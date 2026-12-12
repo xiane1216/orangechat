@@ -30,7 +30,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import me.rerere.rikkahub.BuildConfig
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.Screen
 import me.rerere.rikkahub.data.model.PrivilegeCards
@@ -54,11 +53,15 @@ fun CompanionPage() {
     val settings by vm.settings.collectAsStateWithLifecycle()
     val palette = guardPalette()
 
+    val sProactive = stringResource(R.string.rely_proactive_message)
+    val sHeartbeat = stringResource(R.string.rely_heartbeat)
+    val sPrivilege = stringResource(R.string.rely_privilege_card)
+    val sWakeWord = stringResource(R.string.rely_wake_word)
     val enabledNames = buildList {
-        if (settings.proactiveMessageSetting.enabled) add("主动消息")
-        if (settings.heartbeatSetting.enabled) add("心跳机制")
-        if (settings.privilegeCardSetting.enabled) add("小乖特权卡")
-        if (settings.wakeWordSetting.enabled) add("语音唤醒")
+        if (settings.proactiveMessageSetting.enabled) add(sProactive)
+        if (settings.heartbeatSetting.enabled) add(sHeartbeat)
+        if (settings.privilegeCardSetting.enabled) add(sPrivilege)
+        if (settings.wakeWordSetting.enabled) add(sWakeWord)
     }
     val partnerTitle = PrivilegeCards.resolveTitle(settings.displaySetting.partnerTitle)
     val cardSetting = settings.privilegeCardSetting
@@ -70,7 +73,7 @@ fun CompanionPage() {
             .fillMaxSize()
             .background(WxColors.pageBackground)
     ) {
-        WxSubTopBar(title = "陪伴")
+        WxSubTopBar(title = stringResource(R.string.rely_companion))
         LazyColumn(
             modifier = Modifier
                 .fillMaxWidth()
@@ -80,7 +83,7 @@ fun CompanionPage() {
             item("hero") {
                 Spacer(Modifier.height(6.dp))
                 GuardHeroCard(
-                    cap = "陪伴",
+                    cap = stringResource(R.string.rely_companion),
                     title = {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             if (enabledNames.isNotEmpty()) {
@@ -88,7 +91,7 @@ fun CompanionPage() {
                                 Spacer(Modifier.width(4.dp))
                             }
                             Text(
-                                text = if (enabledNames.isEmpty()) "还没有开启" else "${enabledNames.size} 项开启",
+                                text = if (enabledNames.isEmpty()) stringResource(R.string.rely_companion_none_on) else stringResource(R.string.rely_companion_on_count, enabledNames.size),
                                 fontSize = 20.sp,
                                 fontWeight = FontWeight.Medium,
                                 color = WxColors.t1,
@@ -97,7 +100,7 @@ fun CompanionPage() {
                     },
                     subtitle = {
                         Text(
-                            text = if (enabledNames.isEmpty()) "打开下面任意一项，他就会更主动地陪你" else enabledNames.joinToString(" · "),
+                            text = if (enabledNames.isEmpty()) stringResource(R.string.rely_companion_hint) else enabledNames.joinToString(" · "),
                             fontSize = 12.sp,
                             lineHeight = 18.sp,
                             color = WxColors.t2,
@@ -106,56 +109,56 @@ fun CompanionPage() {
                 )
             }
 
-            item("g_msg") { GuardGroupLabel("消息") }
+            item("g_msg") { GuardGroupLabel(stringResource(R.string.rely_group_message)) }
             item("c_msg") {
                 GuardCard {
-                    CompanionLink(R.drawable.ic_lc_message_circle_heart, "主动消息", "按间隔主动找你说话") {
+                    CompanionLink(R.drawable.ic_lc_message_circle_heart, sProactive, stringResource(R.string.rely_proactive_desc)) {
                         navController.navigate(Screen.SettingProactiveMessage)
                     }
                     CompanionDivider()
-                    CompanionLink(R.drawable.ic_lc_heart_pulse, "心跳机制", "你久不回消息时关心你") {
+                    CompanionLink(R.drawable.ic_lc_heart_pulse, sHeartbeat, stringResource(R.string.rely_heartbeat_desc)) {
                         navController.navigate(Screen.SettingHeartbeat)
                     }
                 }
             }
 
-            item("g_fun") { GuardGroupLabel("互动") }
+            item("g_fun") { GuardGroupLabel(stringResource(R.string.rely_group_interact)) }
             item("c_fun") {
                 GuardCard {
                     CompanionLink(
                         R.drawable.ic_lc_ticket,
-                        "小乖特权卡",
-                        "$partnerTitle $daddyCount 张 · 宝宝 $babyCount 张",
+                        sPrivilege,
+                        stringResource(R.string.rely_privilege_count, partnerTitle, daddyCount, babyCount),
                     ) {
                         navController.navigate(Screen.SettingPrivilegeCard)
                     }
                     CompanionDivider()
-                    CompanionLink(R.drawable.ic_lc_sticker, "表情包库", null) {
+                    CompanionLink(R.drawable.ic_lc_sticker, stringResource(R.string.rely_sticker_library), null) {
                         navController.navigate(Screen.SettingStickerLibrary)
                     }
                     CompanionDivider()
-                    CompanionLink(R.drawable.ic_lc_cake, "纪念日与生日", null) {
+                    CompanionLink(R.drawable.ic_lc_cake, stringResource(R.string.rely_anniversary), null) {
                         navController.navigate(Screen.SettingAnniversary)
                     }
                     CompanionDivider()
-                    CompanionLink(R.drawable.ic_lc_droplet, "经期", null) {
+                    CompanionLink(R.drawable.ic_lc_droplet, stringResource(R.string.rely_period), null) {
                         navController.navigate(Screen.SettingPeriod)
                     }
                 }
             }
 
-            item("g_guard") { GuardGroupLabel("守护") }
+            item("g_guard") { GuardGroupLabel(stringResource(R.string.rely_group_guard)) }
             item("c_guard") {
                 GuardCard {
-                    CompanionLink(R.drawable.ic_lc_mic, "语音唤醒", null) {
+                    CompanionLink(R.drawable.ic_lc_mic, sWakeWord, null) {
                         navController.navigate(Screen.SettingWakeWord)
                     }
                     CompanionDivider()
-                    CompanionLink(R.drawable.ic_lc_eye, "监测模式", null) {
+                    CompanionLink(R.drawable.ic_lc_eye, stringResource(R.string.rely_watch_mode), null) {
                         navController.navigate(Screen.SettingWatchMode)
                     }
                     CompanionDivider()
-                    CompanionLink(R.drawable.ic_lc_lock_keyhole, "应用锁", null) {
+                    CompanionLink(R.drawable.ic_lc_lock_keyhole, stringResource(R.string.rely_app_lock), null) {
                         navController.navigate(Screen.SettingAppLockSchedule)
                     }
                 }
@@ -196,7 +199,7 @@ fun MeSettingsPage() {
             .fillMaxSize()
             .background(WxColors.pageBackground)
     ) {
-        WxSubTopBar(title = "设置")
+        WxSubTopBar(title = stringResource(R.string.rely_settings))
         LazyColumn(
             modifier = Modifier
                 .fillMaxWidth()
@@ -205,46 +208,21 @@ fun MeSettingsPage() {
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item("general") {
-                WxCardGroup(title = { Text("通用") }, headerTop = 6.dp) {
-                    item(
-                        onClick = { navController.navigate(Screen.SettingDisplay) },
-                        leadingContent = { RowIcon(R.drawable.ic_lc_monitor_smartphone) },
-                        headlineContent = { Text("显示设置") },
-                    )
-                    item(
-                        onClick = { navController.navigate(Screen.Assistant) },
-                        leadingContent = { RowIcon(R.drawable.ic_lc_bot) },
-                        headlineContent = { Text("助手") },
-                    )
-                    item(
-                        onClick = { navController.navigate(Screen.CompanionHub) },
-                        leadingContent = { RowIcon(R.drawable.ic_lc_heart_handshake) },
-                        headlineContent = { Text("陪伴") },
-                    )
-                }
-            }
-            item("other") {
-                WxCardGroup(title = { Text("其他") }) {
+                WxCardGroup(title = { Text(stringResource(R.string.rely_settings_general_group)) }, headerTop = 6.dp) {
                     item(
                         onClick = { navController.navigate(Screen.SettingDisplayGeneral) },
                         leadingContent = { RowIcon(R.drawable.ic_lc_sliders_horizontal) },
-                        headlineContent = { Text("通用设置") },
+                        headlineContent = { Text(stringResource(R.string.rely_general_settings)) },
                     )
                     item(
                         onClick = { navController.navigate(Screen.SettingDisplayNotification) },
                         leadingContent = { RowIcon(R.drawable.ic_lc_bell_ring) },
-                        headlineContent = { Text("通知与TTS") },
-                    )
-                    item(
-                        onClick = { navController.navigate(Screen.SettingAbout) },
-                        leadingContent = { RowIcon(R.drawable.ic_lc_info) },
-                        trailingContent = { WxValueChevron(BuildConfig.VERSION_NAME) },
-                        headlineContent = { Text("关于") },
+                        headlineContent = { Text(stringResource(R.string.rely_notification_tts)) },
                     )
                 }
             }
             item("gadgets") {
-                WxCardGroup(title = { Text("小工具") }) {
+                WxCardGroup(title = { Text(stringResource(R.string.rely_gadgets)) }) {
                     item(
                         onClick = { navController.navigate(Screen.Translator) },
                         leadingContent = { RowIcon(R.drawable.ic_lc_languages) },
