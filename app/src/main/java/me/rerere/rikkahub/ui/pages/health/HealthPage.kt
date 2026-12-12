@@ -92,7 +92,7 @@ fun HealthPage(vm: HealthVM = koinViewModel()) {
 
     Scaffold(
         contentColor = WxColors.t1,
-        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        modifier = Modifier,
         topBar = {
             WxSubTopBar(title = "健康数据")
         },

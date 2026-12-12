@@ -88,7 +88,7 @@ fun WorkflowsScreen(vm: WorkflowsViewModel = koinViewModel()) {
         topBar = {
             WxSubTopBar(title = "工作流")
         },
-        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        modifier = Modifier,
         containerColor = WxColors.pageBackground,
     ) { innerPadding ->
         if (workflows.isEmpty()) {

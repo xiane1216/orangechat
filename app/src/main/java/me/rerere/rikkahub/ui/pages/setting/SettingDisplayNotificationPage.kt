@@ -66,7 +66,7 @@ fun SettingDisplayNotificationPage(vm: SettingVM = koinViewModel()) {
         topBar = {
             WxSubTopBar(title = "通知与TTS")
         },
-        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        modifier = Modifier,
         containerColor = WxColors.pageBackground
     ) { contentPadding ->
         LazyColumn(

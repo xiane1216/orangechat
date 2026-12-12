@@ -104,7 +104,7 @@ fun SkillsPage() {
                 }
             }
         },
-        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        modifier = Modifier,
         containerColor = WxColors.pageBackground,
     ) { innerPadding ->
         LazyColumn(

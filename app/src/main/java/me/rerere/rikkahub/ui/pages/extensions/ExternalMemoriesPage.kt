@@ -92,7 +92,7 @@ fun ExternalMemoriesPage(vm: ExternalMemoriesVM = koinViewModel()) {
                 Icon(HugeIcons.Add01, contentDescription = null)
             }
         },
-        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        modifier = Modifier,
         containerColor = WxColors.pageBackground,
     ) { innerPadding ->
         LazyColumn(

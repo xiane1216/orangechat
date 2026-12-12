@@ -55,7 +55,7 @@ fun SettingDisplayTransparencyPage(vm: SettingVM = koinViewModel()) {
         topBar = {
             WxSubTopBar(title = "透明度设置")
         },
-        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        modifier = Modifier,
         containerColor = WxColors.pageBackground
     ) { contentPadding ->
         LazyColumn(

@@ -148,7 +148,7 @@ fun SettingSystemToolsPage(vm: SettingVM = koinViewModel()) {
         topBar = {
             WxSubTopBar(title = "系统工具")
         },
-        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        modifier = Modifier,
         containerColor = WxColors.pageBackground
     ) { contentPadding ->
         LazyColumn(

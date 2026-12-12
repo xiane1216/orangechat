@@ -100,7 +100,7 @@ fun SettingSearchPage(vm: SettingVM = koinViewModel()) {
                     }
                 })
         },
-        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        modifier = Modifier,
         containerColor = WxColors.pageBackground
     ) {
         val reorderableState = rememberReorderableLazyListState(lazyListState) { from, to ->

@@ -120,7 +120,7 @@ fun SettingWatchModePage(vm: SettingVM = koinInject()) {
     }
 
     Scaffold(
-        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        modifier = Modifier,
         topBar = { WxSubTopBar(title = "监测模式") },
         containerColor = WxColors.pageBackground
     ) { padding ->

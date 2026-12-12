@@ -75,7 +75,7 @@ fun LogPage() {
                     }
                 })
         },
-        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        modifier = Modifier,
         containerColor = WxColors.pageBackground,
     ) { contentPadding ->
         UnifiedLogList(

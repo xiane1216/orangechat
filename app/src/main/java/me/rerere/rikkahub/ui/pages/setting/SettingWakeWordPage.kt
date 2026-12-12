@@ -79,7 +79,7 @@ fun SettingWakeWordPage(vm: SettingVM = koinInject()) {
     }
 
     Scaffold(
-        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        modifier = Modifier,
         topBar = { WxSubTopBar(title = "语音唤醒") },
         containerColor = WxColors.pageBackground
     ) { padding ->

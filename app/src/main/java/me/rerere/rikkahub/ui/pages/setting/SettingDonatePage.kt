@@ -62,7 +62,7 @@ fun SettingDonatePage() {
         topBar = {
             WxSubTopBar(title = stringResource(R.string.donate_page_title))
         },
-        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        modifier = Modifier,
         containerColor = WxColors.pageBackground,
     ) { paddings ->
         Column(

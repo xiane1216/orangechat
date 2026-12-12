@@ -79,7 +79,7 @@ fun SettingAppLockSchedulePage() {
     }
 
     Scaffold(
-        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        modifier = Modifier,
         topBar = { WxSubTopBar(title = "应用锁") },
         containerColor = WxColors.pageBackground,
     ) { innerPadding ->

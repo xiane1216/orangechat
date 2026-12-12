@@ -54,7 +54,7 @@ fun BackupPage(vm: BackupVM = koinViewModel()) {
         topBar = {
             WxSubTopBar(title = stringResource(R.string.backup_page_title))
         },
-        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        modifier = Modifier,
         containerColor = WxColors.pageBackground
     ) { contentPadding ->
         Column(

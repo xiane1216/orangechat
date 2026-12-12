@@ -59,7 +59,7 @@ fun SettingDisplayCodeInteractionPage(vm: SettingVM = koinViewModel()) {
         topBar = {
             WxSubTopBar(title = "代码与交互")
         },
-        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        modifier = Modifier,
         containerColor = WxColors.pageBackground
     ) { contentPadding ->
         LazyColumn(

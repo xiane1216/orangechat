@@ -161,7 +161,7 @@ fun SettingMcpPage(vm: SettingVM = koinViewModel()) {
                     }
                 })
         },
-        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        modifier = Modifier,
         containerColor = WxColors.pageBackground
     ) { innerPadding ->
         val mcpManager = koinInject<McpManager>()

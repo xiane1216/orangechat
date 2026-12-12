@@ -157,7 +157,7 @@ fun SettingProviderPage(vm: SettingVM = koinViewModel()) {
                     }
                 })
         },
-        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        modifier = Modifier,
         containerColor = WxColors.pageBackground,
     ) { innerPadding ->
         Column(

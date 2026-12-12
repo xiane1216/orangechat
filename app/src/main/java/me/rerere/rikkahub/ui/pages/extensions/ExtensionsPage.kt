@@ -50,7 +50,7 @@ fun ExtensionsPage() {
         topBar = {
             WxSubTopBar(title = stringResource(R.string.extensions_page_title))
         },
-        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        modifier = Modifier,
         containerColor = WxColors.pageBackground
     ) { innerPadding ->
         LazyColumn(

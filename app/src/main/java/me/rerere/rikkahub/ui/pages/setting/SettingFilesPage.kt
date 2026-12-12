@@ -120,7 +120,7 @@ fun SettingFilesPage(
         topBar = {
             WxSubTopBar(title = stringResource(R.string.setting_files_page_title))
         },
-        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        modifier = Modifier,
         containerColor = WxColors.pageBackground
     ) { innerPadding ->
         Column(

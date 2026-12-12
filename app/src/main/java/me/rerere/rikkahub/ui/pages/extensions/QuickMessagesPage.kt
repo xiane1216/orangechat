@@ -80,7 +80,7 @@ fun QuickMessagesPage(vm: QuickMessagesVM = koinViewModel()) {
                 Icon(HugeIcons.Add01, contentDescription = null)
             }
         },
-        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        modifier = Modifier,
         containerColor = WxColors.pageBackground,
     ) { innerPadding ->
         LazyColumn(

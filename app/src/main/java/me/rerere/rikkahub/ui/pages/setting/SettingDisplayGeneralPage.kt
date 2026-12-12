@@ -73,7 +73,7 @@ fun SettingDisplayGeneralPage(vm: SettingVM = koinViewModel()) {
         topBar = {
             WxSubTopBar(title = "通用设置")
         },
-        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        modifier = Modifier,
         containerColor = WxColors.pageBackground
     ) { contentPadding ->
         LazyColumn(

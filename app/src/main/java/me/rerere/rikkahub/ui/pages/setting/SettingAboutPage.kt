@@ -84,7 +84,7 @@ fun SettingAboutPage() {
         topBar = {
             WxSubTopBar(title = stringResource(R.string.about_page_title))
         },
-        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        modifier = Modifier,
         containerColor = WxColors.pageBackground,
     ) { innerPadding ->
         EmojiBurstHost(

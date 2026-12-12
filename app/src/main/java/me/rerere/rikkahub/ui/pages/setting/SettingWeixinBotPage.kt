@@ -117,7 +117,7 @@ fun SettingWeixinBotPage(vm: SettingVM = koinViewModel()) {
         topBar = {
             WxSubTopBar(title = "微信 Bot")
         },
-        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        modifier = Modifier,
         containerColor = WxColors.pageBackground
     ) { contentPadding ->
         LazyColumn(

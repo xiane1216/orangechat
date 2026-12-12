@@ -93,7 +93,7 @@ fun SecurityAuditPage(vm: SecurityAuditVM = koinViewModel()) {
                     }
                 })
         },
-        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        modifier = Modifier,
         containerColor = WxColors.pageBackground
     ) { innerPadding ->
         if (logs.isEmpty()) {
