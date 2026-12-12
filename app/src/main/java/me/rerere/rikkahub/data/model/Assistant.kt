@@ -63,6 +63,7 @@ data class Assistant(
     val contactRelyId: String = "",                     // Rely ID：助手通过 set_my_profile 工具自己设置
     val contactRegion: String = "",                     // 地区：助手通过 set_my_profile 工具自己设置
     val contactStarred: Boolean = false,                // 星标联系人
+    val contactPatSuffix: String = "",                  // 拍一拍后缀：助手通过 set_my_profile 的 pat_suffix 自己设置
     // ---- 黑名单（拉黑）----
     val contactBlocked: Boolean = false,                // 是否被用户拉黑：他仍可发，但消息被拒收
     val contactBlockedAt: Long = 0L,                    // 最近一次拉黑的时间 (epoch ms)，此后他发的消息记为被拒收

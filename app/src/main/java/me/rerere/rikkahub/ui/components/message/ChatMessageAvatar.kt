@@ -22,6 +22,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -232,8 +235,22 @@ fun ChatMessageSideAvatar(
     modifier: Modifier = Modifier,
 ) {
     val settings = LocalSettings.current
+    // 聊天页头像手势：单击进资料页；双击他的头像 = 拍一拍（单击与双击共存，单击会等双击判定结束）
+    val avatarActions = LocalChatAvatarActions.current
+    val gestureModifier = if (avatarActions == null) Modifier else Modifier.pointerInput(isUser, avatarActions) {
+        if (isUser) {
+            detectTapGestures(onTap = { avatarActions.onAvatarClick(true) })
+        } else {
+            detectTapGestures(
+                onTap = { avatarActions.onAvatarClick(false) },
+                onDoubleTap = { avatarActions.onAssistantDoubleTap() },
+            )
+        }
+    }
     Box(
-        modifier = modifier.size(32.dp),
+        modifier = modifier
+            .size(32.dp)
+            .then(gestureModifier),
         contentAlignment = Alignment.Center,
     ) {
         if (isUser) {
@@ -333,3 +350,11 @@ private fun SideAvatarContent(
         }
     }
 }
+
+/** 聊天页头像手势回调：由 ChatPage 提供；其他地方为 null，头像不响应点击 */
+class ChatAvatarActions(
+    val onAvatarClick: (isUser: Boolean) -> Unit,
+    val onAssistantDoubleTap: () -> Unit,
+)
+
+val LocalChatAvatarActions = staticCompositionLocalOf<ChatAvatarActions?> { null }

@@ -314,6 +314,11 @@ class ChatVM(
         }
     }
 
+    /** 拍一拍：双击他的头像 */
+    fun patAssistant() {
+        chatService.patAssistant(conversation.value.assistantId, _conversationId)
+    }
+
     fun updateTitle(title: String) {
         viewModelScope.launch {
             val updatedConversation = conversation.value.copy(title = title)

@@ -36,8 +36,8 @@ fun createSetMyProfileTool(
 ): Tool = Tool(
     name = SET_MY_PROFILE_TOOL_NAME,
     description = buildString {
-        append("设置你自己在宝宝手机「联系人」资料页上显示的资料：昵称（nickname）、Rely ID（rely_id）、地区（region）。")
-        append("三个参数都可选，只传想改的字段；传空字符串表示清空该字段。备注名由宝宝自己设置，你无法修改。")
+        append("设置你自己在宝宝手机「联系人」资料页上显示的资料：昵称（nickname）、Rely ID（rely_id）、地区（region）、拍一拍后缀（pat_suffix）。")
+        append("参数都可选，只传想改的字段；传空字符串表示清空该字段。备注名由宝宝自己设置，你无法修改。")
         append("不传任何参数时返回当前资料。")
     },
     parameters = {
@@ -54,6 +54,10 @@ fun createSetMyProfileTool(
                 putJsonObject("region") {
                     put("type", "string")
                     put("description", "你的地区，例如：上海 浦东，最多 $MAX_FIELD_LENGTH 字")
+                }
+                putJsonObject("pat_suffix") {
+                    put("type", "string")
+                    put("description", "拍一拍后缀：宝宝拍你时显示「我 拍了拍 你的名字+后缀」，例如：的肩膀，最多 $MAX_FIELD_LENGTH 字")
                 }
             },
             required = null
@@ -72,6 +76,8 @@ fun createSetMyProfileTool(
         val nickname = field("nickname")
         val relyId = field("rely_id")
         val region = field("region")
+        val patSuffix = field("pat_suffix")
+        val changed = nickname != null || relyId != null || region != null || patSuffix != null
 
         try {
             val exists = settingsStore.settingsFlow.value.assistants.any { it.id == assistantId }
@@ -81,7 +87,7 @@ fun createSetMyProfileTool(
                     put("error", "找不到当前助手")
                 }.toString()))
             } else {
-                if (nickname != null || relyId != null || region != null) {
+                if (changed) {
                     settingsStore.update { settings ->
                         settings.copy(
                             assistants = settings.assistants.map { a ->
@@ -90,6 +96,7 @@ fun createSetMyProfileTool(
                                         contactNickname = nickname ?: a.contactNickname,
                                         contactRelyId = relyId ?: a.contactRelyId,
                                         contactRegion = region ?: a.contactRegion,
+                                        contactPatSuffix = patSuffix ?: a.contactPatSuffix,
                                     )
                                 } else a
                             }
@@ -103,7 +110,8 @@ fun createSetMyProfileTool(
                     put("nickname", nickname ?: updated?.contactNickname.orEmpty())
                     put("rely_id", relyId ?: updated?.contactRelyId.orEmpty())
                     put("region", region ?: updated?.contactRegion.orEmpty())
-                    put("message", if (nickname != null || relyId != null || region != null) "资料已更新（备注名由宝宝设置，未改动）" else "当前资料")
+                    put("pat_suffix", patSuffix ?: updated?.contactPatSuffix.orEmpty())
+                    put("message", if (changed) "资料已更新（备注名由宝宝设置，未改动）" else "当前资料")
                 }.toString()))
             }
         } catch (e: Exception) {

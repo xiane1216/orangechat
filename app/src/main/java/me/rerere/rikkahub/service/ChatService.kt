@@ -1041,6 +1041,8 @@ addAll(localTools.getTools(assistant.localTools, me.rerere.rikkahub.data.ai.tool
                 add(me.rerere.rikkahub.data.period.createRecordPeriodTool(settingsStore))
                 // 拉黑后申请解除（始终注册，聊天与心跳两处装配点同步插入，保持前缀同构）
                 add(createRequestUnblockToolFor(assistant.id, conversationId))
+                // 拍一拍（始终注册，聊天与心跳两处装配点同步插入，保持前缀同构）
+                add(me.rerere.rikkahub.data.ai.tools.createPatUserTool())
                 // Plugin tools
                     addAll(pluginToolProvider.getTools())
                 },
@@ -1376,6 +1378,8 @@ addAll(localTools.getTools(assistant.localTools, me.rerere.rikkahub.data.ai.tool
                 add(me.rerere.rikkahub.data.period.createRecordPeriodTool(settingsStore))
                 // 拉黑后申请解除（始终注册，聊天与心跳两处装配点同步插入，保持前缀同构）
                 add(createRequestUnblockToolFor(assistant.id, conversationId))
+                // 拍一拍（始终注册，聊天与心跳两处装配点同步插入，保持前缀同构）
+                add(me.rerere.rikkahub.data.ai.tools.createPatUserTool())
                 // Plugin tools
                 addAll(pluginToolProvider.getTools())
             },
@@ -1898,6 +1902,32 @@ addAll(localTools.getTools(assistant.localTools, me.rerere.rikkahub.data.ai.tool
             }
         }
         session.setJob(job)
+    }
+
+    /**
+     * 拍一拍：宝宝在聊天页双击他的头像。聊天里插入一行居中灰字「我 拍了拍 他{后缀}」，
+     * 同时作为提醒进入上下文（不改系统提示词）；不立即触发回复，下一轮他自然会看到。
+     */
+    fun patAssistant(assistantId: Uuid, conversationId: Uuid) {
+        appScope.launch {
+            try {
+                val settings = settingsStore.settingsFlow.value
+                val assistant = settings.getAssistantById(assistantId) ?: return@launch
+                val userName = settings.contactUserName()
+                val assistantName = contactAssistantName(assistant)
+                val suffix = assistant.contactPatSuffix.trim()
+                appendContactNotice(
+                    assistantId = assistantId,
+                    conversationId = conversationId,
+                    notice = "我 拍了拍 $assistantName$suffix",
+                    reminder = "【系统提醒】${userName}拍了拍你$suffix（微信拍一拍）",
+                    answer = false,
+                )
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                Log.e(TAG, "patAssistant failed", e)
+            }
+        }
     }
 
     /** 拉黑 / 手动移出黑名单 */

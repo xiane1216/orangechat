@@ -9,6 +9,7 @@ package me.rerere.rikkahub.ui.pages.chat
 import me.rerere.rikkahub.data.ai.tools.contactName
 import me.rerere.rikkahub.data.ai.tools.contactNoticeText
 import me.rerere.rikkahub.data.ai.tools.hasSentFriendRequest
+import me.rerere.rikkahub.data.ai.tools.pattedUserCount
 import me.rerere.rikkahub.data.ai.tools.isContactRejected
 import me.rerere.hugeicons.stroke.Message01
 import me.rerere.hugeicons.HugeIcons
@@ -584,6 +585,18 @@ private fun ChatListNormal(
                                 // 父 Column 间距 2dp + 10dp + 自身上下 4dp = 16dp; 下方 4dp + 列表项间距 12dp = 16dp
                                 modifier = Modifier.padding(top = 10.dp),
                             )
+                        }
+                        // 拍一拍 (pat_user): 居中灰字「他 拍了拍 我{后缀}」, 间距与好友申请提示一致
+                        val pattedCount = if (isUserGroup) 0 else groupNodes.sumOf { it.currentMessage.pattedUserCount() }
+                        if (pattedCount > 0) {
+                            val patName = groupAssistant?.contactName() ?: "AI"
+                            val patSuffix = settings.displaySetting.userPatSuffix.trim()
+                            repeat(pattedCount) {
+                                CenterNoticeLine(
+                                    text = "$patName 拍了拍 我$patSuffix",
+                                    modifier = Modifier.padding(top = 10.dp),
+                                )
+                            }
                         }
                     }
                 }
