@@ -477,6 +477,14 @@ class RouteActivity : ComponentActivity() {
                                 me.rerere.rikkahub.ui.pages.main.MeSettingsPage()
                             }
 
+                            entry<Screen.MyProfile> {
+                                me.rerere.rikkahub.ui.pages.main.MyProfilePage()
+                            }
+
+                            entry<Screen.SettingFontSize> {
+                                me.rerere.rikkahub.ui.pages.setting.SettingFontSizePage()
+                            }
+
                             entry<Screen.Chat>(
                                 metadata = NavDisplay.transitionSpec { fadeIn() togetherWith fadeOut() }
                                         + NavDisplay.popTransitionSpec { fadeIn() togetherWith fadeOut() }
@@ -965,6 +973,12 @@ sealed interface Screen : NavKey {
 
     @Serializable
     data object MeSettings : Screen
+
+    @Serializable
+    data object MyProfile : Screen
+
+    @Serializable
+    data object SettingFontSize : Screen
 
     @Serializable
     data class Chat(

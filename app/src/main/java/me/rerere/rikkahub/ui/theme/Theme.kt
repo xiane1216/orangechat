@@ -20,10 +20,13 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import kotlinx.serialization.Serializable
@@ -38,6 +41,17 @@ private val ExtendDarkColors = darkExtendColors()
 val LocalExtendColors = compositionLocalOf { ExtendLightColors }
 
 val LocalDarkMode = compositionLocalOf { false }
+
+/**
+ * 系统原始 Density（全局字号缩放之前）。聊天页根部用它把 LocalDensity 还原，聊天页不随全局字号缩放。
+ * null = 不在 RikkahubTheme 内，直接用当前 LocalDensity。
+ */
+val LocalBaseDensity = staticCompositionLocalOf<Density?> { null }
+
+/** 全局字号 7 档比例（微信式），下标 1 = 标准 */
+val UiScaleSteps = listOf(0.9f, 1.0f, 1.1f, 1.2f, 1.3f, 1.4f, 1.55f)
+
+fun uiScaleOf(level: Int): Float = UiScaleSteps.getOrElse(level) { 1.0f }
 
 private val AMOLED_DARK_BACKGROUND = Color(0xFF000000)
 
@@ -147,14 +161,27 @@ fun RikkahubTheme(
         }
     }
 
+    // 全局字号：整体放大 density（文字 / 图标 / 头像 / 间距一起缩放）；fontScale 保持系统值，避免文字被放大两次
+    // 嵌套使用 RikkahubTheme 时沿用最外层保存的原始 Density，避免重复缩放
+    val baseDensity = LocalBaseDensity.current ?: LocalDensity.current
+    val uiScale = uiScaleOf(settings.displaySetting.uiScaleLevel)
+    val scaledDensity = remember(baseDensity, uiScale) {
+        if (uiScale == 1.0f) baseDensity
+        else Density(density = baseDensity.density * uiScale, fontScale = baseDensity.fontScale)
+    }
+    val lightWeight = settings.displaySetting.lightFontWeight
+    val typography = remember(lightWeight) { if (lightWeight) LightTypography else Typography }
+
     CompositionLocalProvider(
         LocalDarkMode provides darkTheme,
         LocalExtendColors provides extendColors,
-        LocalOverscrollFactory provides null
+        LocalOverscrollFactory provides null,
+        LocalBaseDensity provides baseDensity,
+        LocalDensity provides scaledDensity,
     ) {
         MaterialExpressiveTheme(
             colorScheme = finalColorScheme,
-            typography = Typography,
+            typography = typography,
             content = content,
             motionScheme = MotionScheme.expressive()
         )

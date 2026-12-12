@@ -782,6 +782,16 @@ data class DisplaySetting(
     val colorSchemeMode: ColorSchemeMode = ColorSchemeMode.NONE,
     val lightColorScheme: ColorOverrideScheme? = null,
     val darkColorScheme: ColorOverrideScheme? = null,
+    // 全局字号 (微信式 7 档): 下标 0..6 对应 0.9/1.0/1.1/1.2/1.3/1.4/1.55, 默认 1 = 标准; 聊天页不受影响
+    val uiScaleLevel: Int = 1,
+    // 字体粗细: true = 常规字重 (400) 换成细体 (300), 写死的 Medium/SemiBold/Bold 不变
+    val lightFontWeight: Boolean = false,
+    // ---- 我的资料页 ----
+    val userPatSuffix: String = "",     // 拍一拍后缀: 「他 拍了拍 我{后缀}」
+    val userSignature: String = "",     // 个性签名, 空 = 显示问候语
+    val userRelyId: String = "",        // 我的 Rely ID
+    val userRegion: String = "",        // 我的地区
+    val userCoverPath: String = "",     // 资料页封面 (app 私有目录里的本地文件), 空 = 粉色渐变
 )
 
 /**

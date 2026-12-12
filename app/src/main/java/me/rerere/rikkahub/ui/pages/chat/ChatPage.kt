@@ -105,8 +105,20 @@ import org.koin.compose.koinInject
 import org.koin.core.parameter.parametersOf
 import kotlin.uuid.Uuid
 
+/**
+ * 聊天页（顶栏、消息区、输入框）不随全局字号缩放：根部把 LocalDensity 还原成系统原始 Density。
+ * 聊天正文大小仍由「聊天字号」(fontSizeRatio) 单独控制。
+ */
 @Composable
 fun ChatPage(id: Uuid, text: String?, files: List<Uri>, nodeId: Uuid? = null, autoStartVoice: Boolean = false) {
+    val baseDensity = me.rerere.rikkahub.ui.theme.LocalBaseDensity.current ?: androidx.compose.ui.platform.LocalDensity.current
+    CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides baseDensity) {
+        ChatPageImpl(id = id, text = text, files = files, nodeId = nodeId, autoStartVoice = autoStartVoice)
+    }
+}
+
+@Composable
+private fun ChatPageImpl(id: Uuid, text: String?, files: List<Uri>, nodeId: Uuid?, autoStartVoice: Boolean) {
     val vm: ChatVM = koinViewModel(
         parameters = {
             parametersOf(id.toString())
@@ -297,13 +309,32 @@ private fun ChatPageContent(
 
     TTSAutoPlay(vm = vm, setting = setting, conversation = conversation)
 
+    // 聊天头像：单击他 -> 他的资料页，单击自己 -> 我的资料页；双击他 = 拍一拍
+    val avatarAssistantId = conversation.assistantId
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+    val avatarActions = remember(avatarAssistantId, navController, vm) {
+        me.rerere.rikkahub.ui.components.message.ChatAvatarActions(
+            onAvatarClick = { isUser ->
+                if (isUser) navController.navigate(Screen.MyProfile)
+                else navController.navigate(Screen.ContactProfile(avatarAssistantId.toString()))
+            },
+            onAssistantDoubleTap = {
+                haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                vm.patAssistant()
+            },
+        )
+    }
+
     Surface(
         color = MaterialTheme.colorScheme.background,
         modifier = Modifier.fillMaxSize()
     ) {
         AssistantBackground(setting = setting, hazeState = hazeState)
         // 气泡磨砂玻璃: 提供全局 haze 状态给消息气泡/思考链卡片
-        CompositionLocalProvider(LocalHazeState provides hazeState) {
+        CompositionLocalProvider(
+            LocalHazeState provides hazeState,
+            me.rerere.rikkahub.ui.components.message.LocalChatAvatarActions provides avatarActions,
+        ) {
         Scaffold(
             topBar = {
                 TopBar(

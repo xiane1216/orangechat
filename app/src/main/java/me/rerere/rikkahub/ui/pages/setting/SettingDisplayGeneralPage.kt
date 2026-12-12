@@ -81,6 +81,13 @@ fun SettingDisplayGeneralPage(vm: SettingVM = koinViewModel()) {
             contentPadding = contentPadding + PaddingValues(8.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
+            item("font") {
+                FontLanguageCardGroup(
+                    displaySetting = displaySetting,
+                    onUpdate = { updateDisplaySetting(it) },
+                    modifier = Modifier.padding(horizontal = 8.dp),
+                )
+            }
             item {
                 WxCardGroup(
                     modifier = Modifier.padding(horizontal = 8.dp),
