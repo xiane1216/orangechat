@@ -142,14 +142,9 @@ fun ContactProfilePage(id: String) {
                                     overflow = TextOverflow.Ellipsis,
                                 )
                                 Spacer(Modifier.height(5.dp))
-                                ProfileLine(label = "昵称", value = assistant.contactNickname.ifBlank { assistant.name })
-                                // Rely ID / 地区：他用 set_my_profile 设置过才显示（演示稿只留昵称一行）
-                                if (assistant.contactRelyId.isNotBlank()) {
-                                    ProfileLine(label = "Rely ID", value = assistant.contactRelyId)
-                                }
-                                if (assistant.contactRegion.isNotBlank()) {
-                                    ProfileLine(label = "地区", value = assistant.contactRegion)
-                                }
+                                ProfileLine(label = "昵称", value = assistant.contactNickname)
+                                ProfileLine(label = "Rely ID", value = assistant.contactRelyId)
+                                ProfileLine(label = "地区", value = assistant.contactRegion)
                             }
                         }
                         Spacer(Modifier.height(14.dp))
@@ -269,7 +264,7 @@ fun ContactProfilePage(id: String) {
 @Composable
 private fun ProfileLine(label: String, value: String) {
     Text(
-        text = "$label：${value.ifBlank { "未设置" }}",
+        text = "$label：${value.ifBlank { "暂无" }}",
         style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp, lineHeight = 20.sp),
         color = WxColors.t2,
         maxLines = 1,
