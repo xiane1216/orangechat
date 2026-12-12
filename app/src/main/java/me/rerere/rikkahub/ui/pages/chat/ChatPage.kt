@@ -529,7 +529,7 @@ private fun ChatPageContent(
                     val author = if (message.role == MessageRole.USER) {
                         setting.displaySetting.userNickname.ifBlank { "我" }
                     } else {
-                        setting.getCurrentAssistant().name.ifBlank { "AI" }
+                        setting.getCurrentAssistant().let { it.contactRemark.ifBlank { it.name } }.ifBlank { "AI" }
                     }
                     // 取被点内容块的原文; 分气泡时按同一规则切段后取对应段, 取不到则退回整块/整条
                     val blockText = (message.parts.getOrNull(blockIndex) as? UIMessagePart.Text)

@@ -74,6 +74,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
@@ -720,6 +721,7 @@ private fun MessageContentBlock(
                             quotePart?.let {
                                 MessageQuoteBar(
                                     quote = it,
+                                    assistant = assistant,
                                     modifier = Modifier
                                         .align(Alignment.End)
                                         .padding(end = BUBBLE_AVATAR_SLOT)
@@ -1067,31 +1069,40 @@ private fun MessageContentBlock(
     }
 }
 
-// 用户消息的引用条: 挂在气泡下面, 灰色圆角小条, "名字：原话" 最多两行
+// 用户消息的引用条: 挂在气泡下面, 微信式小灰条, "名字：原话" 最多两行
+// 名字跟随备注: 引用的是助手时显示当前备注名 (无备注显示助手名), 改备注后旧引用也跟着变
 @Composable
 private fun MessageQuoteBar(
     quote: UIMessagePart.Quote,
+    assistant: Assistant?,
     modifier: Modifier = Modifier,
 ) {
-    val nameColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f)
-    val textColor = MaterialTheme.colorScheme.onSurfaceVariant
+    val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val nameColor = if (dark) Color(0xFF5E5E5E) else Color(0xFFB0B0B0)
+    val textColor = if (dark) Color(0xFF808080) else Color(0xFF9A9A9A)
+    val bg = if (dark) Color(0xFF1B1B1B) else Color(0xFFEBEBEB)
+    val author = assistant?.let { a ->
+        val remark = a.contactRemark.ifBlank { a.name }
+        if (quote.quotedAuthor == a.name || (a.contactRemark.isNotBlank() && quote.quotedAuthor == a.contactRemark)) remark.ifBlank { quote.quotedAuthor } else null
+    } ?: quote.quotedAuthor
     Text(
         text = androidx.compose.ui.text.buildAnnotatedString {
-            withStyle(androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.SemiBold, color = nameColor)) {
-                append(quote.quotedAuthor)
+            withStyle(androidx.compose.ui.text.SpanStyle(color = nameColor)) {
+                append(author)
                 append("：")
             }
             append(recalledQuoteText(quote).replace(Regex("\\s*\n\\s*"), " "))
         },
-        fontSize = 13.sp,
-        lineHeight = 19.sp,
+        fontSize = 11.5.sp,
+        lineHeight = 17.sp,
+        fontWeight = FontWeight.Light,
         color = textColor,
         maxLines = 2,
         overflow = TextOverflow.Ellipsis,
         modifier = modifier
-            .clip(RoundedCornerShape(10.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.85f))
-            .padding(horizontal = 10.dp, vertical = 6.dp),
+            .clip(RoundedCornerShape(5.dp))
+            .background(bg)
+            .padding(horizontal = 8.dp, vertical = 5.dp),
     )
 }
 
