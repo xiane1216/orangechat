@@ -93,7 +93,7 @@ fun MainDiscoverTab(bottomSpace: Dp, vm: SettingVM = koinViewModel()) {
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        MainTopBar(title = "发现")
+        MainTopBar(title = stringResource(R.string.rely_tab_discover))
         LazyColumn(
             modifier = Modifier
                 .fillMaxWidth()
@@ -138,7 +138,7 @@ fun MainDiscoverTab(bottomSpace: Dp, vm: SettingVM = koinViewModel()) {
                 }
                 WxCardGroup(
                     modifier = Modifier.padding(horizontal = 6.dp),
-                    title = { Text("通用") },
+                    title = { Text(stringResource(R.string.rely_settings_general_group)) },
                     headerTop = 6.dp,
                 ) {
                     item(
@@ -182,14 +182,14 @@ fun MainDiscoverTab(bottomSpace: Dp, vm: SettingVM = koinViewModel()) {
                     item(
                         onClick = { navController.navigate(Screen.SettingPlugins) },
                         leadingContent = { RowIcon(R.drawable.ic_lc_blocks) },
-                        supportingContent = { Text("管理本地插件，导入ZIP插件包") },
-                        headlineContent = { Text("插件管理") },
+                        supportingContent = { Text(stringResource(R.string.rely_plugin_manage_desc)) },
+                        headlineContent = { Text(stringResource(R.string.rely_plugin_manage)) },
                     )
                     item(
                         onClick = { navController.navigate(Screen.SettingSecurity) },
                         leadingContent = { RowIcon(R.drawable.ic_lc_shield_check) },
-                        supportingContent = { Text("工具调用确认、自动批准、工作流拦截等安全选项") },
-                        headlineContent = { Text("安全设置") },
+                        supportingContent = { Text(stringResource(R.string.rely_security_settings_desc)) },
+                        headlineContent = { Text(stringResource(R.string.rely_security_settings)) },
                     )
                 }
             }
@@ -197,7 +197,7 @@ fun MainDiscoverTab(bottomSpace: Dp, vm: SettingVM = koinViewModel()) {
             item("modelServices") {
                 WxCardGroup(
                     modifier = Modifier.padding(horizontal = 6.dp),
-                    title = { Text("模型与服务") },
+                    title = { Text(stringResource(R.string.rely_models_services)) },
                 ) {
                     item(
                         onClick = { navController.navigate(Screen.SettingModels) },
@@ -238,8 +238,8 @@ fun MainDiscoverTab(bottomSpace: Dp, vm: SettingVM = koinViewModel()) {
                     item(
                         onClick = { navController.navigate(Screen.SettingSystemTools) },
                         leadingContent = { RowIcon(R.drawable.ic_lc_smartphone) },
-                        supportingContent = { Text("位置、通知、日历、闹钟等系统工具") },
-                        headlineContent = { Text("系统工具") },
+                        supportingContent = { Text(stringResource(R.string.rely_system_tools_desc)) },
+                        headlineContent = { Text(stringResource(R.string.rely_system_tools)) },
                     )
                 }
             }
@@ -247,31 +247,31 @@ fun MainDiscoverTab(bottomSpace: Dp, vm: SettingVM = koinViewModel()) {
             item("connections") {
                 WxCardGroup(
                     modifier = Modifier.padding(horizontal = 6.dp),
-                    title = { Text("连接") },
+                    title = { Text(stringResource(R.string.rely_connections)) },
                 ) {
                     item(
                         onClick = { navController.navigate(Screen.SettingWeixinBot) },
                         leadingContent = { RowIcon(R.drawable.ic_lc_message_circle_more) },
-                        supportingContent = { Text("把微信号变成 AI 入口，扫码登录后用微信收发消息") },
-                        headlineContent = { Text("微信 Bot") },
+                        supportingContent = { Text(stringResource(R.string.rely_weixin_bot_desc)) },
+                        headlineContent = { Text(stringResource(R.string.rely_weixin_bot)) },
                     )
                     item(
                         onClick = { navController.navigate(Screen.SettingQqBot) },
                         leadingContent = { RowIcon(R.drawable.ic_lc_message_square) },
-                        supportingContent = { Text("填 AppID/Secret，用 QQ 私聊跟 AI 对话") },
+                        supportingContent = { Text(stringResource(R.string.rely_qq_bot_desc)) },
                         headlineContent = { Text("QQ Bot") },
                     )
                     item(
                         onClick = { navController.navigate(Screen.Workflows) },
                         leadingContent = { RowIcon(R.drawable.ic_lc_workflow) },
-                        supportingContent = { Text("Tasker 风格自动化：触发器 + 条件 -> 执行动作，由 AI 编写") },
-                        headlineContent = { Text("工作流") },
+                        supportingContent = { Text(stringResource(R.string.rely_workflow_desc)) },
+                        headlineContent = { Text(stringResource(R.string.rely_workflow)) },
                     )
                     item(
                         onClick = { navController.navigate(Screen.Health) },
                         leadingContent = { RowIcon(R.drawable.ic_lc_watch) },
-                        supportingContent = { Text("Gadgetbridge 健康数据查看") },
-                        headlineContent = { Text("健康数据") },
+                        supportingContent = { Text(stringResource(R.string.rely_health_desc)) },
+                        headlineContent = { Text(stringResource(R.string.rely_health)) },
                     )
                 }
             }
@@ -282,7 +282,7 @@ fun MainDiscoverTab(bottomSpace: Dp, vm: SettingVM = koinViewModel()) {
                 }
                 WxCardGroup(
                     modifier = Modifier.padding(horizontal = 6.dp),
-                    title = { Text("数据") },
+                    title = { Text(stringResource(R.string.rely_data)) },
                 ) {
                     item(
                         onClick = { navController.navigate(Screen.Backup) },
@@ -318,7 +318,7 @@ fun MainDiscoverTab(bottomSpace: Dp, vm: SettingVM = koinViewModel()) {
                 val noShareApp = stringResource(R.string.setting_page_no_share_app)
                 WxCardGroup(
                     modifier = Modifier.padding(horizontal = 6.dp),
-                    title = { Text("关于") },
+                    title = { Text(stringResource(R.string.rely_about)) },
                 ) {
                     item(
                         onClick = { navController.navigate(Screen.SettingAbout) },
@@ -362,8 +362,8 @@ fun MainDiscoverTab(bottomSpace: Dp, vm: SettingVM = koinViewModel()) {
                     item(
                         onClick = { navController.navigate(Screen.SecurityAudit) },
                         leadingContent = { RowIcon(R.drawable.ic_lc_scan_search) },
-                        supportingContent = { Text("查看插件安装、工作流拦截、敏感操作等安全事件记录") },
-                        headlineContent = { Text("安全审计日志") },
+                        supportingContent = { Text(stringResource(R.string.rely_security_audit_desc)) },
+                        headlineContent = { Text(stringResource(R.string.rely_security_audit)) },
                     )
                     item(
                         onClick = { navController.navigate(Screen.SettingDonate) },

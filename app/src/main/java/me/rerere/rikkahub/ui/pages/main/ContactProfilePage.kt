@@ -87,7 +87,7 @@ fun ContactProfilePage(id: String) {
                             id = R.drawable.ic_lc_star,
                             tint = if (assistant.contactStarred) SoftTint.Gold else WxColors.t2,
                             size = 20.dp,
-                            contentDescription = "星标",
+                            contentDescription = stringResource(R.string.rely_starred),
                             modifier = Modifier
                                 .clip(CircleShape)
                                 .clickable {
@@ -100,7 +100,7 @@ fun ContactProfilePage(id: String) {
 
             if (assistant == null) {
                 Text(
-                    text = "找不到这个联系人",
+                    text = stringResource(R.string.rely_contact_not_found),
                     style = MaterialTheme.typography.bodyMedium,
                     color = WxColors.t2,
                     modifier = Modifier.padding(24.dp),
@@ -142,16 +142,16 @@ fun ContactProfilePage(id: String) {
                                     overflow = TextOverflow.Ellipsis,
                                 )
                                 Spacer(Modifier.height(5.dp))
-                                ProfileLine(label = "昵称", value = assistant.contactNickname)
+                                ProfileLine(label = stringResource(R.string.rely_profile_nickname), value = assistant.contactNickname)
                                 ProfileLine(label = "Rely ID", value = assistant.contactRelyId)
-                                ProfileLine(label = "地区", value = assistant.contactRegion)
+                                ProfileLine(label = stringResource(R.string.rely_profile_region), value = assistant.contactRegion)
                             }
                         }
                         Spacer(Modifier.height(14.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             ProfilePill(
                                 icon = R.drawable.ic_lc_message_circle,
-                                text = "发消息",
+                                text = stringResource(R.string.rely_send_message),
                                 modifier = Modifier.weight(1f),
                             ) {
                                 vm.openChatWithAssistant(assistant.id) { chatId ->
@@ -160,7 +160,7 @@ fun ContactProfilePage(id: String) {
                             }
                             ProfilePill(
                                 icon = R.drawable.ic_lc_phone,
-                                text = "语音通话",
+                                text = stringResource(R.string.rely_voice_call),
                                 modifier = Modifier.weight(1f),
                             ) {
                                 vm.openVoiceCallWithAssistant(assistant.id) { chatId ->
@@ -179,27 +179,27 @@ fun ContactProfilePage(id: String) {
                             onClick = { editingRemark = assistant.contactRemark.ifBlank { displayName } },
                             leadingContent = { RowIcon(R.drawable.ic_lc_user_round_pen) },
                             trailingContent = { WxValueChevron(displayName) },
-                            headlineContent = { Text("备注名") },
+                            headlineContent = { Text(stringResource(R.string.rely_remark)) },
                         )
                         item(
                             onClick = { navController.navigate(Screen.AssistantBasic(aid)) },
                             leadingContent = { RowIcon(R.drawable.ic_lc_id_card) },
-                            headlineContent = { Text("人设") },
+                            headlineContent = { Text(stringResource(R.string.rely_persona)) },
                         )
                         item(
                             onClick = { navController.navigate(Screen.AssistantPrompt(aid)) },
                             leadingContent = { RowIcon(R.drawable.ic_lc_scroll_text) },
-                            headlineContent = { Text("提示词") },
+                            headlineContent = { Text(stringResource(R.string.rely_prompt)) },
                         )
                         item(
                             onClick = { navController.navigate(Screen.AssistantMemory(aid)) },
                             leadingContent = { RowIcon(R.drawable.ic_lc_brain) },
-                            headlineContent = { Text("记忆") },
+                            headlineContent = { Text(stringResource(R.string.rely_memory)) },
                         )
                         item(
                             onClick = { navController.navigate(Screen.AssistantDetail(aid)) },
                             leadingContent = { RowIcon(R.drawable.ic_lc_settings_2) },
-                            headlineContent = { Text("更多设置") },
+                            headlineContent = { Text(stringResource(R.string.rely_more_settings)) },
                         )
                     }
                 }
@@ -214,7 +214,7 @@ fun ContactProfilePage(id: String) {
                                     onCheckedChange = { vm.setContactBlocked(assistant.id, it) },
                                 )
                             },
-                            headlineContent = { Text("加入黑名单") },
+                            headlineContent = { Text(stringResource(R.string.rely_add_blacklist)) },
                         )
                     }
                 }
@@ -230,7 +230,7 @@ fun ContactProfilePage(id: String) {
         var value by remember { mutableStateOf(initial) }
         AlertDialog(
             onDismissRequest = { editingRemark = null },
-            title = { Text("设置备注名") },
+            title = { Text(stringResource(R.string.rely_set_remark)) },
             text = {
                 OutlinedTextField(
                     value = value,
@@ -264,7 +264,7 @@ fun ContactProfilePage(id: String) {
 @Composable
 private fun ProfileLine(label: String, value: String) {
     Text(
-        text = "$label：${value.ifBlank { "暂无" }}",
+        text = stringResource(R.string.rely_profile_line, label, value.ifBlank { stringResource(R.string.rely_none) }),
         style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp, lineHeight = 20.sp),
         color = WxColors.t2,
         maxLines = 1,

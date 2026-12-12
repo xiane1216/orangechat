@@ -6,6 +6,8 @@
 
 package me.rerere.rikkahub.ui.components.message
  
+import me.rerere.rikkahub.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -228,7 +230,7 @@ fun ChainOfThoughtScope.ChatMessageReasoningStep(
     // 点标题展开/收起时同步通知工具列表 (与思考内容共用同一个展开开关)
     onToolsExpandedChange: ((Boolean) -> Unit)? = null,
     // 合并标题用: 标题前缀 (已深度思考 / 又想了想 / 再想想)
-    titlePrefix: String = "已深度思考",
+    titlePrefix: String = stringResource(R.string.rely_thought_deep),
     // 整块是否还在进行 (覆盖这一段自己的 loading, 只影响标题和爱心); null = 用自己的
     groupLoading: Boolean? = null,
     // 同块其余思考的耗时, 加进标题秒数
@@ -266,13 +268,13 @@ fun ChainOfThoughtScope.ChatMessageReasoningStep(
             )
         },
         label = {
-            val actionsSuffix = if (toolCount > 0) " · ${toolCount}个动作" else ""
+            val actionsSuffix = if (toolCount > 0) " · " + stringResource(R.string.rely_actions_count, toolCount) else ""
             Text(
                 text = if (live) {
-                    "正在深度思考…$actionsSuffix"
+                    stringResource(R.string.rely_thinking_now) + actionsSuffix
                 } else {
                     val seconds = (state.duration + extraDuration).inWholeSeconds
-                    (if (showSeconds && seconds > 0) "$titlePrefix · ${seconds}秒" else titlePrefix) + actionsSuffix + extraSuffix
+                    (if (showSeconds && seconds > 0) "$titlePrefix · " + stringResource(R.string.rely_seconds, seconds) else titlePrefix) + actionsSuffix + extraSuffix
                 },
                 fontSize = headerFontSize,
                 color = headerColor,
@@ -359,7 +361,7 @@ fun ToolActionsHeader(
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Text(
-            text = "${count}个动作",
+            text = stringResource(R.string.rely_actions_count, count),
             fontSize = headerFontSize,
             color = headerColor,
         )

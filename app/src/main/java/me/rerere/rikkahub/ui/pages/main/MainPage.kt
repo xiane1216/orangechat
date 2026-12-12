@@ -6,6 +6,7 @@
 
 package me.rerere.rikkahub.ui.pages.main
 
+import androidx.compose.ui.res.stringResource
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -62,17 +63,17 @@ import org.koin.androidx.compose.koinViewModel
  * 联系人保持原来的 HugeIcons.UserList 不变。
  */
 private data class MainTab(
-    val label: String,
+    val labelRes: Int,
     val iconRes: Int? = null,
     val iconResSelected: Int? = null,
     val vector: ImageVector? = null,
 )
 
 private val mainTabs = listOf(
-    MainTab("聊天", R.drawable.ic_lc_message_circle, R.drawable.ic_lc_message_circle_b),
-    MainTab("联系人", vector = HugeIcons.UserList),
-    MainTab("发现", R.drawable.ic_lc_compass, R.drawable.ic_lc_compass_b),
-    MainTab("我", R.drawable.ic_lc_user_round, R.drawable.ic_lc_user_round_b),
+    MainTab(R.string.rely_tab_chats, R.drawable.ic_lc_message_circle, R.drawable.ic_lc_message_circle_b),
+    MainTab(R.string.rely_tab_contacts, vector = HugeIcons.UserList),
+    MainTab(R.string.rely_tab_discover, R.drawable.ic_lc_compass, R.drawable.ic_lc_compass_b),
+    MainTab(R.string.rely_tab_me, R.drawable.ic_lc_user_round, R.drawable.ic_lc_user_round_b),
 )
 
 /**
@@ -173,21 +174,22 @@ private fun RowScope.TabItem(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
+        val label = stringResource(tab.labelRes)
         val res = if (selected) (tab.iconResSelected ?: tab.iconRes) else tab.iconRes
         if (res != null) {
-            LcIcon(id = res, tint = iconColor, size = 22.dp, contentDescription = tab.label)
+            LcIcon(id = res, tint = iconColor, size = 22.dp, contentDescription = label)
         } else if (tab.vector != null) {
             // 联系人图标保持原样（HugeIcons.UserList，21dp）
             Icon(
                 imageVector = tab.vector,
-                contentDescription = tab.label,
+                contentDescription = label,
                 tint = color,
                 modifier = Modifier.size(21.dp),
             )
         }
         Spacer(Modifier.height(3.dp))
         Text(
-            text = tab.label,
+            text = label,
             style = WxType.navLabel,
             color = color,
         )

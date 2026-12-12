@@ -81,16 +81,16 @@ fun MainChatsTab(vm: MainVM, bottomSpace: Dp) {
 
     Column(modifier = Modifier.fillMaxSize()) {
         MainTopBar(
-            title = "訊息",
+            title = stringResource(R.string.rely_tab_messages),
             actions = {
                 MainTopBarLcIcon(
                     id = R.drawable.ic_lc_search,
-                    contentDescription = "搜索",
+                    contentDescription = stringResource(R.string.rely_search),
                     onClick = { navController.navigate(Screen.MessageSearch) },
                 )
                 MainTopBarLcIcon(
                     id = R.drawable.ic_lc_circle_plus,
-                    contentDescription = "新聊天",
+                    contentDescription = stringResource(R.string.rely_new_chat),
                     onClick = { navigateToChatPage(navController) },
                 )
             }
@@ -124,7 +124,7 @@ fun MainChatsTab(vm: MainVM, bottomSpace: Dp) {
                 val open = group.defaultOpen != (group.key in toggled)
                 stickyHeader(key = "group_" + group.key) {
                     ChatGroupHeader(
-                        title = group.key,
+                        title = chatGroupLabel(group.key),
                         count = group.count,
                         open = open,
                         onToggle = {
@@ -281,7 +281,7 @@ fun MainChatsTab(vm: MainVM, bottomSpace: Dp) {
             onDismissRequest = { deleteTarget = null },
             title = { Text(stringResource(R.string.chat_page_delete)) },
             text = {
-                Text("删除「${target.title.ifBlank { stringResource(R.string.chat_page_new_message) }}」？删除后无法恢复。")
+                Text(stringResource(R.string.rely_delete_chat_confirm, target.title.ifBlank { stringResource(R.string.chat_page_new_message) }))
             },
             confirmButton = {
                 TextButton(onClick = {
@@ -524,6 +524,25 @@ private fun buildChatGroups(items: List<Conversation>, today: LocalDate): List<C
 
 private fun isDefaultOpen(key: String): Boolean =
     key == "置顶" || key == "今天" || key == "昨天" || key == "近 7 天"
+
+/** 分组 key（简体，内部逻辑用）→ 当前语言的显示文字 */
+@Composable
+private fun chatGroupLabel(key: String): String = when (key) {
+    "置顶" -> stringResource(R.string.rely_group_pinned)
+    "今天" -> stringResource(R.string.rely_group_today)
+    "昨天" -> stringResource(R.string.rely_group_yesterday)
+    "近 7 天" -> stringResource(R.string.rely_group_last7)
+    "本月" -> stringResource(R.string.rely_group_this_month)
+    else -> {
+        val ym = Regex("^(\\d+)年(\\d+)月$").matchEntire(key)
+        val m = Regex("^(\\d+)月$").matchEntire(key)
+        when {
+            ym != null -> stringResource(R.string.rely_group_year_month, ym.groupValues[1].toInt(), ym.groupValues[2].toInt())
+            m != null -> stringResource(R.string.rely_group_month, m.groupValues[1].toInt())
+            else -> key
+        }
+    }
+}
 
 /** 分组标题（演示稿 .gh）：高 34，12sp 次文字色，左侧 13dp 下箭头（收起时转 -90°），右侧条数小胶囊，吸顶时用页面底色 */
 @Composable

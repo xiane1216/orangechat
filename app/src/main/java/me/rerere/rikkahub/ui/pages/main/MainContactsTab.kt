@@ -6,6 +6,7 @@
 
 package me.rerere.rikkahub.ui.pages.main
 
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -69,11 +70,11 @@ fun MainContactsTab(vm: MainVM, bottomSpace: Dp) {
 
     Column(modifier = Modifier.fillMaxSize()) {
         MainTopBar(
-            title = "联系人",
+            title = stringResource(R.string.rely_tab_contacts),
             actions = {
                 MainTopBarLcIcon(
                     id = R.drawable.ic_lc_user_plus,
-                    contentDescription = "管理助手",
+                    contentDescription = stringResource(R.string.rely_manage_assistants),
                     onClick = { navController.navigate(Screen.Assistant) },
                 )
             }
@@ -88,7 +89,7 @@ fun MainContactsTab(vm: MainVM, bottomSpace: Dp) {
                 WxSearchBox(
                     value = query,
                     onValueChange = { query = it },
-                    placeholder = "搜索",
+                    placeholder = stringResource(R.string.rely_search),
                     modifier = Modifier.padding(start = 14.dp, end = 14.dp, top = 2.dp, bottom = 10.dp),
                 )
             }
@@ -119,12 +120,12 @@ fun MainContactsTab(vm: MainVM, bottomSpace: Dp) {
                                 WxChevron()
                             }
                         },
-                        headlineContent = { Text("新的朋友") },
+                        headlineContent = { Text(stringResource(R.string.rely_new_friends)) },
                     )
                 }
             }
             if (starred.isNotEmpty()) {
-                item("h_star") { WxSectionHeader("星标") }
+                item("h_star") { WxSectionHeader(stringResource(R.string.rely_starred)) }
                 item("g_star") {
                     ContactCard(starred.map { it.first }) { assistant ->
                         navController.navigate(Screen.ContactProfile(assistant.id.toString()))
@@ -141,7 +142,7 @@ fun MainContactsTab(vm: MainVM, bottomSpace: Dp) {
             }
             item("count") {
                 Text(
-                    text = "${visible.size} 位联系人",
+                    text = stringResource(R.string.rely_contact_count, visible.size),
                     style = WxType.greeting,
                     color = WxColors.t3,
                     textAlign = TextAlign.Center,

@@ -6,6 +6,8 @@
 
 package me.rerere.rikkahub.ui.pages.main
 
+import me.rerere.rikkahub.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.foundation.background
@@ -69,7 +71,7 @@ fun NewFriendsPage() {
                 CompositionLocalProvider(LocalContentColor provides WxColors.t1) { BackButton() }
                 Spacer(Modifier.width(4.dp))
                 Text(
-                    text = "新的朋友",
+                    text = stringResource(R.string.rely_new_friends),
                     style = WxType.pageTitle,
                     color = WxColors.t1,
                 )
@@ -77,7 +79,7 @@ fun NewFriendsPage() {
 
             if (requests.isEmpty()) {
                 Text(
-                    text = "暂时没有新的好友申请",
+                    text = stringResource(R.string.rely_no_friend_requests),
                     style = MaterialTheme.typography.bodySmall,
                     color = WxColors.t2,
                     textAlign = TextAlign.Center,
@@ -134,13 +136,13 @@ fun NewFriendsPage() {
                             ContactFriendRequest.STATUS_PENDING -> {
                                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     RequestButton(
-                                        text = "拒绝",
+                                        text = stringResource(R.string.rely_reject),
                                         container = MaterialTheme.colorScheme.surfaceContainerHigh,
                                         content = WxColors.t1,
                                         onClick = { vm.respondFriendRequest(assistant.id, request.id, accept = false) },
                                     )
                                     RequestButton(
-                                        text = "同意",
+                                        text = stringResource(R.string.rely_accept),
                                         container = MaterialTheme.colorScheme.primary,
                                         content = MaterialTheme.colorScheme.onPrimary,
                                         onClick = { vm.respondFriendRequest(assistant.id, request.id, accept = true) },
@@ -150,7 +152,7 @@ fun NewFriendsPage() {
 
                             else -> {
                                 Text(
-                                    text = if (request.status == ContactFriendRequest.STATUS_ACCEPTED) "已同意" else "已拒绝",
+                                    text = if (request.status == ContactFriendRequest.STATUS_ACCEPTED) stringResource(R.string.rely_accepted) else stringResource(R.string.rely_rejected),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = WxColors.t2,
                                 )

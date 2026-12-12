@@ -294,7 +294,7 @@ fun ChatMessage(
                             onDismissRequest = { showBubbleMenu = false },
                         ) {
                             CompactBubbleMenuItem(
-                                text = "引用",
+                                text = stringResource(R.string.rely_menu_quote),
                                 highlight = true,
                                 enabled = onQuote != null,
                                 onClick = {
@@ -304,7 +304,7 @@ fun ChatMessage(
                                 },
                             )
                             CompactBubbleMenuItem(
-                                text = "复制",
+                                text = stringResource(R.string.rely_menu_copy),
                                 icon = HugeIcons.Copy01,
                                 onClick = {
                                     showBubbleMenu = false
@@ -313,7 +313,7 @@ fun ChatMessage(
                             )
                             if (isUser) {
                                 CompactBubbleMenuItem(
-                                    text = "编辑",
+                                    text = stringResource(R.string.rely_menu_edit),
                                     icon = HugeIcons.Edit01,
                                     onClick = {
                                         showBubbleMenu = false
@@ -321,7 +321,7 @@ fun ChatMessage(
                                     },
                                 )
                                 CompactBubbleMenuItem(
-                                    text = "重新生成",
+                                    text = stringResource(R.string.rely_menu_regenerate),
                                     icon = HugeIcons.Refresh03,
                                     onClick = {
                                         showBubbleMenu = false
@@ -329,7 +329,7 @@ fun ChatMessage(
                                     },
                                 )
                                 CompactBubbleMenuItem(
-                                    text = "多选",
+                                    text = stringResource(R.string.rely_menu_multiselect),
                                     icon = HugeIcons.Share04,
                                     onClick = {
                                         showBubbleMenu = false
@@ -339,7 +339,7 @@ fun ChatMessage(
                             } else {
                                 if (onTranslate != null) {
                                     CompactBubbleMenuItem(
-                                        text = "翻译",
+                                        text = stringResource(R.string.rely_menu_translate),
                                         icon = HugeIcons.Translate,
                                         onClick = {
                                             showBubbleMenu = false
@@ -348,7 +348,7 @@ fun ChatMessage(
                                     )
                                 }
                                 CompactBubbleMenuItem(
-                                    text = "重新生成",
+                                    text = stringResource(R.string.rely_menu_regenerate),
                                     icon = HugeIcons.Refresh03,
                                     onClick = {
                                         showBubbleMenu = false
@@ -356,7 +356,7 @@ fun ChatMessage(
                                     },
                                 )
                                 CompactBubbleMenuItem(
-                                    text = "更多",
+                                    text = stringResource(R.string.rely_menu_more),
                                     icon = HugeIcons.MoreVertical,
                                     onClick = {
                                         showBubbleMenu = false
@@ -418,15 +418,15 @@ fun ChatMessage(
     if (showUserRegenConfirm) {
         RikkaConfirmDialog(
             show = true,
-            title = "重新生成",
-            confirmText = "重新发送",
-            dismissText = "取消",
+            title = stringResource(R.string.rely_menu_regenerate),
+            confirmText = stringResource(R.string.rely_regen_resend),
+            dismissText = stringResource(R.string.rely_cancel),
             onConfirm = {
                 showUserRegenConfirm = false
                 onRegenerate()
             },
             onDismiss = { showUserRegenConfirm = false },
-            text = { Text("会撤回这条消息并删除它后面的回复，然后重新发送") },
+            text = { Text(stringResource(R.string.rely_regen_confirm_text)) },
         )
     }
 
@@ -1382,7 +1382,7 @@ private fun MessagePartsBlock(
                     // 本块还在进行: 正在生成且它是最后一块 (后面还没有正文)
                     val blockLive = loading && blockIndex == groupedParts.lastIndex
                     val thisBlockExpanded = blockExpanded[blockIndex] == true
-                    val blockTitle = if (blockIndex == firstReasoningBlockIndex) "已深度思考" else "又想了想"
+                    val blockTitle = if (blockIndex == firstReasoningBlockIndex) stringResource(R.string.rely_thought_deep) else stringResource(R.string.rely_thought_again)
                     // 收起时隐藏工具条目; 运行中 / 等待审批 / 等待回答的工具始终显示 (需要用户看见或操作)
                     val shownSteps = block.steps.filter { step ->
                         when (step) {
@@ -1440,7 +1440,7 @@ private fun MessagePartsBlock(
                                                     onLongClick = onBubbleLongClick,
                                                     toolCount = if (isBlockHeader) blockToolCount else 0,
                                                     onToolsExpandedChange = if (isBlockHeader) ({ v: Boolean -> blockExpanded[blockIndex] = v }) else null,
-                                                    titlePrefix = if (isBlockHeader) blockTitle else "再想想",
+                                                    titlePrefix = if (isBlockHeader) blockTitle else stringResource(R.string.rely_thought_more),
                                                     groupLoading = if (isBlockHeader) blockLive else null,
                                                     extraDuration = if (isBlockHeader) blockExtraDuration else kotlin.time.Duration.ZERO,
                                                     showSeconds = isBlockHeader,
