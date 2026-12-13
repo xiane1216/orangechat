@@ -1042,7 +1042,7 @@ addAll(localTools.getTools(assistant.localTools, me.rerere.rikkahub.data.ai.tool
                 // 拉黑后申请解除（始终注册，聊天与心跳两处装配点同步插入，保持前缀同构）
                 add(createRequestUnblockToolFor(assistant.id, conversationId))
                 // 拍一拍（始终注册，聊天与心跳两处装配点同步插入，保持前缀同构）
-                add(me.rerere.rikkahub.data.ai.tools.createPatUserTool())
+                add(me.rerere.rikkahub.data.ai.tools.createPatUserTool(settingsStore, assistant.id))
                 // Plugin tools
                     addAll(pluginToolProvider.getTools())
                 },
@@ -1379,7 +1379,7 @@ addAll(localTools.getTools(assistant.localTools, me.rerere.rikkahub.data.ai.tool
                 // 拉黑后申请解除（始终注册，聊天与心跳两处装配点同步插入，保持前缀同构）
                 add(createRequestUnblockToolFor(assistant.id, conversationId))
                 // 拍一拍（始终注册，聊天与心跳两处装配点同步插入，保持前缀同构）
-                add(me.rerere.rikkahub.data.ai.tools.createPatUserTool())
+                add(me.rerere.rikkahub.data.ai.tools.createPatUserTool(settingsStore, assistant.id))
                 // Plugin tools
                 addAll(pluginToolProvider.getTools())
             },
@@ -1921,7 +1921,7 @@ addAll(localTools.getTools(assistant.localTools, me.rerere.rikkahub.data.ai.tool
                     conversationId = conversationId,
                     notice = "我 拍了拍 $assistantName$suffix",
                     reminder = "【系统提醒】${userName}拍了拍你$suffix（微信拍一拍）",
-                    answer = false,
+                    answer = true,
                 )
             } catch (e: Exception) {
                 if (e is CancellationException) throw e

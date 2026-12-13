@@ -112,8 +112,31 @@ import kotlin.uuid.Uuid
 @Composable
 fun ChatPage(id: Uuid, text: String?, files: List<Uri>, nodeId: Uuid? = null, autoStartVoice: Boolean = false) {
     val baseDensity = me.rerere.rikkahub.ui.theme.LocalBaseDensity.current ?: androidx.compose.ui.platform.LocalDensity.current
-    CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides baseDensity) {
-        ChatPageImpl(id = id, text = text, files = files, nodeId = nodeId, autoStartVoice = autoStartVoice)
+    // 聊天页文字始终按简体排版：香港繁体下标点居中，正文看着别扭
+    val zhCN = androidx.compose.ui.text.intl.LocaleList("zh-CN")
+    val typo = androidx.compose.material3.MaterialTheme.typography
+    val chatTypo = androidx.compose.runtime.remember(typo) {
+        fun androidx.compose.ui.text.TextStyle.cn() = copy(localeList = zhCN)
+        typo.copy(
+            displayLarge = typo.displayLarge.cn(), displayMedium = typo.displayMedium.cn(), displaySmall = typo.displaySmall.cn(),
+            headlineLarge = typo.headlineLarge.cn(), headlineMedium = typo.headlineMedium.cn(), headlineSmall = typo.headlineSmall.cn(),
+            titleLarge = typo.titleLarge.cn(), titleMedium = typo.titleMedium.cn(), titleSmall = typo.titleSmall.cn(),
+            bodyLarge = typo.bodyLarge.cn(), bodyMedium = typo.bodyMedium.cn(), bodySmall = typo.bodySmall.cn(),
+            labelLarge = typo.labelLarge.cn(), labelMedium = typo.labelMedium.cn(), labelSmall = typo.labelSmall.cn(),
+        )
+    }
+    val chatTextStyle = androidx.compose.material3.LocalTextStyle.current.copy(localeList = zhCN)
+    androidx.compose.material3.MaterialTheme(
+        colorScheme = androidx.compose.material3.MaterialTheme.colorScheme,
+        shapes = androidx.compose.material3.MaterialTheme.shapes,
+        typography = chatTypo,
+    ) {
+        CompositionLocalProvider(
+            androidx.compose.ui.platform.LocalDensity provides baseDensity,
+            androidx.compose.material3.LocalTextStyle provides chatTextStyle,
+        ) {
+            ChatPageImpl(id = id, text = text, files = files, nodeId = nodeId, autoStartVoice = autoStartVoice)
+        }
     }
 }
 
