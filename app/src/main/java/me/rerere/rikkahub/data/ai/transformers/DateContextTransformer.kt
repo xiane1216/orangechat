@@ -28,12 +28,28 @@ object DateContextTransformer : InputMessageTransformer {
         val display = ctx.settings.displaySetting
         // 纪念日卡片 (总开关关闭时不注入) + 经期背景 (只在前后几天注入)
         val dateCard = if (display.anniversaryEnabled) AnniversaryCalendar.buildDateCard(display, today) else null
+        // 经期背景：一句陈述追加到 system 末尾（像网关记忆一样放在背景里），不贴在她的消息后面
         val periodCard = me.rerere.rikkahub.data.period.PeriodLogic.buildCard(display, today)
-        val card = listOfNotNull(dateCard, periodCard).joinToString("\n\n").ifEmpty { null } ?: return messages
+        val withPeriod = if (periodCard == null) messages else {
+            val si = messages.indexOfFirst { it.role == MessageRole.SYSTEM }
+            if (si >= 0) {
+                val sys = messages[si]
+                if (sys.toText().contains(periodCard)) messages
+                else {
+                    val ti = sys.parts.indexOfLast { it is UIMessagePart.Text }
+                    val newSys = if (ti >= 0) sys.copy(parts = sys.parts.mapIndexed { i, p ->
+                        if (i == ti) (p as UIMessagePart.Text).let { it.copy(text = it.text + "\n\n" + periodCard) } else p
+                    }) else sys.copy(parts = sys.parts + UIMessagePart.Text(periodCard))
+                    messages.toMutableList().apply { this[si] = newSys }
+                }
+            } else listOf(UIMessage.system(periodCard)) + messages
+        }
+        val card = dateCard ?: return withPeriod
+        @Suppress("NAME_SHADOWING") val messages = withPeriod
 
         // 幂等保护: 最后一条消息已带卡片时不重复追加 (防同一条消息被转换两次)
         val lastText = messages.lastOrNull()?.toText()
-        if (lastText?.contains("<date_context>") == true || lastText?.contains("<period_context>") == true) return messages
+        if (lastText?.contains("<date_context>") == true) return messages
 
         val last = messages.lastOrNull()
             ?: return listOf(UIMessage.user(card))

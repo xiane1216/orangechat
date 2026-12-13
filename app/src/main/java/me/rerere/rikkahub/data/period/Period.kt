@@ -124,31 +124,28 @@ object PeriodLogic {
 
     private fun md(d: LocalDate) = "${d.monthValue}月${d.dayOfMonth}日"
 
+    const val PERIOD_BG_MARK = "【背景·"
+
     /** 注入给 AI 的一段背景；平常日子和没记录时返回 null（不注入） */
     fun buildCard(display: DisplaySetting, today: LocalDate): String? {
         if (!display.periodEnabled) return null
         val name = display.userNickname.trim().ifEmpty { "宝宝" }
+        // 只写日期不写「第几天」：内容只在状态变化时变，放在 system 里不频繁破坏缓存
         val body = when (val s = status(display, today)) {
             is PeriodStatus.Spotting -> buildString {
-                append("${md(s.since)}起有褐色分泌物，可能快来了，还没见血，不确定。")
-                s.expected?.let { append("预计${md(it)}左右。") }
+                append("${md(s.since)}起有褐色分泌物，可能快来了。")
+                s.expected?.let { append("预计${md(it)}左右来。") }
             }
-            is PeriodStatus.InPeriod -> "经期第 ${s.day} 天，${md(s.start)}开始，预计${md(s.expectedEnd)}结束。"
-            is PeriodStatus.JustEnded -> {
-                val len = ChronoUnit.DAYS.between(s.start, s.end).toInt() + 1
-                "这次经期已结束：${md(s.start)}至${md(s.end)}，共 $len 天。预计下次${md(s.next)}左右。"
-            }
+            is PeriodStatus.InPeriod -> "${md(s.start)}来的月经，预计${md(s.expectedEnd)}结束。"
+            is PeriodStatus.JustEnded -> "上次经期${md(s.start)}至${md(s.end)}，已结束。预计下次${md(s.next)}左右。"
             is PeriodStatus.Upcoming -> buildString {
-                append("不在经期。")
-                s.lastEnd?.let { append("上次${md(s.lastStart)}至${md(it)}。") }
-                append(if (s.days == 0) "预计今天来。" else "预计下次${md(s.next)}左右，还有 ${s.days} 天。")
+                s.lastEnd?.let { append("上次经期${md(s.lastStart)}至${md(it)}。") }
+                append("预计下次${md(s.next)}左右。")
             }
-            is PeriodStatus.Late -> "不在经期。预计${md(s.expected)}来，已推迟 ${s.days} 天，还没记录。"
+            is PeriodStatus.Late -> "预计${md(s.expected)}来，还没有来。"
             else -> return null
         }
-        return "<period_context>\n【背景·${name}的经期】$body\n" +
-            "只是让你心里有数。不要主动提，不要在问候和道别里带上。她说不舒服、肚子疼、想吃冰的，或自己聊到时，再自然地用上。\n" +
-            "</period_context>"
+        return "$PERIOD_BG_MARK${name}的经期】$body"
     }
 
     /** 页面上的一句状态 */
