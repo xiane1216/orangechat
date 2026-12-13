@@ -26,6 +26,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -243,6 +244,7 @@ fun SettingDisplayColorPage(vm: SettingVM = koinViewModel()) {
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             item {
+                key(followSystem, editTarget) {
                 WxCardGroup(
                     modifier = Modifier.padding(horizontal = 8.dp),
                     title = { Text("颜色方案") },
@@ -308,6 +310,7 @@ fun SettingDisplayColorPage(vm: SettingVM = koinViewModel()) {
                             )
                         }
                     }
+                }
                 }
             }
             item {

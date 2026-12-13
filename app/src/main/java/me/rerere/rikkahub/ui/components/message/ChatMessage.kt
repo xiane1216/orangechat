@@ -1078,9 +1078,10 @@ private fun MessageQuoteBar(
     modifier: Modifier = Modifier,
 ) {
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val nameColor = if (dark) Color(0xFF5E5E5E) else Color(0xFFB0B0B0)
-    val textColor = if (dark) Color(0xFF808080) else Color(0xFF9A9A9A)
-    val bg = if (dark) Color(0xFF1B1B1B) else Color(0xFFEBEBEB)
+    val nameColor = if (dark) Color(0xFF5E5E5E) else Color(0xFFBDBDBD)
+    val textColor = if (dark) Color(0xFF808080) else Color(0xFFA6A6A6)
+    val bg = Color(0xFF1B1B1B)
+    val lineColor = Color(0xFFE2E2E2)
     val author = assistant?.let { a ->
         val remark = a.contactRemark.ifBlank { a.name }
         if (quote.quotedAuthor == a.name || (a.contactRemark.isNotBlank() && quote.quotedAuthor == a.contactRemark)) remark.ifBlank { quote.quotedAuthor } else null
@@ -1099,10 +1100,24 @@ private fun MessageQuoteBar(
         color = textColor,
         maxLines = 2,
         overflow = TextOverflow.Ellipsis,
-        modifier = modifier
-            .clip(RoundedCornerShape(5.dp))
-            .background(bg)
-            .padding(horizontal = 8.dp, vertical = 5.dp),
+        modifier = if (dark) {
+            modifier
+                .clip(RoundedCornerShape(5.dp))
+                .background(bg)
+                .padding(horizontal = 8.dp, vertical = 5.dp)
+        } else {
+            // 浅色：无底色，左侧一条细灰线
+            modifier
+                .drawBehind {
+                    drawLine(
+                        color = lineColor,
+                        start = Offset(x = 0.75.dp.toPx(), y = 0f),
+                        end = Offset(x = 0.75.dp.toPx(), y = size.height),
+                        strokeWidth = 1.5.dp.toPx(),
+                    )
+                }
+                .padding(start = 7.dp, top = 1.dp, bottom = 1.dp)
+        },
     )
 }
 
