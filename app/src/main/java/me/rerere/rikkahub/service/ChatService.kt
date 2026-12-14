@@ -1043,6 +1043,10 @@ addAll(localTools.getTools(assistant.localTools, me.rerere.rikkahub.data.ai.tool
                 add(createRequestUnblockToolFor(assistant.id, conversationId))
                 // 拍一拍（始终注册，聊天与心跳两处装配点同步插入，保持前缀同构）
                 add(me.rerere.rikkahub.data.ai.tools.createPatUserTool(settingsStore, assistant.id))
+                // 玩具（配过玩具才注册，聊天与心跳两处装配点同步插入）
+                if (me.rerere.rikkahub.data.toy.ToyManager.hasPairedToy(context)) {
+                    addAll(me.rerere.rikkahub.data.ai.tools.createToyTools(context))
+                }
                 // Plugin tools
                     addAll(pluginToolProvider.getTools())
                 },
@@ -1380,6 +1384,10 @@ addAll(localTools.getTools(assistant.localTools, me.rerere.rikkahub.data.ai.tool
                 add(createRequestUnblockToolFor(assistant.id, conversationId))
                 // 拍一拍（始终注册，聊天与心跳两处装配点同步插入，保持前缀同构）
                 add(me.rerere.rikkahub.data.ai.tools.createPatUserTool(settingsStore, assistant.id))
+                // 玩具（配过玩具才注册，聊天与心跳两处装配点同步插入）
+                if (me.rerere.rikkahub.data.toy.ToyManager.hasPairedToy(context)) {
+                    addAll(me.rerere.rikkahub.data.ai.tools.createToyTools(context))
+                }
                 // Plugin tools
                 addAll(pluginToolProvider.getTools())
             },
