@@ -299,7 +299,14 @@ object ToyManager {
                 }
             }
             scope.launch {
-                delay(300)
+                delay(600)
+                pendingConnect?.complete(true)
+            }
+        }
+
+        override fun onDescriptorWrite(g: BluetoothGatt, d: BluetoothGattDescriptor, status: Int) {
+            scope.launch {
+                delay(100)
                 pendingConnect?.complete(true)
             }
         }
@@ -363,18 +370,20 @@ object ToyManager {
         pendingWrite = done
         val started = runCatching {
             if (Build.VERSION.SDK_INT >= 33) {
-                g.writeCharacteristic(c, bytes, BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT) == BluetoothGatt.GATT_SUCCESS
+                g.writeCharacteristic(c, bytes, BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE) == BluetoothGatt.GATT_SUCCESS
             } else {
                 @Suppress("DEPRECATION")
                 c.value = bytes
-                c.writeType = BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
+                c.writeType = BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE
                 @Suppress("DEPRECATION")
                 g.writeCharacteristic(c)
             }
         }.getOrDefault(false)
-        val ok = started && (withTimeoutOrNull(1500) { done.await() } == true)
+        // 青提 FFE1 只支持无响应写入；回调不一定来，发出去就算成功，间隔 100ms 同官方
+        if (started) withTimeoutOrNull(150) { done.await() }
         pendingWrite = null
-        ok
+        delay(100)
+        started
     }
 
     private suspend fun applySuck(mode: Int, level: Int): Boolean {
