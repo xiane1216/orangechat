@@ -1370,4 +1370,5 @@
   <string name="rely_group_this_month">This month</string>
   <string name="rely_group_month">Month %1$d</string>
   <string name="rely_group_year_month">%2$d/%1$d</string>
+    <string name="rely_gateway_console">Gateway console</string>
 </resources>

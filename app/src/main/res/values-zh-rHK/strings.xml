@@ -1360,4 +1360,5 @@
   <string name="rely_group_this_month">本月</string>
   <string name="rely_group_month">%1$d月</string>
   <string name="rely_group_year_month">%1$d年%2$d月</string>
+    <string name="rely_gateway_console">閘道控制台</string>
 </resources>

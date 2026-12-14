@@ -166,6 +166,11 @@ fun MainMeTab(vm: MainVM, bottomSpace: Dp) {
                         leadingContent = { RowIcon(R.drawable.ic_lc_chart_no_axes_column) },
                         headlineContent = { Text(stringResource(R.string.rely_stats)) },
                     )
+                    item(
+                        onClick = { navController.navigate(Screen.GatewayConsole) },
+                        leadingContent = { RowIcon(R.drawable.ic_lc_server) },
+                        headlineContent = { Text(stringResource(R.string.rely_gateway_console)) },
+                    )
                 }
             }
 

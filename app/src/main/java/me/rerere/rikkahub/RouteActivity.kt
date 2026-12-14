@@ -477,6 +477,10 @@ class RouteActivity : ComponentActivity() {
                                 me.rerere.rikkahub.ui.pages.main.MeSettingsPage()
                             }
 
+                            entry<Screen.GatewayConsole> {
+                                me.rerere.rikkahub.ui.pages.main.GatewayConsolePage()
+                            }
+
                             entry<Screen.MyProfile> {
                                 me.rerere.rikkahub.ui.pages.main.MyProfilePage()
                             }
@@ -973,6 +977,9 @@ sealed interface Screen : NavKey {
 
     @Serializable
     data object MeSettings : Screen
+
+    @Serializable
+    data object GatewayConsole : Screen
 
     @Serializable
     data object MyProfile : Screen
