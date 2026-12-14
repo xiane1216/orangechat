@@ -760,6 +760,10 @@ entry<Screen.Extensions> {
                                 me.rerere.rikkahub.ui.pages.setting.SettingToyPage()
                             }
 
+                            entry<Screen.SettingStudy> {
+                                me.rerere.rikkahub.ui.pages.setting.SettingStudyPage()
+                            }
+
                             entry<Screen.SettingPrivilegeCard> {
                                 SettingPrivilegeCardPage()
                             }
@@ -1188,6 +1192,9 @@ sealed interface Screen : NavKey {
 
     @Serializable
     data object SettingToy : Screen
+
+    @Serializable
+    data object SettingStudy : Screen
 
     @Serializable
     data object SettingPrivilegeCard : Screen

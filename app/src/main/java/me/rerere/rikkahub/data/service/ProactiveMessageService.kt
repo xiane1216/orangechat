@@ -50,6 +50,7 @@ import me.rerere.rikkahub.data.ai.tools.buildMemoryTools
 import me.rerere.rikkahub.data.ai.tools.buildWriteFilesTool
 import me.rerere.rikkahub.data.ai.transformers.TimeReminderTransformer
 import me.rerere.rikkahub.data.ai.transformers.DateContextTransformer
+import me.rerere.rikkahub.data.ai.transformers.StudyContextTransformer
 import me.rerere.rikkahub.data.ai.transformers.PromptInjectionTransformer
 import me.rerere.rikkahub.data.ai.transformers.PlaceholderTransformer
 import me.rerere.rikkahub.data.ai.transformers.DocumentAsPromptTransformer
@@ -525,6 +526,7 @@ class ProactiveMessageTriggerService : android.app.Service(), KoinComponent {
             DocumentAsPromptTransformer,
             OcrTransformer,
             DateContextTransformer,
+            StudyContextTransformer,
         )
     }
 

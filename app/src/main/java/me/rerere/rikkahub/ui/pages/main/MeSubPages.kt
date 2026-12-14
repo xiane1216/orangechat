@@ -148,6 +148,10 @@ fun CompanionPage() {
                     CompanionLink(R.drawable.ic_lc_sparkles, "玩具", null) {
                         navController.navigate(Screen.SettingToy)
                     }
+                    CompanionDivider()
+                    CompanionLink(R.drawable.ic_lc_book_open, "学习", null) {
+                        navController.navigate(Screen.SettingStudy)
+                    }
                 }
             }
 

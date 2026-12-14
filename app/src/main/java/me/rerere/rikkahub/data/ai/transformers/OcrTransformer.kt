@@ -25,6 +25,7 @@ import me.rerere.rikkahub.data.datastore.SettingsStore
 import me.rerere.rikkahub.data.datastore.findModelById
 import me.rerere.rikkahub.data.datastore.findProvider
 import me.rerere.rikkahub.data.sticker.StickerLibraryRepository
+import me.rerere.rikkahub.data.study.StudyManager
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.get
 import java.io.File
@@ -88,6 +89,9 @@ object OcrTransformer : InputMessageTransformer, KoinComponent {
                                                 ?.buildOcrInterceptionText(part.url, message.role)
                                                 ?: "[表情包]"
                                         )
+                                    } else if (StudyManager.isStudyImageUrl(part.url)) {
+                                        // 学习页拍照打卡发出的图片: 走学习识图提示词
+                                        UIMessagePart.Text(performStudyOcr(part))
                                     } else {
                                         UIMessagePart.Text(performOcr(part))
                                     }
@@ -116,6 +120,40 @@ object OcrTransformer : InputMessageTransformer, KoinComponent {
                 ctx.processingStatus.value = null
             }
         }
+    }
+
+    /** 学习打卡照片识图: 用 settings.studyOcrPrompt, 结果前加「【学习打卡照片识别】」。缓存键与普通识图分开 */
+    suspend fun performStudyOcr(part: UIMessagePart.Image): String = runCatching {
+        val cacheKey = "study:" + part.url
+        cache.get(cacheKey)?.let { return it }
+
+        val settings = get<SettingsStore>().settingsFlow.value
+        val model = settings.findModelById(settings.ocrModelId) ?: return "【学习打卡照片识别】[Image]"
+        val providerSetting = model.findProvider(settings.providers) ?: return "【学习打卡照片识别】[Image]"
+        val provider = get<ProviderManager>().getProviderByType(providerSetting)
+        val result = provider.generateText(
+            providerSetting = providerSetting,
+            messages = listOf(
+                UIMessage.system(settings.studyOcrPrompt),
+                UIMessage(
+                    role = MessageRole.USER,
+                    parts = listOf(UIMessagePart.Image(part.url))
+                )
+            ),
+            params = TextGenerationParams(
+                // 同 performOcr: 强制注入 IMAGE 模态, 保证图片一定被序列化发送
+                model = model.copy(inputModalities = (model.inputModalities + Modality.IMAGE).distinct()),
+                customHeaders = model.customHeaders,
+                customBody = model.customBodies,
+            ),
+        )
+        val content = result.choices[0].message?.toText() ?: "[ERROR, OCR failed]"
+        Log.i(TAG, "performStudyOcr: $content")
+        val ocrResult = "【学习打卡照片识别】\n" + content.trim()
+        cache.put(cacheKey, ocrResult)
+        return ocrResult
+    }.getOrElse {
+        "【学习打卡照片识别】[ERROR, OCR failed: $it]"
     }
 
     suspend fun performOcr(part: UIMessagePart.Image): String = runCatching {

@@ -97,6 +97,7 @@ import me.rerere.rikkahub.data.ai.transformers.TemplateTransformer
 import me.rerere.rikkahub.data.ai.transformers.ThinkTagTransformer
 import me.rerere.rikkahub.data.ai.transformers.TimeReminderTransformer
 import me.rerere.rikkahub.data.ai.transformers.DateContextTransformer
+import me.rerere.rikkahub.data.ai.transformers.StudyContextTransformer
 import me.rerere.rikkahub.data.ai.transformers.VoiceMessageTransformer
 import me.rerere.rikkahub.data.ai.transformers.WorkspaceReminderTransformer
 import me.rerere.rikkahub.data.repository.WorkspaceRepository
@@ -167,6 +168,7 @@ private val inputTransformers by lazy {
         OcrTransformer,
         VoiceMessageTransformer,
         DateContextTransformer,
+        StudyContextTransformer,
     )
 }
 
@@ -1047,6 +1049,8 @@ addAll(localTools.getTools(assistant.localTools, me.rerere.rikkahub.data.ai.tool
                 if (me.rerere.rikkahub.data.toy.ToyManager.hasPairedToy(context)) {
                     addAll(me.rerere.rikkahub.data.ai.tools.createToyTools(context))
                 }
+                // 学习（始终注册，聊天与心跳两处装配点同步插入）
+                addAll(me.rerere.rikkahub.data.ai.tools.createStudyTools())
                 // Plugin tools
                     addAll(pluginToolProvider.getTools())
                 },
@@ -1388,6 +1392,8 @@ addAll(localTools.getTools(assistant.localTools, me.rerere.rikkahub.data.ai.tool
                 if (me.rerere.rikkahub.data.toy.ToyManager.hasPairedToy(context)) {
                     addAll(me.rerere.rikkahub.data.ai.tools.createToyTools(context))
                 }
+                // 学习（始终注册，聊天与心跳两处装配点同步插入）
+                addAll(me.rerere.rikkahub.data.ai.tools.createStudyTools())
                 // Plugin tools
                 addAll(pluginToolProvider.getTools())
             },

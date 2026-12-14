@@ -17,6 +17,8 @@ import me.rerere.hugeicons.stroke.MessageMultiple01
 import me.rerere.hugeicons.stroke.Notebook01
 import me.rerere.hugeicons.stroke.Tools
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -61,6 +63,7 @@ import me.rerere.ai.provider.ModelType
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.ai.prompts.DEFAULT_COMPRESS_PROMPT
 import me.rerere.rikkahub.data.ai.prompts.DEFAULT_OCR_PROMPT
+import me.rerere.rikkahub.data.ai.prompts.DEFAULT_STUDY_OCR_PROMPT
 import me.rerere.rikkahub.data.ai.prompts.DEFAULT_SUGGESTION_PROMPT
 import me.rerere.rikkahub.data.ai.prompts.DEFAULT_TITLE_PROMPT
 import me.rerere.rikkahub.data.ai.prompts.DEFAULT_TRANSLATION_PROMPT
@@ -513,6 +516,7 @@ private fun DefaultOcrModelSetting(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
@@ -541,6 +545,38 @@ private fun DefaultOcrModelSetting(
                             vm.updateSettings(
                                 settings.copy(
                                     ocrPrompt = DEFAULT_OCR_PROMPT
+                                )
+                            )
+                        }
+                    ) {
+                        Text(stringResource(R.string.setting_model_page_reset_to_default))
+                    }
+                }
+                FormItem(
+                    label = {
+                        Text("学习识图提示词")
+                    },
+                    description = {
+                        Text("只用于从「学习」页拍照打卡发出的图片；普通发图仍用上面的提示词，表情包另有专用提示词")
+                    }
+                ) {
+                    OutlinedTextField(
+                        value = settings.studyOcrPrompt,
+                        onValueChange = {
+                            vm.updateSettings(
+                                settings.copy(
+                                    studyOcrPrompt = it
+                                )
+                            )
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        maxLines = 10,
+                    )
+                    TextButton(
+                        onClick = {
+                            vm.updateSettings(
+                                settings.copy(
+                                    studyOcrPrompt = DEFAULT_STUDY_OCR_PROMPT
                                 )
                             )
                         }
