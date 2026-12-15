@@ -35,12 +35,17 @@ fun createToyTools(context: Context): List<Tool> {
             description = "查看宝宝的玩具（$name）：是否连上、电量、正在用的吮吸模式和档位、这一步还剩几秒。不确定当前状态时先调。无参数。",
             parameters = { InputSchema.Obj(properties = buildJsonObject {}) },
             execute = {
-                val ok = ToyManager.ensureConnected()
-                val battery = if (ok) ToyManager.refreshBattery() else null
+                // 没连就直接返回，不自动连、不扫描（宝宝在设置页自己连）
+                if (!ToyManager.isConnected()) {
+                    return@Tool result {
+                        put("connected", false)
+                        put("message", "玩具未连接")
+                    }
+                }
+                val battery = ToyManager.refreshBattery()
                 val s = ToyManager.state.value
                 result {
                     put("connected", s.connected)
-                    if (!ok) put("message", s.message ?: "没连上")
                     s.profile?.let {
                         put("device", it.displayName)
                         put("suck_modes", it.suckModes)
@@ -133,10 +138,10 @@ fun createToyTools(context: Context): List<Tool> {
                     }
                     steps += ToyStep(mode, level, sec)
                 }
-                if (!ToyManager.ensureConnected()) {
+                if (!ToyManager.isConnected()) {
                     return@Tool result {
                         put("success", false)
-                        put("error", ToyManager.state.value.message ?: "玩具没连上")
+                        put("error", "玩具未连接")
                     }
                 }
                 ToyManager.play(steps, repeat)

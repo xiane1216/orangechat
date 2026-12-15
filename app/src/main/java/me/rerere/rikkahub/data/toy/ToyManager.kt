@@ -156,6 +156,9 @@ object ToyManager {
         return perm && on
     }
 
+    /** 只看当前是否连着，不发起连接 */
+    fun isConnected(): Boolean = _state.value.connected && gatt != null
+
     /** 确保已连接：连着直接返回；有记住的设备直接连；否则扫描司沃康设备 */
     private val connectMutex = Mutex()
 
