@@ -168,7 +168,8 @@ fun MainChatsTab(vm: MainVM, bottomSpace: Dp) {
                             conversation = conversation,
                             preview = preview,
                             avatar = assistant?.avatar ?: Avatar.Dummy,
-                            assistantName = assistant?.contactDisplayName()
+                            // 列表第一行：他自己设的昵称；没设就用备注 / 助手名
+                            assistantName = assistant?.let { a -> a.contactNickname.trim().ifBlank { a.contactDisplayName() } }
                                 ?: stringResource(R.string.assistant_page_default_assistant),
                             loading = jobs.containsKey(conversation.id),
                             showDivider = i < group.count - 1,
@@ -344,7 +345,8 @@ private fun ConversationRow(
     onDelete: () -> Unit,
 ) {
     var showMenu by remember { mutableStateOf(false) }
-    val title = conversation.title.ifBlank { stringResource(R.string.chat_page_new_message) }
+    // 宝宝 12-21：列表第一行显示他的昵称，不再显示对话标题
+    val title = assistantName
     Box {
         // iOS 风：同一分组的会话连成一张白色圆角卡片（首行上圆角、末行下圆角）
         val rowShape = RoundedCornerShape(

@@ -6,6 +6,11 @@
 
 package me.rerere.rikkahub.ui.pages.chat
 
+import me.rerere.hugeicons.stroke.ArrowRight01
+import androidx.compose.ui.draw.shadow
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.statusBarsPadding
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -372,6 +377,9 @@ private fun ChatPageContent(
                     onBack = {
                         navController.resetTo(Screen.Main)
                     },
+                    onOpenProfile = {
+                        navController.navigate(Screen.ContactProfile(avatarAssistantId.toString()))
+                    },
                     onClickMenu = {
                         previewMode = !previewMode
                     },
@@ -622,6 +630,7 @@ private fun TopBar(
     onUpdateTitle: (String) -> Unit,
     onVoiceCall: () -> Unit,
     onBack: () -> Unit,
+    onOpenProfile: () -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
     val toaster = LocalToaster.current
@@ -629,84 +638,134 @@ private fun TopBar(
         onUpdateTitle(it)
     }
 
-    TopAppBar(
-        colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
-        navigationIcon = {
-            // 微信式：左上角是返回，回到主界面的会话列表（不再打开侧边抽屉）
-            IconButton(onClick = onBack) {
-                Icon(HugeIcons.ArrowLeft01, stringResource(R.string.back))
-            }
-        },
-        title = {
-            // 顶栏: 头像 + 对话标题 (窗口生成/手动设置, 可点击改名), 不放时间
-            val assistant = settings.getCurrentAssistant()
-            val editTitleWarning = stringResource(R.string.chat_page_edit_title_warning)
-            Surface(
-                onClick = {
-                    if (conversation.messageNodes.isNotEmpty()) {
-                        titleState.open(conversation.title)
-                    } else {
-                        toaster.show(editTitleWarning, type = ToastType.Warning)
-                    }
-                },
-                color = Color.Transparent,
+    // iOS 风顶栏（宝宝 12-21 定稿）：左右是半透明圆形悬浮按钮，中间他的头像 + 备注名，不显示对话标题
+    val assistant = settings.assistants.firstOrNull { it.id == conversation.assistantId } ?: settings.getCurrentAssistant()
+    val topName = assistant.contactRemark.trim()
+        .ifBlank { assistant.contactNickname.trim() }
+        .ifBlank { assistant.name.ifBlank { stringResource(R.string.assistant_page_default_assistant) } }
+    val dark = me.rerere.rikkahub.ui.theme.LocalDarkMode.current
+    val pageBg = MaterialTheme.colorScheme.background
+    val glass = if (dark) Color(0x9E28282C) else Color(0xB8FFFFFF)
+    val glassLine = if (dark) Color(0x14FFFFFF) else Color(0x0F000000)
+    val iconTint = if (dark) Color(0xFFF2F2F4) else Color(0xFF111111)
+    val glassMod = Modifier
+        .shadow(6.dp, CircleShape, clip = false, ambientColor = Color.Black.copy(alpha = 0.06f), spotColor = Color.Black.copy(alpha = 0.08f))
+        .clip(CircleShape)
+        .background(glass)
+        .border(0.5.dp, glassLine, CircleShape)
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(
+                androidx.compose.ui.graphics.Brush.verticalGradient(
+                    0f to pageBg.copy(alpha = 0.96f),
+                    0.6f to pageBg.copy(alpha = 0.75f),
+                    1f to pageBg.copy(alpha = 0f),
+                )
+            )
+            .statusBarsPadding()
+            .padding(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 12.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .padding(top = 8.dp)
+                .size(46.dp)
+                .then(glassMod)
+                .clickable(onClick = onBack),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(HugeIcons.ArrowLeft01, stringResource(R.string.back), tint = iconTint, modifier = Modifier.size(23.dp))
+        }
+
+        Column(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .clickable(
+                    interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                    indication = null,
+                    onClick = onOpenProfile,
+                ),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            UIAvatar(
+                name = assistant.name,
+                modifier = Modifier
+                    .size(54.dp)
+                    .shadow(6.dp, CircleShape, clip = false, ambientColor = Color.Black.copy(alpha = 0.06f), spotColor = Color.Black.copy(alpha = 0.08f)),
+                value = assistant.avatar,
+                loading = false,
+            )
+            Row(
+                modifier = Modifier
+                    .padding(top = 5.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(glass)
+                    .border(0.5.dp, glassLine, RoundedCornerShape(14.dp))
+                    .padding(horizontal = 12.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    UIAvatar(
-                        name = assistant.name,
-                        modifier = Modifier.size(30.dp),
-                        value = assistant.avatar,
-                        loading = false,
-                    )
-                    Text(
-                        text = conversation.title.ifBlank { stringResource(R.string.chat_page_new_chat) },
-                        maxLines = 1,
-                        style = MaterialTheme.typography.bodyMedium,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
+                Text(
+                    text = topName,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    color = iconTint,
+                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold),
+                    modifier = Modifier.widthIn(max = 160.dp),
+                )
+                Icon(
+                    HugeIcons.ArrowRight01, null,
+                    tint = iconTint.copy(alpha = 0.45f),
+                    modifier = Modifier.padding(start = 2.dp).size(12.dp),
+                )
             }
-        },
-        actions = {
-            IconButton(
-                onClick = {
-                    onNewChat()
-                }
-            ) {
-                Icon(HugeIcons.MessageAdd01, "New Message")
+        }
+
+        Row(
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .padding(top = 8.dp)
+                .height(46.dp)
+                .shadow(6.dp, RoundedCornerShape(23.dp), clip = false, ambientColor = Color.Black.copy(alpha = 0.06f), spotColor = Color.Black.copy(alpha = 0.08f))
+                .clip(RoundedCornerShape(23.dp))
+                .background(glass)
+                .border(0.5.dp, glassLine, RoundedCornerShape(23.dp)),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconButton(onClick = { onNewChat() }, modifier = Modifier.padding(start = 3.dp).size(44.dp)) {
+                Icon(HugeIcons.MessageAdd01, "New Message", tint = iconTint, modifier = Modifier.size(23.dp))
             }
 
             // 语音通话/聊天选项 收纳进 ··· 菜单 (定稿 UI)
             var topBarMenuExpanded by remember { mutableStateOf(false) }
-            androidx.compose.material3.IconButton(onClick = { topBarMenuExpanded = true }) {
-                Icon(HugeIcons.MoreVertical, "More")
+            Box {
+                androidx.compose.material3.IconButton(onClick = { topBarMenuExpanded = true }, modifier = Modifier.padding(end = 3.dp).size(44.dp)) {
+                    Icon(HugeIcons.MoreVertical, "More", tint = iconTint, modifier = Modifier.size(23.dp))
+                }
+                DropdownMenu(
+                    expanded = topBarMenuExpanded,
+                    onDismissRequest = { topBarMenuExpanded = false }
+                ) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.voice_call)) },
+                        leadingIcon = { Icon(HugeIcons.Voice, null) },
+                        onClick = {
+                            topBarMenuExpanded = false
+                            onVoiceCall()
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.more_options)) },
+                        leadingIcon = { Icon(HugeIcons.LeftToRightListBullet, null) },
+                        onClick = {
+                            topBarMenuExpanded = false
+                            onClickMenu()
+                        }
+                    )
+                }
             }
-            DropdownMenu(
-                expanded = topBarMenuExpanded,
-                onDismissRequest = { topBarMenuExpanded = false }
-            ) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.voice_call)) },
-                    leadingIcon = { Icon(HugeIcons.Voice, null) },
-                    onClick = {
-                        topBarMenuExpanded = false
-                        onVoiceCall()
-                    }
-                )
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.more_options)) },
-                    leadingIcon = { Icon(HugeIcons.LeftToRightListBullet, null) },
-                    onClick = {
-                        topBarMenuExpanded = false
-                        onClickMenu()
-                    }
-                )
-            }
-        },
-    )
+        }
+    }
     titleState.EditStateContent { title, onUpdate ->
         AlertDialog(
             onDismissRequest = {
