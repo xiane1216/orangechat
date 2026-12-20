@@ -122,7 +122,7 @@ fun ContactProfilePage(id: String) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .wxCard(WxColors.card, WxColors.cardBorder, corner = 16.dp)
+                            .wxCard(WxColors.card, WxColors.cardBorder, corner = 20.dp)
                             .padding(16.dp),
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {

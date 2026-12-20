@@ -60,6 +60,9 @@ import androidx.paging.compose.collectAsLazyPagingItems
 import androidx.paging.compose.itemKey
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.Screen
+import me.rerere.rikkahub.data.datastore.getCurrentAssistant
+import me.rerere.rikkahub.data.ai.tools.CONTACT_STATUS_DEFAULT
+import androidx.compose.ui.draw.shadow
 import me.rerere.rikkahub.data.datastore.getAssistantById
 import me.rerere.rikkahub.data.model.Avatar
 import me.rerere.rikkahub.data.model.Conversation
@@ -110,6 +113,16 @@ fun MainChatsTab(vm: MainVM, bottomSpace: Dp) {
                 .weight(1f),
             contentPadding = PaddingValues(bottom = bottomSpace),
         ) {
+            // iOS 风头部：当前联系人圆头像 + 上方状态小气泡 + 名字
+            item("hero") {
+                val heroAssistant = settings.getCurrentAssistant()
+                ChatsHero(
+                    avatar = heroAssistant.avatar,
+                    name = heroAssistant.contactDisplayName(),
+                    status = heroAssistant.contactStatus.ifBlank { CONTACT_STATUS_DEFAULT },
+                    onClick = { navController.navigate(Screen.ContactProfile(heroAssistant.id.toString())) },
+                )
+            }
             if (conversations.itemCount == 0) {
                 item("empty") {
                     Text(
@@ -159,6 +172,7 @@ fun MainChatsTab(vm: MainVM, bottomSpace: Dp) {
                                 ?: stringResource(R.string.assistant_page_default_assistant),
                             loading = jobs.containsKey(conversation.id),
                             showDivider = i < group.count - 1,
+                            isFirst = i == 0,
                             onClick = { navigateToChatPage(navController, conversation.id) },
                             onPin = { vm.togglePin(conversation) },
                             onRegenerateTitle = { vm.regenerateTitle(conversation) },
@@ -321,6 +335,7 @@ private fun ConversationRow(
     assistantName: String,
     loading: Boolean,
     showDivider: Boolean,
+    isFirst: Boolean = false,
     onClick: () -> Unit,
     onPin: () -> Unit,
     onRegenerateTitle: () -> Unit,
@@ -331,13 +346,19 @@ private fun ConversationRow(
     var showMenu by remember { mutableStateOf(false) }
     val title = conversation.title.ifBlank { stringResource(R.string.chat_page_new_message) }
     Box {
+        // iOS 风：同一分组的会话连成一张白色圆角卡片（首行上圆角、末行下圆角）
+        val rowShape = RoundedCornerShape(
+            topStart = if (isFirst) 20.dp else 0.dp,
+            topEnd = if (isFirst) 20.dp else 0.dp,
+            bottomStart = if (!showDivider) 20.dp else 0.dp,
+            bottomEnd = if (!showDivider) 20.dp else 0.dp,
+        )
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(
-                    if (conversation.isPinned) WxColors.card
-                    else WxColors.card.copy(alpha = 0f)
-                )
+                .padding(horizontal = 14.dp)
+                .clip(rowShape)
+                .background(WxColors.card)
                 .combinedClickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = LocalIndication.current,
@@ -347,7 +368,7 @@ private fun ConversationRow(
                 .padding(start = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            SquareAvatar(avatar = avatar, name = assistantName, size = 42.dp, corner = 8.dp)
+            SquareAvatar(avatar = avatar, name = assistantName, size = 44.dp, corner = 22.dp)
             Spacer(Modifier.width(12.dp))
             // 演示稿 .crow/.cbody：行高 72，文字块垂直居中，标题与预览间距 5，分隔线从文字起点开始
             Box(
@@ -367,7 +388,7 @@ private fun ConversationRow(
                             style = MaterialTheme.typography.bodyLarge.copy(
                                 fontSize = 15.sp,
                                 lineHeight = 20.sp,
-                                fontWeight = FontWeight.Normal,
+                                fontWeight = FontWeight.SemiBold,
                                 letterSpacing = 0.sp,
                             ),
                             color = WxColors.t1,
@@ -597,6 +618,55 @@ private fun ChatGroupHeader(
                         .border(1.dp, WxColors.cardBorder, pillShape)
                 )
                 .padding(horizontal = 7.dp),
+        )
+    }
+}
+
+
+/** 消息页头部（iOS 风）：状态小气泡 + 圆头像 + 名字，点头像进他的资料页 */
+@Composable
+private fun ChatsHero(
+    avatar: Avatar,
+    name: String,
+    status: String,
+    onClick: () -> Unit,
+) {
+    val heroTop = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 0.03f).dp
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = heroTop, bottom = 22.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            text = status,
+            style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp, lineHeight = 16.sp, letterSpacing = 0.sp),
+            color = WxColors.t1,
+            maxLines = 1,
+            modifier = Modifier
+                .shadow(4.dp, RoundedCornerShape(16.dp), clip = false,
+                    ambientColor = androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.05f),
+                    spotColor = androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.07f))
+                .clip(RoundedCornerShape(16.dp))
+                .background(WxColors.card)
+                .padding(horizontal = 12.dp, vertical = 5.dp),
+        )
+        Spacer(Modifier.height(10.dp))
+        SquareAvatar(
+            avatar = avatar,
+            name = name,
+            size = 68.dp,
+            corner = 34.dp,
+            modifier = Modifier
+                .clip(CircleShape)
+                .clickable(onClick = onClick),
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = name,
+            style = MaterialTheme.typography.titleSmall.copy(fontSize = 14.sp, lineHeight = 19.sp, fontWeight = FontWeight.SemiBold),
+            color = WxColors.t1,
+            maxLines = 1,
         )
     }
 }

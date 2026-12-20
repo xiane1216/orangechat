@@ -227,7 +227,7 @@ fun MyProfilePage() {
                     modifier = Modifier
                         .padding(horizontal = 12.dp)
                         .fillMaxWidth()
-                        .wxCard(WxColors.card, WxColors.cardBorder, corner = 12.dp)
+                        .wxCard(WxColors.card, WxColors.cardBorder, corner = 20.dp)
                         .clickable { editing = ProfileField.TOGETHER }
                         .padding(horizontal = 14.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,

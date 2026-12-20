@@ -108,16 +108,16 @@ fun TintedIcon(
 /** 演示稿配色（深色 / 浅色）：页面底色、分组卡片、卡片描边、分隔线 */
 object WxColors {
     val pageBackground: Color
-        @Composable get() = if (LocalDarkMode.current) Color(0xFF0C0C0C) else Color(0xFFF5F5F5)
+        @Composable get() = if (LocalDarkMode.current) Color(0xFF0B0B0C) else Color(0xFFEFEFF1)
 
     val card: Color
-        @Composable get() = if (LocalDarkMode.current) Color(0xFF161616) else Color(0xFFFFFFFF)
+        @Composable get() = if (LocalDarkMode.current) Color(0xFF1A1A1C) else Color(0xFFFFFFFF)
 
     val cardBorder: Color
-        @Composable get() = if (LocalDarkMode.current) Color(0xFF1D1D1D) else Color(0xFFECECEC)
+        @Composable get() = if (LocalDarkMode.current) Color(0xFF232326) else Color(0x00000000)
 
     val divider: Color
-        @Composable get() = if (LocalDarkMode.current) Color(0xFF232323) else Color(0xFFEFEFEF)
+        @Composable get() = if (LocalDarkMode.current) Color(0xFF26262A) else Color(0xFFEDEDEF)
 
     /** 主文字 */
     val t1: Color
@@ -133,7 +133,7 @@ object WxColors {
 
     /** 悬浮导航栏底色 */
     val navBackground: Color
-        @Composable get() = if (LocalDarkMode.current) Color(0xEB161616) else Color(0xF0FFFFFF)
+        @Composable get() = if (LocalDarkMode.current) Color(0xEB1E1E21) else Color(0xEBFFFFFF)
 }
 
 /** 主界面小字号（宝宝喜欢小字）：行标题 / 副标题 / 分组标题 / 页面标题 / 导航文字 / 筛选芯片 */
@@ -190,10 +190,18 @@ private val WxIconGap = 12.dp
 private val WxRowHeight = 52.dp
 
 /** 卡片容器：一张圆角卡片 + 细描边（演示稿 .grp / .mecard） */
-fun Modifier.wxCard(color: Color, border: Color, corner: Dp = 16.dp): Modifier = this
+fun Modifier.wxCard(color: Color, border: Color, corner: Dp = 20.dp): Modifier = this
+    // iOS 风：柔和阴影 + 大圆角，浅色无描边（cardBorder 透明），深色保留极细描边
+    .shadow(
+        elevation = 6.dp,
+        shape = RoundedCornerShape(corner),
+        clip = false,
+        ambientColor = Color.Black.copy(alpha = 0.05f),
+        spotColor = Color.Black.copy(alpha = 0.07f),
+    )
     .clip(RoundedCornerShape(corner))
     .background(color)
-    .border(BorderStroke(1.dp, border), RoundedCornerShape(corner))
+    .then(if (border.alpha > 0f) Modifier.border(BorderStroke(0.5.dp, border), RoundedCornerShape(corner)) else Modifier)
 
 /**
  * 微信式分组列表：整组一张圆角卡片，行间是从图标之后开始的细分隔线（演示稿 .grp/.cell）。
@@ -232,7 +240,7 @@ fun WxCardGroup(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .wxCard(cardColor, borderColor, corner = 14.dp)
+                .wxCard(cardColor, borderColor, corner = 20.dp)
         ) {
             items.forEachIndexed { index, item ->
                 if (index > 0) {
@@ -412,9 +420,9 @@ fun WxSearchBox(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .height(34.dp)
-            .wxCard(WxColors.card, WxColors.cardBorder, corner = 10.dp)
-            .padding(horizontal = 11.dp),
+            .height(38.dp)
+            .wxCard(WxColors.card, WxColors.cardBorder, corner = 19.dp)
+            .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         LcIcon(id = R.drawable.ic_lc_search, tint = WxColors.t3, size = 15.dp)

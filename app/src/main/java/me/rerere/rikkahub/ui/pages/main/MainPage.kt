@@ -6,6 +6,9 @@
 
 package me.rerere.rikkahub.ui.pages.main
 
+import me.rerere.rikkahub.ui.theme.LocalDarkMode
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.res.stringResource
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
@@ -131,15 +134,17 @@ private fun FloatingTabBar(
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .height(60.dp),
-        shape = RoundedCornerShape(30.dp),
+            .height(62.dp),
+        shape = RoundedCornerShape(31.dp),
         color = WxColors.navBackground,
         contentColor = WxColors.t1,
         shadowElevation = 8.dp,
-        border = BorderStroke(1.dp, WxColors.cardBorder),
+        border = BorderStroke(0.5.dp, WxColors.cardBorder),
     ) {
         Row(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(5.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             mainTabs.forEachIndexed { index, tab ->
@@ -166,6 +171,12 @@ private fun RowScope.TabItem(
         modifier = Modifier
             .weight(1f)
             .fillMaxHeight()
+            // 选中项：胶囊浅底（iOS 风）
+            .clip(RoundedCornerShape(26.dp))
+            .background(
+                if (selected) WxColors.t1.copy(alpha = if (LocalDarkMode.current) 0.09f else 0.06f)
+                else Color.Transparent
+            )
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
@@ -206,17 +217,22 @@ fun MainTopBar(
     title: String,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
+    // iOS 风大标题：靠左、加粗；长屏手机按屏高多留一点顶部空白，内容不挤在最上面
+    val extraTop = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 0.06f).dp
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .statusBarsPadding()
-            .height(52.dp)
+            .padding(top = extraTop)
+            .height(60.dp)
     ) {
         Text(
             text = title,
-            style = WxType.pageTitle,
+            style = WxType.pageTitle.copy(fontSize = 28.sp, lineHeight = 34.sp, fontWeight = FontWeight.Bold),
             color = WxColors.t1,
-            modifier = Modifier.align(Alignment.Center),
+            modifier = Modifier
+                .align(Alignment.CenterStart)
+                .padding(start = 20.dp),
         )
         CompositionLocalProvider(LocalContentColor provides WxColors.t1) {
             Row(

@@ -101,6 +101,7 @@ fun FontLanguageCardGroup(
     val navController = LocalNavController.current
     val context = LocalContext.current
     var showWeight by remember { mutableStateOf(false) }
+    var showFamily by remember { mutableStateOf(false) }
     var showLanguage by remember { mutableStateOf(false) }
     var languageTag by remember { mutableStateOf(currentAppLanguageTag(context)) }
     val followSystem = stringResource(R.string.rely_language_follow_system)
@@ -122,6 +123,12 @@ fun FontLanguageCardGroup(
             trailingContent = { WxValueChevron(sizeLabel) },
         )
         item(
+            onClick = { showFamily = true },
+            leadingContent = { RowIcon(R.drawable.ic_lc_file_text) },
+            headlineContent = { Text("字体") },
+            trailingContent = { WxValueChevron(if (displaySetting.useMiSans) "MiSans" else "手机自带") },
+        )
+        item(
             onClick = { showWeight = true },
             leadingContent = { RowIcon(R.drawable.ic_lc_message_square_text) },
             headlineContent = { Text(stringResource(R.string.rely_font_weight)) },
@@ -132,6 +139,35 @@ fun FontLanguageCardGroup(
             leadingContent = { RowIcon(R.drawable.ic_lc_languages) },
             headlineContent = { Text(stringResource(R.string.rely_language)) },
             trailingContent = { WxValueChevron(languageName) },
+        )
+    }
+
+    if (showFamily) {
+        AlertDialog(
+            onDismissRequest = { showFamily = false },
+            title = { Text("字体") },
+            text = {
+                Column {
+                    ChoiceRow(text = "手机自带", selected = !displaySetting.useMiSans) {
+                        onUpdate(displaySetting.copy(useMiSans = false))
+                        showFamily = false
+                    }
+                    ChoiceRow(text = "MiSans", selected = displaySetting.useMiSans) {
+                        onUpdate(displaySetting.copy(useMiSans = true))
+                        showFamily = false
+                    }
+                    Text(
+                        text = "MiSans 内置常用字，少数生僻字会用手机自带字体显示。",
+                        fontSize = 11.sp,
+                        lineHeight = 16.sp,
+                        color = WxColors.t2,
+                        modifier = Modifier.padding(top = 8.dp, start = 4.dp),
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showFamily = false }) { Text(stringResource(R.string.chat_page_cancel)) }
+            },
         )
     }
 

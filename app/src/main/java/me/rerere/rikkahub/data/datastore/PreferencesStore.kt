@@ -791,6 +791,8 @@ data class DisplaySetting(
     val uiScaleLevel: Int = 1,
     // 字体粗细: true = 常规字重 (400) 换成细体 (300), 写死的 Medium/SemiBold/Bold 不变
     val lightFontWeight: Boolean = false,
+    // 界面字体: true = MiSans（App 内置，常用字子集；缺字自动用系统字体补）, false = 手机自带
+    val useMiSans: Boolean = false,
     // ---- 我的资料页 ----
     val userPatSuffix: String = "",     // 拍一拍后缀: 「他 拍了拍 我{后缀}」
     val userSignature: String = "",     // 个性签名, 空 = 显示问候语

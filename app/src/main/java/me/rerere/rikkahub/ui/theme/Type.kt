@@ -41,6 +41,36 @@ val LightTypography = androidx.compose.material3.Typography(
     labelSmall = Typography.labelSmall.toLightWeight(),
 )
 
+/** MiSans（小米免费商用字体，GB2312 常用字 + 符号子集），字重 300/400/500/600/700 */
+val MiSansFamily = FontFamily(
+    Font(R.font.misans_light, FontWeight.W300),
+    Font(R.font.misans_regular, FontWeight.W400),
+    Font(R.font.misans_medium, FontWeight.W500),
+    Font(R.font.misans_semibold, FontWeight.W600),
+    Font(R.font.misans_bold, FontWeight.W700),
+)
+
+private fun TextStyle.withMiSans(): TextStyle = copy(fontFamily = MiSansFamily)
+
+/** 把整套 Typography 换成 MiSans（字号字重不变） */
+fun androidx.compose.material3.Typography.withMiSans() = androidx.compose.material3.Typography(
+    displayLarge = displayLarge.withMiSans(),
+    displayMedium = displayMedium.withMiSans(),
+    displaySmall = displaySmall.withMiSans(),
+    headlineLarge = headlineLarge.withMiSans(),
+    headlineMedium = headlineMedium.withMiSans(),
+    headlineSmall = headlineSmall.withMiSans(),
+    titleLarge = titleLarge.withMiSans(),
+    titleMedium = titleMedium.withMiSans(),
+    titleSmall = titleSmall.withMiSans(),
+    bodyLarge = bodyLarge.withMiSans(),
+    bodyMedium = bodyMedium.withMiSans(),
+    bodySmall = bodySmall.withMiSans(),
+    labelLarge = labelLarge.withMiSans(),
+    labelMedium = labelMedium.withMiSans(),
+    labelSmall = labelSmall.withMiSans(),
+)
+
 @OptIn(ExperimentalTextApi::class)
 val JetbrainsMono = FontFamily(
     Font(

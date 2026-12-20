@@ -70,7 +70,7 @@ fun MainMeTab(vm: MainVM, bottomSpace: Dp) {
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 6.dp)
-                        .wxCard(WxColors.card, WxColors.cardBorder, corner = 12.dp)
+                        .wxCard(WxColors.card, WxColors.cardBorder, corner = 20.dp)
                         .clickable { navController.navigate(Screen.MyProfile) },
                 ) {
                     Box(

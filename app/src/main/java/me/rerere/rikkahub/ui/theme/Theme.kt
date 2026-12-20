@@ -170,7 +170,11 @@ fun RikkahubTheme(
         else Density(density = baseDensity.density * uiScale, fontScale = baseDensity.fontScale)
     }
     val lightWeight = settings.displaySetting.lightFontWeight
-    val typography = remember(lightWeight) { if (lightWeight) LightTypography else Typography }
+    val useMiSans = settings.displaySetting.useMiSans
+    val typography = remember(lightWeight, useMiSans) {
+        val base = if (lightWeight) LightTypography else Typography
+        if (useMiSans) base.withMiSans() else base
+    }
 
     CompositionLocalProvider(
         LocalDarkMode provides darkTheme,

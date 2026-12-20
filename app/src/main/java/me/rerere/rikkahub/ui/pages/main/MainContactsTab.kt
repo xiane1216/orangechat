@@ -90,7 +90,7 @@ fun MainContactsTab(vm: MainVM, bottomSpace: Dp) {
                     value = query,
                     onValueChange = { query = it },
                     placeholder = stringResource(R.string.rely_search),
-                    modifier = Modifier.padding(start = 14.dp, end = 14.dp, top = 2.dp, bottom = 10.dp),
+                    modifier = Modifier.padding(start = 14.dp, end = 14.dp, top = 20.dp, bottom = 10.dp),
                 )
             }
             item("new_friends") {
@@ -172,7 +172,7 @@ private fun ContactCard(
         modifier = Modifier
             .padding(horizontal = 14.dp)
             .fillMaxWidth()
-            .wxCard(WxColors.card, WxColors.cardBorder, corner = 14.dp)
+            .wxCard(WxColors.card, WxColors.cardBorder, corner = 20.dp)
     ) {
         contacts.forEachIndexed { index, assistant ->
             if (index > 0) {
@@ -194,8 +194,8 @@ private fun ContactCard(
                 SquareAvatar(
                     avatar = assistant.avatar,
                     name = displayName,
-                    size = 36.dp,
-                    corner = 8.dp,
+                    size = 40.dp,
+                    corner = 20.dp,
                 )
                 Spacer(Modifier.width(12.dp))
                 Text(
