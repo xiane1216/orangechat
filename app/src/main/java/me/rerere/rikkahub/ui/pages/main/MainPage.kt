@@ -218,7 +218,7 @@ fun MainTopBar(
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     // iOS 风大标题：靠左、加粗；长屏手机按屏高多留一点顶部空白，内容不挤在最上面
-    val extraTop = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 0.06f).dp
+    val extraTop = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 0.03f).dp
     Box(
         modifier = Modifier
             .fillMaxWidth()

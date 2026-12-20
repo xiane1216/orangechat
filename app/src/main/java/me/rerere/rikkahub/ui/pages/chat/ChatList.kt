@@ -388,13 +388,13 @@ private fun ChatListNormal(
             state = state,
             // 水平 6dp: AI 组 (头像+气泡+思考链+小字) 整体贴左, 用户组整体贴右, 像微信那样
             // 靠边但留一点缝隙; 组是 fillMaxWidth 的整体, 收窄边距即整组平移
-            contentPadding = PaddingValues(start = 6.dp, end = 6.dp) +
+            // 顶部留白放进 contentPadding（而不是外层 padding），消息上滑时从半透明渐隐顶栏底下穿过（iOS 风）
+            contentPadding = PaddingValues(start = 6.dp, end = 6.dp, top = innerPadding.calculateTopPadding()) +
                 PaddingValues(bottom = 32.dp + innerPadding.calculateBottomPadding()),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier
-                .fillMaxSize()
-                .padding(top = innerPadding.calculateTopPadding()),
+                .fillMaxSize(),
         ) {
             itemsIndexed(
                 items = displayGroups,
