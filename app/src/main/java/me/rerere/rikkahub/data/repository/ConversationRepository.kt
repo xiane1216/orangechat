@@ -143,6 +143,14 @@ class ConversationRepository(
         }
     }
 
+    /** 主页消息列表：全部会话（置顶、更新时间倒序），不分页 */
+    fun getAllConversationsLight(): Flow<List<Conversation>> =
+        conversationDAO.getAllConversationsLight().map { list -> list.map { conversationSummaryToConversation(it) } }
+
+    /** 主页消息列表：某文件夹内会话，不分页 */
+    fun getConversationsOfFolderLight(folderId: Uuid): Flow<List<Conversation>> =
+        conversationDAO.getConversationsOfFolderLight(folderId.toString()).map { list -> list.map { conversationSummaryToConversation(it) } }
+
     suspend fun getConversationsOfAssistantPage(
         assistantId: Uuid,
         offset: Int,

@@ -8,8 +8,6 @@ package me.rerere.rikkahub.ui.pages.main
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import androidx.paging.PagingData
-import androidx.paging.cachedIn
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -62,18 +60,18 @@ class MainVM(
         .flatMapLatest { folderRepo.getFoldersOfAssistant(it) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    val conversations: Flow<PagingData<Conversation>> =
+    // 不分页：分页 + 折叠分组会在刷新后丢掉近期会话（只剩旧月份，点开才补上）
+    val conversations: StateFlow<List<Conversation>?> =
         combine(_folderMode, _selectedFolderId) { mode, folderId -> mode to folderId }
             .distinctUntilChanged()
             .flatMapLatest { (mode, folderId) ->
                 if (mode && folderId != null) {
-                    conversationRepo.getConversationsOfFolderPaging(folderId)
+                    conversationRepo.getConversationsOfFolderLight(folderId)
                 } else {
-                    // 空关键字 = 全部会话（LIKE '%%'），已按置顶、更新时间倒序
-                    conversationRepo.searchConversationsPaging("")
+                    conversationRepo.getAllConversationsLight()
                 }
             }
-            .cachedIn(viewModelScope)
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
     val conversationJobs = chatService.getConversationJobs()
 

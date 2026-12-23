@@ -56,7 +56,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.paging.compose.collectAsLazyPagingItems
 import androidx.paging.compose.itemKey
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.Screen
@@ -75,7 +74,8 @@ import java.time.ZoneId
 fun MainChatsTab(vm: MainVM, bottomSpace: Dp) {
     val navController = LocalNavController.current
     val settings by vm.settings.collectAsStateWithLifecycle()
-    val conversations = vm.conversations.collectAsLazyPagingItems()
+    val conversationsOrNull by vm.conversations.collectAsStateWithLifecycle()
+    val conversations = conversationsOrNull ?: emptyList()
     val jobs by vm.conversationJobs.collectAsStateWithLifecycle(initialValue = emptyMap())
 
     var moveFolderTarget by remember { mutableStateOf<Conversation?>(null) }
@@ -100,12 +100,11 @@ fun MainChatsTab(vm: MainVM, bottomSpace: Dp) {
         )
 
         // 按时间分组（演示稿 v13）：置顶 / 今天 / 昨天 / 近 7 天 默认展开；本月及更早按月份默认收起。
-        // 组标题吸顶，点一下展开 / 收起，右侧小数字是组内条数（按已加载的会话计）。
+        // 组标题吸顶，点一下展开 / 收起，右侧小数字是组内条数。
         // 展开 / 收起状态存成「与默认相反的组」集合（进程内全局状态），切 tab 回来还记得。
         val toggled = chatGroupToggles.value
-        val today = remember { LocalDate.now() }
-        val loaded = conversations.itemSnapshotList.items
-        val groups = remember(loaded, today) { buildChatGroups(loaded, today) }
+        val today = LocalDate.now()
+        val groups = remember(conversations, today) { buildChatGroups(conversations, today) }
 
         LazyColumn(
             modifier = Modifier
@@ -123,7 +122,7 @@ fun MainChatsTab(vm: MainVM, bottomSpace: Dp) {
                     onClick = { navController.navigate(Screen.ContactProfile(heroAssistant.id.toString())) },
                 )
             }
-            if (conversations.itemCount == 0) {
+            if (conversationsOrNull != null && conversations.isEmpty()) {
                 item("empty") {
                     Text(
                         text = stringResource(R.string.chat_page_no_conversations),
@@ -150,11 +149,9 @@ fun MainChatsTab(vm: MainVM, bottomSpace: Dp) {
                 if (open) {
                     items(
                         count = group.count,
-                        key = { i -> conversations.peek(group.start + i)?.id?.toString() ?: "pos_${group.start + i}" },
+                        key = { i -> conversations.getOrNull(group.start + i)?.id?.toString() ?: "pos_${group.start + i}" },
                     ) { i ->
-                        val index = group.start + i
-                        if (index >= conversations.itemCount) return@items
-                        val conversation = conversations[index] ?: return@items
+                        val conversation = conversations.getOrNull(group.start + i) ?: return@items
                         val assistant = settings.getAssistantById(conversation.assistantId)
                         val updateAtMillis = conversation.updateAt.toEpochMilli()
                         val preview by produceState(
@@ -183,15 +180,6 @@ fun MainChatsTab(vm: MainVM, bottomSpace: Dp) {
                         )
                     }
                 }
-            }
-            // 末尾若是收起的组，列表不会再访问后面的会话，分页就不会继续加载；
-            // 这里访问一下最后一条，让分页把更早的会话也加载进来（月份分组才完整）。
-            item("load_more") {
-                val count = conversations.itemCount
-                if (count > 0) {
-                    conversations[count - 1]
-                }
-                Spacer(Modifier.height(1.dp))
             }
         }
     }
