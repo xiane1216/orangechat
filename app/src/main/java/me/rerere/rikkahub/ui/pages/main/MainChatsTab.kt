@@ -201,7 +201,6 @@ fun MainChatsTab(vm: MainVM, bottomSpace: Dp) {
                             onClick = {
                                 vm.moveConversationToFolder(target, null)
                                 moveFolderTarget = null
-                                conversations.refresh()
                             },
                         )
                     }
@@ -212,7 +211,6 @@ fun MainChatsTab(vm: MainVM, bottomSpace: Dp) {
                             onClick = {
                                 vm.moveConversationToFolder(target, folder.id)
                                 moveFolderTarget = null
-                                conversations.refresh()
                             },
                         )
                     }
@@ -242,7 +240,6 @@ fun MainChatsTab(vm: MainVM, bottomSpace: Dp) {
                                 .combinedClickable(onClick = {
                                     vm.moveConversationToAssistant(target, assistant.id)
                                     moveAssistantTarget = null
-                                    conversations.refresh()
                                 })
                                 .padding(horizontal = 8.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -290,7 +287,6 @@ fun MainChatsTab(vm: MainVM, bottomSpace: Dp) {
                 TextButton(onClick = {
                     vm.deleteConversation(target)
                     deleteTarget = null
-                    conversations.refresh()
                 }) { Text(stringResource(R.string.chat_page_delete)) }
             },
             dismissButton = {
