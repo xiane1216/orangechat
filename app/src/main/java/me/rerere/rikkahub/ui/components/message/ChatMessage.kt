@@ -40,6 +40,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.DisableSelection
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
@@ -503,6 +504,9 @@ private fun CompactBubbleMenu(
         onDismissRequest = onDismissRequest,
         properties = PopupProperties(focusable = true),
     ) {
+        // 菜单浮层在气泡的 SelectionContainer 里调用, Popup 是另一棵布局树;
+        // 不隔开的话长按时选择排序会跨树比较位置而崩溃 (layouts are not part of the same hierarchy)
+        DisableSelection {
         Surface(
             shape = RoundedCornerShape(12.dp),
             color = MaterialTheme.colorScheme.surface,
@@ -516,6 +520,7 @@ private fun CompactBubbleMenu(
                 verticalArrangement = Arrangement.spacedBy(2.dp),
                 content = content,
             )
+        }
         }
     }
 }
