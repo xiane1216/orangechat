@@ -757,7 +757,7 @@ private fun MessageContentBlock(
                                       isUser = false, model = model, assistant = assistant,
                                       showAvatar = !displaySettings.singleAvatarForSplitBubbles || segIndex == firstVisibleSeg,
                                   ) {
-                                    if (displaySettings.showAssistantBubble) {
+                                    if (displaySettings.showAssistantBubble && !segment.isPreviewOnlyCodeBlock()) {
                                         BubbleSurface(
                                             tailOnLeft = true,
                                             imagePath = displaySettings.assistantBubbleImagePath,
@@ -812,7 +812,7 @@ private fun MessageContentBlock(
                         }
                     } else {
                       BubbleAvatarRow(isUser = false, model = model, assistant = assistant) {
-                        if (displaySettings.showAssistantBubble) {
+                        if (displaySettings.showAssistantBubble && !displayText.isPreviewOnlyCodeBlock()) {
                             BubbleSurface(
                                 tailOnLeft = true,
                                 imagePath = displaySettings.assistantBubbleImagePath,
@@ -2572,4 +2572,19 @@ private fun recalledQuoteText(quote: UIMessagePart.Quote): String {
     val segs = quote.quotedText.splitIntoBubbleSegments().filter { it.isNotBlank() }
     return if (state.whole || (segs.isNotEmpty() && segs.all { state.covers(it) })) RECALLED_QUOTE_TEXT
     else quote.quotedText
+}
+
+// 整段只是一个 html / svg 代码块时 (写完的, 或还在写的), 不再套聊天气泡,
+// 直接显示「他做的小页面」卡片 (卡片自己有边框, 套气泡会框中框)
+private fun String.isPreviewOnlyCodeBlock(): Boolean {
+    val t = trim()
+    if (t.length < 4 || !t.startsWith("```")) return false
+    val lang = t.substring(3).substringBefore('\n').trim().lowercase()
+    if (lang != "html" && lang != "svg") return false
+    val parts = t.split("```")
+    return when (parts.size) {
+        2 -> true
+        3 -> t.endsWith("```")
+        else -> false
+    }
 }
