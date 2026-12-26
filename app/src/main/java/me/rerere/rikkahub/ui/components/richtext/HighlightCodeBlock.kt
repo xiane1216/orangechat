@@ -643,6 +643,12 @@ private fun CodeBlockPreview(
     WebView(
         state = state,
         modifier = modifier.clip(RoundedCornerShape(4.dp)),
+        onCreated = {
+            // 内容比小窗高时不显示灰色滚动条, 也不出回弹阴影 (仍可滑动)
+            it.isVerticalScrollBarEnabled = false
+            it.isHorizontalScrollBarEnabled = false
+            it.overScrollMode = android.view.View.OVER_SCROLL_NEVER
+        },
     )
 }
 
