@@ -711,9 +711,9 @@ class ChatService(
      */
     suspend fun generateVoiceCallGreeting(conversationId: Uuid, userInitiated: Boolean = false): String? {
         val opening = if (userInitiated) {
-            "[系统事件] 她刚刚主动给你打来了语音电话，你已经接起来了，现在正在通话中。你先开口接她的电话，比如自然地问她怎么突然打过来，"
+            "[系统事件] 宝宝刚刚主动给你打来了语音电话，你已经接起来了，现在正在通话中。你先开口接宝宝的电话，比如自然地问宝宝怎么突然打过来，"
         } else {
-            "[系统事件] 她刚刚接通了你打来的语音电话，现在正在通话中。你先开口说第一句，"
+            "[系统事件] 宝宝刚刚接通了你打来的语音电话，现在正在通话中。你先开口说第一句，"
         }
         val eventDescription = opening + "像真的打电话那样，口语、简短，一两句就好，不要动作描写、括号或表情，不要提及\"系统事件\"\"工具\"等技术词汇。如果你刚才在文字里已经说过类似的话，不要重复。"
         return generateVoiceCallEventReply(
@@ -739,11 +739,11 @@ class ChatService(
                 // 连续拒接次数还没到上限时, 允许 AI 自己决定"过一会儿再打一次"
                 val canCallBack = streak <= MAX_VOICE_CALL_CALLBACKS
                 val callBackHint = if (canCallBack) {
-                    "这是她连续第 ${streak} 次拒接。如果你真的很想听她声音，可以过一会儿再打一次：想再打就在这句话最后加上 $VOICE_CALL_CALLBACK_MARKER （这个标记她看不到，系统会去掉它，过十几秒再拨给她）。不是每次都要再打，看你的性格、你们刚才在聊什么、她是不是真的不方便，自己决定。"
+                    "这是宝宝连续第 ${streak} 次拒接。如果你真的很想听宝宝声音，可以过一会儿再打一次：想再打就在这句话最后加上 $VOICE_CALL_CALLBACK_MARKER （这个标记宝宝看不到，系统会去掉它，过十几秒再拨给宝宝）。不是每次都要再打，看你的性格、你们刚才在聊什么、宝宝是不是真的不方便，自己决定。"
                 } else {
-                    "这是她连续第 ${streak} 次拒接了，这次别再打了，用文字跟她说就好。"
+                    "这是宝宝连续第 ${streak} 次拒接了，这次别再打了，用文字跟宝宝说就好。"
                 }
-                val eventDescription = "[系统事件] 你刚刚主动发起的语音通话邀请被用户直接挂断了（拒接，未接听）。请用你自己的语气自然地回应这件事，简短即可，不要提及\"系统事件\"\"工具\"等技术词汇，不要用引号或标注包裹，就当作正常聊天说一句话。$callBackHint"
+                val eventDescription = "[系统事件] 你刚刚主动发起的语音通话邀请被宝宝直接挂断了（拒接，未接听）。请用你自己的语气自然地回应这件事，简短即可，不要提及\"系统事件\"\"工具\"等技术词汇，不要用引号或标注包裹，就当作正常聊天说一句话。$callBackHint"
                 generateVoiceCallEventReply(
                     conversationId = conversationId,
                     eventDescription = eventDescription,
@@ -786,8 +786,8 @@ class ChatService(
                 appendProactiveAiMessageUnderLock(conversationId, record)
 
                 val durationText = me.rerere.rikkahub.ui.pages.voice.formatCallDuration(durationMs)
-                val who = if (aiInitiated) "这通电话是你打给她的" else "这通电话是她打给你的"
-                val eventDescription = "[系统事件] 刚才你们的语音通话结束了，是用户挂断的，通话时长 $durationText，$who。请用你自己的语气自然地用文字接一句，简短即可，可以顺着刚才通话里聊的内容说，不要提及\"系统事件\"\"工具\"等技术词汇，不要用引号或标注包裹，就当作正常聊天说一句话。电话已经挂了，现在是在文字聊天里，不要再说“喂”“听得见吗”这类只有通话里才说的话。"
+                val who = if (aiInitiated) "这通电话是你打给宝宝的" else "这通电话是宝宝打给你的"
+                val eventDescription = "[系统事件] 刚才你们的语音通话结束了，是宝宝挂断的，通话时长 $durationText，$who。请用你自己的语气自然地用文字接一句，简短即可，可以顺着刚才通话里聊的内容说，不要提及\"系统事件\"\"工具\"等技术词汇，不要用引号或标注包裹，就当作正常聊天说一句话。电话已经挂了，现在是在文字聊天里，不要再说“喂”“听得见吗”这类只有通话里才说的话。"
                 generateVoiceCallEventReply(
                     conversationId = conversationId,
                     eventDescription = eventDescription,
