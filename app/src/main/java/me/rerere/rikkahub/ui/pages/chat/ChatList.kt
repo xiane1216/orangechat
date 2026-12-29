@@ -83,6 +83,8 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableFloatStateOf
@@ -433,7 +435,7 @@ private fun ChatListNormal(
                             // Hark 发来: 居中虚线框 + 上方小字, 不画成宝宝的气泡
                             val harkText = me.rerere.rikkahub.data.service.HarkInbox.displayText(node.currentMessage)
                             if (harkText != null) {
-                                HarkNoticeBlock(harkText, settings.displaySetting)
+                                HarkNoticeBlock(harkText, settings.displaySetting, onDelete = { onDelete(node.currentMessage) })
                                 return@forEachIndexed
                             }
                             val statusLine = statusLineText(node.currentMessage)
@@ -1294,13 +1296,34 @@ private fun SendStateSpinner(modifier: Modifier = Modifier) {
 
 // Hark 发来: 居中, 上方一行小字「Hark 发来」, 正文在虚线圆角框里; 正文字号字色沿用聊天设置
 @Composable
-private fun HarkNoticeBlock(text: String, display: me.rerere.rikkahub.data.datastore.DisplaySetting) {
+private fun HarkNoticeBlock(
+    text: String,
+    display: me.rerere.rikkahub.data.datastore.DisplaySetting,
+    onDelete: () -> Unit = {},
+) {
+    // 长按 Hark 消息: 弹窗确认后删除 (删本地, 之后不再随上下文发出)
+    var askDelete by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    if (askDelete) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { askDelete = false },
+            title = { Text("删除这条 Hark 消息？") },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = { askDelete = false; onDelete() }) { Text("删除") }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = { askDelete = false }) { Text("取消") }
+            },
+        )
+    }
     val base = androidx.compose.material3.LocalTextStyle.current
     val outline = MaterialTheme.colorScheme.outlineVariant
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 24.dp, vertical = 6.dp),
+            .padding(horizontal = 24.dp, vertical = 6.dp)
+            .pointerInput(Unit) {
+                detectTapGestures(onLongPress = { askDelete = true })
+            },
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
