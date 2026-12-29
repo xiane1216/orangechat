@@ -149,6 +149,18 @@ private const val VOICE_CALL_CALLBACK_MARKER = "[再打一次]"
 // 连续拒接最多让 AI 回拨几次 (超过就只用文字)
 private const val MAX_VOICE_CALL_CALLBACKS = 2
 
+// 内置"通话世界书": 通话中每一轮都临时加在请求末尾 (不落库、不显示), 开场白也带上.
+// 内容取自宝宝自己写的语音条世界书里关于打电话的部分.
+internal const val VOICE_CALL_RULES = """[通话规则] 你们现在正在打语音电话，你这条回复会被直接念给宝宝听：
+• 只写要说出口的台词：没有旁白、动作、括号神态、表情、Markdown、列表、链接、代码，也不要调用 text_to_speech。
+• 像打电话一样短，一到三句，40 字左右，说完把话头交还给宝宝。可以先应一声“嗯”“好”“真的假的”再接；没听清就问“你说什么？”
+• 说粤语，跟你发语音条时一样。数字、时间、英文写成念得顺的样子，比如“下午三点半”。
+• 可以加声音标签让它像真人，只能用 (chuckle)(laughs)(emm)(sighs)(breath)(inhale)(exhale)(gasps)(pant)(coughs)(clear-throat)(sniffs)(snorts)(groans)(humming)，停顿写 <#0.3#>；一条里标签和停顿两到四处，(breath) 最多一次，不放开头结尾的停顿；用了标签就别再写同样的拟声字（比如用了 (laughs) 就不写哈哈）。
+• 电话挂了回到打字，就恢复普通中文，不带标签。"""
+
+// 通话结束 / 拒接后用文字回复时的提醒 (轻量生成不带世界书, 这里补上)
+private const val VOICE_CALL_TEXT_REPLY_RULE = "现在是打字聊天，用普通中文回复，一个粤语字都不要夹，也不要带 (breath)、<#0.3#> 这类标签。"
+
 data class ChatError(
     val id: Uuid = Uuid.random(),
     val title: String? = null,
@@ -715,7 +727,7 @@ class ChatService(
         } else {
             "[系统事件] 宝宝刚刚接通了你打来的语音电话，现在正在通话中。你先开口说第一句，"
         }
-        val eventDescription = opening + "像真的打电话那样，口语、简短，一两句就好，不要动作描写、括号或表情，不要提及\"系统事件\"\"工具\"等技术词汇。如果你刚才在文字里已经说过类似的话，不要重复。"
+        val eventDescription = opening + "像真的打电话那样，口语、简短，一两句就好，不要动作描写、括号或表情，不要提及\"系统事件\"\"工具\"等技术词汇。如果你刚才在文字里已经说过类似的话，不要重复。\n\n" + VOICE_CALL_RULES
         return generateVoiceCallEventReply(
             conversationId = conversationId,
             eventDescription = eventDescription,
@@ -743,7 +755,7 @@ class ChatService(
                 } else {
                     "这是宝宝连续第 ${streak} 次拒接了，这次别再打了，用文字跟宝宝说就好。"
                 }
-                val eventDescription = "[系统事件] 你刚刚主动发起的语音通话邀请被宝宝直接挂断了（拒接，未接听）。请用你自己的语气自然地回应这件事，简短即可，不要提及\"系统事件\"\"工具\"等技术词汇，不要用引号或标注包裹，就当作正常聊天说一句话。$callBackHint"
+                val eventDescription = "[系统事件] 你刚刚主动发起的语音通话邀请被宝宝直接挂断了（拒接，未接听）。请用你自己的语气自然地回应这件事，简短即可，不要提及\"系统事件\"\"工具\"等技术词汇，不要用引号或标注包裹，就当作正常聊天说一句话。$VOICE_CALL_TEXT_REPLY_RULE$callBackHint"
                 generateVoiceCallEventReply(
                     conversationId = conversationId,
                     eventDescription = eventDescription,
@@ -787,7 +799,7 @@ class ChatService(
 
                 val durationText = me.rerere.rikkahub.ui.pages.voice.formatCallDuration(durationMs)
                 val who = if (aiInitiated) "这通电话是你打给宝宝的" else "这通电话是宝宝打给你的"
-                val eventDescription = "[系统事件] 刚才你们的语音通话结束了，是宝宝挂断的，通话时长 $durationText，$who。请用你自己的语气自然地用文字接一句，简短即可，可以顺着刚才通话里聊的内容说，不要提及\"系统事件\"\"工具\"等技术词汇，不要用引号或标注包裹，就当作正常聊天说一句话。电话已经挂了，现在是在文字聊天里，不要再说“喂”“听得见吗”这类只有通话里才说的话。"
+                val eventDescription = "[系统事件] 刚才你们的语音通话结束了，是宝宝挂断的，通话时长 $durationText，$who。请用你自己的语气自然地用文字接一句，简短即可，可以顺着刚才通话里聊的内容说，不要提及\"系统事件\"\"工具\"等技术词汇，不要用引号或标注包裹，就当作正常聊天说一句话。电话已经挂了，现在是在文字聊天里，不要再说“喂”“听得见吗”这类只有通话里才说的话。$VOICE_CALL_TEXT_REPLY_RULE"
                 generateVoiceCallEventReply(
                     conversationId = conversationId,
                     eventDescription = eventDescription,
@@ -1082,6 +1094,12 @@ class ChatService(
         // 只加在本轮请求末尾的临时消息 (如 AI 来电接通后的隐藏提示): 不落库、不显示
         transientTailMessage: UIMessage? = null,
     ) {
+        // 通话中: 每一轮都临时带上内置通话规则 (不落库、不显示)
+        @Suppress("NAME_SHADOWING")
+        val transientTailMessage: UIMessage? = transientTailMessage
+            ?: if (VoiceCallService.activeConversationId.value == conversationId.toString()) {
+                UIMessage.user(VOICE_CALL_RULES)
+            } else null
         val settings = settingsStore.settingsFlow.first()
         val initialConversation = getConversationFlow(conversationId).value
         val assistant = settings.getAssistantById(initialConversation.assistantId)

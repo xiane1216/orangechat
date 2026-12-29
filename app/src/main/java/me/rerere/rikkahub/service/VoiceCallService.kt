@@ -41,6 +41,7 @@ import me.rerere.rikkahub.R
 import me.rerere.rikkahub.RouteActivity
 import me.rerere.rikkahub.VOICE_CALL_NOTIFICATION_CHANNEL_ID
 import me.rerere.rikkahub.data.datastore.SettingsStore
+import me.rerere.rikkahub.data.datastore.findModelById
 import me.rerere.rikkahub.utils.needsTranslation
 import me.rerere.rikkahub.utils.stripTtsMarkup
 import me.rerere.rikkahub.data.model.Conversation
@@ -982,9 +983,10 @@ class VoiceCallService : Service(), KoinComponent {
      */
     private suspend fun assembleTranslationFast(finalText: String): String {
         if (finalText.isBlank()) return ""
-        val hasEnglish = finalText.any { it in 'a'..'z' || it in 'A'..'Z' }
-        if (!hasEnglish) return ""
-        val sentences = extractCompleteSentences(finalText)
+        // 和流式翻译一致: 先去掉 TTS 标记, 英文或粤语都要翻 (之前只认英文, 粤语字幕没有译文)
+        val clean = finalText.stripTtsMarkup()
+        if (!clean.needsTranslation()) return ""
+        val sentences = extractCompleteSentences(clean)
         if (sentences.isEmpty()) return ""
         val missing = sentences.filter { !translationCache.containsKey(it) }
         if (missing.isNotEmpty()) {
@@ -1008,10 +1010,20 @@ class VoiceCallService : Service(), KoinComponent {
         return try {
             val settings = settingsStore.settingsFlow.first()
             var result = ""
+            // 粤语译成普通话: 目标语言只写"中文"时, 翻译模型常把粤语原样返回.
+            // 走提示词翻译时把目标语言写明是普通话书面语; Qwen MT 只认语言名, 仍用 Chinese.
+            val isCantonese = clean.none { it in 'a'..'z' || it in 'A'..'Z' }
+            val translateModel = settings.findModelById(settings.translateModeId)
+            val isQwenMt = translateModel != null &&
+                me.rerere.ai.registry.ModelRegistry.QWEN_MT.match(translateModel.modelId)
+            val target = if (isCantonese && !isQwenMt) {
+                @Suppress("DEPRECATION")
+                java.util.Locale("简体中文普通话书面语（把粤语改写成普通话）")
+            } else java.util.Locale.CHINESE
             chatService.translateTextFlow(
                 settings = settings,
                 sourceText = clean,
-                targetLanguage = java.util.Locale.CHINESE
+                targetLanguage = target
             ).collect { translated ->
                 result = translated
             }
