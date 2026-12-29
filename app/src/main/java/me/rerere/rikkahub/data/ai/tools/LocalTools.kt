@@ -446,7 +446,11 @@ class LocalTools(
                 }
                 return@Tool listOf(UIMessagePart.Text(payload.toString()))
             }
-            eventBus.emit(AppEvent.RequestVoiceCall(conversationId))
+            // 来电理由: 显示在来电卡片名字下方 (为空则显示默认文案)
+            val reason = runCatching {
+                it.jsonObject["reason"]?.jsonPrimitive?.contentOrNull
+            }.getOrNull()?.trim()?.takeIf { r -> r.isNotEmpty() }
+            eventBus.emit(AppEvent.RequestVoiceCall(conversationId, reason))
             val payload = buildJsonObject {
                 put("success", true)
             }

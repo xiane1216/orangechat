@@ -16,9 +16,13 @@ sealed class AppEvent {
 
     /**
      * AI 在文字聊天中主动请求发起语音通话.
-     * 由 request_voice_call 工具发出, RouteActivity 监听后弹出来电界面.
+     * 由 request_voice_call 工具发出, RouteActivity 监听后弹出来电小卡片.
+     * reason: 工具参数里的来电理由 (可选), 显示在来电卡片名字下方.
      */
-    data class RequestVoiceCall(val conversationId: String) : AppEvent()
+    data class RequestVoiceCall(
+        val conversationId: String,
+        val reason: String? = null,
+    ) : AppEvent()
 
     /** MCP OAuth 授权完成后经 deep link 回传的结果。 */
     data class McpOAuthCallback(

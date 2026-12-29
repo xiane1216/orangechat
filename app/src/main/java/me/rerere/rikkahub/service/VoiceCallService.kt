@@ -33,6 +33,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import me.rerere.ai.core.MessageRole
 import me.rerere.ai.ui.UIMessagePart
 import me.rerere.asr.appendAmplitude
@@ -119,6 +120,13 @@ class VoiceCallService : Service(), KoinComponent {
     // 并发安全: 主线程读 + IO 协程写
     private val translationCache = java.util.concurrent.ConcurrentHashMap<String, String>()
 
+    // 本次通话是否由 AI 主动发起 (request_voice_call → 她点了接听).
+    // 决定: 1) 接通后 AI 先开口; 2) 挂断后通话记录显示在谁那一侧.
+    private var aiInitiated: Boolean = false
+
+    // 挂断时的通话记录只写一次 (通知栏挂断会先 endCall 再 onDestroy 里再 endCall 一次)
+    private var callRecordWritten: Boolean = false
+
     companion object {
         private val _activeConversationId = MutableStateFlow<String?>(null)
         val activeConversationId: StateFlow<String?> = _activeConversationId.asStateFlow()
@@ -127,10 +135,14 @@ class VoiceCallService : Service(), KoinComponent {
 
         /**
          * 启动服务: 调用方 (VoiceCallPage) 负责在自己判断"没有冲突"之后才调这个方法.
+         *
+         * @param aiInitiated 是否为 AI 主动来电后她点了接听 (只有来电卡片的接听传 true).
+         *   为 true 时接通后由 AI 先开口; 她自己拨出的通话保持原行为 (等她先说).
          */
-        fun start(context: Context, conversationId: String) {
+        fun start(context: Context, conversationId: String, aiInitiated: Boolean = false) {
             val intent = Intent(context, VoiceCallService::class.java).apply {
                 putExtra(EXTRA_CONVERSATION_ID, conversationId)
+                putExtra(EXTRA_AI_INITIATED, aiInitiated)
             }
             try {
                 ContextCompat.startForegroundService(context, intent)
@@ -148,6 +160,14 @@ class VoiceCallService : Service(), KoinComponent {
         }
 
         const val EXTRA_CONVERSATION_ID = "conversationId"
+        const val EXTRA_AI_INITIATED = "aiInitiated"
+
+        /**
+         * AI 来电被接通时追加在本轮请求末尾的隐藏提示 (不落库、不显示).
+         * 放在末尾而不是前面, 保持 prompt cache 前缀不变.
+         */
+        private const val GREET_FIRST_CUE =
+            "[系统事件] 她接通了你打来的语音电话。你先开口说第一句，用你平常的语气，简短自然，不要提系统事件。"
         const val ACTION_HANG_UP = "me.rerere.rikkahub.VOICE_CALL_HANG_UP"
         const val NOTIFICATION_ID = 40001
     }
@@ -199,6 +219,8 @@ class VoiceCallService : Service(), KoinComponent {
         }
 
         _activeConversationId.value = convIdStr
+        aiInitiated = intent?.getBooleanExtra(EXTRA_AI_INITIATED, false) == true
+        callRecordWritten = false
 
         // 关键修复: 必须先同步调用 startForeground, 用一个初始状态的通知占位.
         // Android 要求 startForegroundService() 调用后 5 秒内必须调用 startForeground(),
@@ -226,6 +248,11 @@ class VoiceCallService : Service(), KoinComponent {
                 tts = createCustomTtsState(applicationContext, settingsStore)
 
                 startCall()
+
+                // AI 主动来电被接通: 让 AI 先开口 (她自己拨出的通话不触发)
+                if (aiInitiated) {
+                    launch { greetFirstWhenReady() }
+                }
 
                 // 订阅 uiState 变化, 实时刷新通知内容
                 // 关键: 只在"通话状态/错误文案"实际变化时才重建通知 —
@@ -357,6 +384,57 @@ class VoiceCallService : Service(), KoinComponent {
         startVadDetection()
         startAsrMonitor()
         startConversationMonitor()
+    }
+
+    /**
+     * AI 来电接通后先等聊天侧上一轮生成结束 (发起来电的那条回复可能还在输出),
+     * 否则新一轮生成会把它打断. 最多等 20 秒, 超时也照常开口.
+     */
+    private suspend fun greetFirstWhenReady() {
+        withTimeoutOrNull(20_000L) {
+            chatService.getGenerationJobStateFlow(conversationId)
+                .first { it == null || !it.isActive }
+        }
+        // 让上一轮的 generationDone 广播先被消费完, 再切到 Processing
+        delay(300)
+        greetFirst()
+    }
+
+    /**
+     * AI 先开口: 不发送任何用户消息, 只在本轮请求的消息列表末尾临时追加一句隐藏提示
+     * (ChatService.generateWithHiddenCue, 提示不落库不显示),
+     * 之后完全复用正常链路: conversationMonitor 流式朗读 → onGenerationDone 进字幕历史 → 回到 Listening.
+     */
+    private fun greetFirst() {
+        val st = _uiState.value
+        // 已挂断 / 出错 / 她已经先开口了: 不再让 AI 抢话
+        if (st.status != VoiceCallStatus.Listening) return
+        if (st.userTranscript.isNotBlank()) return
+
+        vadJob?.cancel()
+        _uiState.update {
+            it.copy(
+                status = VoiceCallStatus.Processing,
+                assistantText = "",
+                assistantTranslation = "",
+                toolCallInfo = null,
+            )
+        }
+        ttsSentLength = 0
+        lastAssistantText = ""
+        lastMessageId = null
+        translationCache.clear()
+        // 发起前最后一条 AI 消息 (通常就是调用 request_voice_call 的那条):
+        // conversationMonitor / onGenerationDone 都会跳过它, 防止把旧消息当成开场白念出来
+        preSendLastAssistantId = chatService.getConversationFlow(conversationId).value
+            .currentMessages.lastOrNull { it.role == MessageRole.ASSISTANT }?.id
+
+        try {
+            chatService.generateWithHiddenCue(conversationId, GREET_FIRST_CUE)
+        } catch (e: Exception) {
+            Log.e(TAG, "AI 先开口失败, conversationId=$conversationId", e)
+            startListening()
+        }
     }
 
     /**
@@ -543,6 +621,8 @@ class VoiceCallService : Service(), KoinComponent {
 
                 val lastMessage = conv.currentMessages.lastOrNull()
                 if (lastMessage?.role != MessageRole.ASSISTANT) return@collect
+                // 还是发送前的那条旧 AI 消息 (AI 先开口时没有新的用户消息垫在中间): 不朗读
+                if (lastMessage.id == preSendLastAssistantId) return@collect
 
                 // 检测消息切换: 工具调用后可能产生新的 ASSISTANT 消息
                 if (lastMessage.id != lastMessageId) {
@@ -1126,6 +1206,7 @@ class VoiceCallService : Service(), KoinComponent {
      * 额外复位 _activeConversationId 和移除前台通知.
      */
     fun endCall() {
+        writeCallRecordOnce()
         vadJob?.cancel()
         speakingMonitorJob?.cancel()
         conversationMonitorJob?.cancel()
@@ -1141,6 +1222,25 @@ class VoiceCallService : Service(), KoinComponent {
             stopForeground(STOP_FOREGROUND_REMOVE)
         } catch (e: Exception) {
             Log.e(TAG, "stopForeground 失败", e)
+        }
+    }
+
+    /**
+     * 挂断时在聊天里写一条通话记录 ("通话时长 mm:ss"), 并让 AI 用文字接一句.
+     * 记录显示在发起方一侧: AI 来电 = AI 侧, 她拨出 = 她这侧.
+     * 只写一次; 通话没真正开始 (callStartTime = 0) 不写.
+     */
+    private fun writeCallRecordOnce() {
+        if (callRecordWritten) return
+        if (!::conversationId.isInitialized) return
+        val state = _uiState.value
+        if (state.status == VoiceCallStatus.Idle || state.callStartTime <= 0L) return
+        callRecordWritten = true
+        val durationMs = System.currentTimeMillis() - state.callStartTime
+        try {
+            chatService.notifyVoiceCallEnded(conversationId, durationMs, aiInitiated)
+        } catch (e: Exception) {
+            Log.e(TAG, "写入通话记录失败, conversationId=$conversationId", e)
         }
     }
 
