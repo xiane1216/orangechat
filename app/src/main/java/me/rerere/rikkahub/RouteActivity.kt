@@ -346,7 +346,8 @@ class RouteActivity : ComponentActivity() {
         val tts = rememberCustomTtsState()
 
         // 首次启动：未同意免责声明时强制展示
-        if (!settings.disclaimerAccepted) {
+        // 设置还没从本地读出来时 (init=true) 不判断, 否则每次打开都会闪一下协议页
+        if (!settings.init && !settings.disclaimerAccepted) {
             DisclaimerPage(
                 onAccept = {
                     scope.launch {
