@@ -48,3 +48,7 @@
 -keepattributes Signature, InnerClasses, EnclosingMethod
 -keep class com.fasterxml.jackson.** { *; }
 -keep class com.auth0.jwt.** { *; }
+
+# JSch (mwiede) loads crypto classes by reflection; keep them for R8
+-keep class com.jcraft.jsch.** { *; }
+-dontwarn com.jcraft.jsch.**
