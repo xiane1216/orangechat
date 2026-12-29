@@ -101,33 +101,6 @@ fun MainDiscoverTab(bottomSpace: Dp, vm: SettingVM = koinViewModel()) {
             contentPadding = PaddingValues(start = 8.dp, end = 8.dp, top = 0.dp, bottom = bottomSpace),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            if (settings.isNotConfigured()) {
-                item("configWarning") {
-                    Card(
-                        modifier = Modifier.padding(horizontal = 8.dp),
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.errorContainer
-                        )
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(8.dp),
-                            horizontalAlignment = Alignment.End
-                        ) {
-                            ListItem(
-                                headlineContent = { Text(stringResource(R.string.setting_page_config_api_title)) },
-                                supportingContent = { Text(stringResource(R.string.setting_page_config_api_desc)) },
-                                leadingContent = { LcIcon(id = R.drawable.ic_lc_triangle_alert, size = 22.dp) },
-                                colors = ListItemDefaults.colors(containerColor = Color.Transparent)
-                            )
-                            TextButton(onClick = { navController.navigate(Screen.SettingProvider) }) {
-                                Text(stringResource(R.string.setting_page_config))
-                            }
-                        }
-                    }
-                }
-            }
 
             item("general") {
                 var colorMode by rememberColorMode()
