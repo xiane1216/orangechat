@@ -77,7 +77,6 @@ import me.rerere.highlight.LocalHighlighter
 import me.rerere.rikkahub.data.datastore.SettingsStore
 import me.rerere.rikkahub.data.datastore.effectiveColorsFor
 import me.rerere.rikkahub.data.datastore.getAssistantById
-import me.rerere.rikkahub.data.repository.ConversationRepository
 import me.rerere.rikkahub.data.db.DatabaseMigrationTracker
 import me.rerere.rikkahub.data.db.MigrationState
 import me.rerere.rikkahub.data.event.AppEvent
@@ -176,7 +175,9 @@ import me.rerere.rikkahub.ui.components.ui.EmojiPickerPage
 import me.rerere.rikkahub.ui.pages.share.handler.ShareHandlerPage
 import me.rerere.rikkahub.ui.pages.stats.StatsPage
 import me.rerere.rikkahub.ui.pages.translator.TranslatorPage
- import me.rerere.rikkahub.ui.pages.voice.IncomingCallPage
+ import me.rerere.rikkahub.ui.pages.voice.IncomingCallOverlay
+import me.rerere.rikkahub.ui.pages.voice.MiniCallWindow
+import me.rerere.rikkahub.ui.pages.voice.VoiceCallRecord
  import me.rerere.rikkahub.ui.pages.voice.VoiceCallPage
 import me.rerere.rikkahub.service.VoiceCallService
 import me.rerere.rikkahub.ui.pages.webview.WebViewPage
@@ -373,6 +374,38 @@ class RouteActivity : ComponentActivity() {
 
         ShareHandler(backStack)
 
+        // 来电: 不再推全屏页面, 而是在根布局上方浮一张小卡片 (聊天页保持可见)
+        var incomingCall by remember { mutableStateOf<AppEvent.RequestVoiceCall?>(null) }
+        val chatService = koinInject<ChatService>()
+
+        // 接听: 停掉聊天侧 TTS → 以"AI 来电"身份启动通话服务 (接通后 AI 先开口) → 打开通话页
+        fun acceptIncomingCall(convId: String) {
+            // 先停掉聊天侧的 TTS, 避免音频焦点抢占导致 ASR 识别质量下降
+            // (AI 刚说完话触发主动来电时, 聊天页的 TTS 可能还在播放)
+            runCatching { tts.stop() }
+            if (VoiceCallService.activeConversationId.value == null) {
+                VoiceCallService.start(this@RouteActivity, convId, aiInitiated = true)
+            }
+            if (backStack.lastOrNull() !is Screen.VoiceCall) {
+                backStack.add(Screen.VoiceCall(convId))
+            }
+        }
+
+        // 拒接: 在 AI 一侧追加 "已拒绝" 通话记录, 再走原有的拒接反馈 (AI 自己回一句)
+        fun declineIncomingCall(convId: String) {
+            val uuid = runCatching { Uuid.parse(convId) }.getOrNull() ?: return
+            try {
+                chatService.addVoiceCallRecord(uuid, fromAssistant = true, text = VoiceCallRecord.DECLINED)
+            } catch (e: Exception) {
+                Log.e(TAG, "写入拒接通话记录失败, conversationId=$convId", e)
+            }
+            try {
+                chatService.notifyVoiceCallDeclined(uuid)
+            } catch (e: Exception) {
+                Log.e(TAG, "onDecline 触发 notifyVoiceCallDeclined 失败, conversationId=$convId", e)
+            }
+        }
+
         // 监听 App 事件: TTS 朗读 / AI 主动发起语音通话
         LaunchedEffect(tts) {
             eventBus.events.collect { event ->
@@ -384,10 +417,10 @@ class RouteActivity : ComponentActivity() {
                         val convId = event.conversationId
                         // 单通话守卫: 已有通话进行中就不重复弹
                         if (VoiceCallService.activeConversationId.value != null) return@collect
-                        // 防止重复叠加来电页
-                        val alreadyIncoming = backStack.lastOrNull() is Screen.IncomingCall
-                        if (!alreadyIncoming) {
-                            backStack.add(Screen.IncomingCall(convId))
+                        // 防止重复叠加来电卡片
+                        if (incomingCall == null && backStack.lastOrNull() !is Screen.IncomingCall) {
+                            Log.i(TAG, "来电: conversationId=$convId")
+                            incomingCall = event
                         }
                     }
                 }
@@ -865,45 +898,18 @@ entry<Screen.Extensions> {
                             }
 
                             entry<Screen.IncomingCall> { key ->
-                                // 来电界面: 接听 -> 启动通话并跳转到通话页; 拒接 -> 返回
-                                // 通过 conversationId 查会话 -> assistantId -> 助手名
-                                val conversationRepo = koinInject<ConversationRepository>()
-                                val chatService = koinInject<ChatService>()
-                                var assistantName by remember {
-                                    mutableStateOf("")
-                                }
-                                LaunchedEffect(key.conversationId) {
-                                    assistantName = runCatching {
-                                        conversationRepo.getConversationById(Uuid.parse(key.conversationId))
-                                            ?.assistantId
-                                            ?.let { settings.getAssistantById(it)?.name }
-                                    }.getOrNull().orEmpty()
-                                }
-                                IncomingCallPage(
-                                    conversationId = key.conversationId,
-                                    assistantName = assistantName,
-                                    onStartCall = {
-                                        val convId = key.conversationId
-                                        // 先停掉聊天侧的 TTS, 避免音频焦点抢占导致 ASR 识别质量下降
-                                        // (AI 刚说完话触发主动来电时, 聊天页的 TTS 可能还在播放)
-                                        runCatching { tts.stop() }
-                                        if (VoiceCallService.activeConversationId.value == null) {
-                                            VoiceCallService.start(
-                                                this@RouteActivity,
-                                                convId
-                                            )
-                                        }
-                                        // 替换来电页为通话页
+                                // 兼容旧的来电路由 (如进程恢复后的返回栈里还留着它):
+                                // 来电现在改为根布局上的浮层, 这里同样显示来电小卡片
+                                IncomingCallOverlay(
+                                    callerName = LocalDisplaySettings.current.partnerTitle.ifBlank { "AI 助手" },
+                                    reason = null,
+                                    onAccept = {
                                         backStack.removeLastOrNull()
-                                        backStack.add(Screen.VoiceCall(convId))
+                                        acceptIncomingCall(key.conversationId)
                                     },
                                     onDecline = {
                                         backStack.removeLastOrNull()
-                                        try {
-                                            chatService.notifyVoiceCallDeclined(Uuid.parse(key.conversationId))
-                                        } catch (e: Exception) {
-                                            Log.e(TAG, "onDecline 触发 notifyVoiceCallDeclined 失败, conversationId=${key.conversationId}", e)
-                                        }
+                                        declineIncomingCall(key.conversationId)
                                     }
                                 )
                             }
@@ -932,6 +938,37 @@ entry<Screen.Extensions> {
 
                         }
                     )
+
+                    // 通话小窗: 通话进行中且通话页不在最上层时显示 (App 内, 不需要悬浮窗权限)
+                    val activeCallId by VoiceCallService.activeConversationId.collectAsStateWithLifecycle()
+                    val callIdForMini = activeCallId
+                    val voiceCallOnTop = backStack.lastOrNull() is Screen.VoiceCall
+                    if (callIdForMini != null && !voiceCallOnTop && incomingCall == null) {
+                        MiniCallWindow(
+                            onClick = {
+                                if (backStack.lastOrNull() !is Screen.VoiceCall) {
+                                    backStack.add(Screen.VoiceCall(callIdForMini))
+                                }
+                            }
+                        )
+                    }
+
+                    // 来电小卡片: 浮在当前页面上方, 背后聊天保持可见
+                    incomingCall?.let { call ->
+                        IncomingCallOverlay(
+                            callerName = LocalDisplaySettings.current.partnerTitle.ifBlank { "AI 助手" },
+                            reason = call.reason,
+                            onAccept = {
+                                incomingCall = null
+                                acceptIncomingCall(call.conversationId)
+                            },
+                            onDecline = {
+                                incomingCall = null
+                                declineIncomingCall(call.conversationId)
+                            },
+                        )
+                    }
+
                     AnimatedVisibility(
                         visible = migrationState is MigrationState.Migrating,
                         enter = fadeIn(),

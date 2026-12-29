@@ -446,9 +446,17 @@ class LocalTools(
                 }
                 return@Tool listOf(UIMessagePart.Text(payload.toString()))
             }
-            eventBus.emit(AppEvent.RequestVoiceCall(conversationId))
+            // 来电理由: 显示在来电卡片名字下方 (为空则显示默认文案)
+            val reason = runCatching {
+                it.jsonObject["reason"]?.jsonPrimitive?.contentOrNull
+            }.getOrNull()?.trim()?.takeIf { r -> r.isNotEmpty() }
+            eventBus.emit(AppEvent.RequestVoiceCall(conversationId, reason))
             val payload = buildJsonObject {
                 put("success", true)
+                put(
+                    "note",
+                    "电话正在拨给宝宝，宝宝还没接。宝宝接通后你会在电话里开口，所以这条文字回复别写成已经接通的样子（不要说“喂”“听得见吗”）；想说什么就按还在响铃时的语气说，也可以不说。"
+                )
             }
             listOf(UIMessagePart.Text(payload.toString()))
         }

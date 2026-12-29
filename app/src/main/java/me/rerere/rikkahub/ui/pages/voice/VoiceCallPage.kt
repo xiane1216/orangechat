@@ -11,93 +11,109 @@ import android.content.Context
 import android.content.Intent
 import android.content.ServiceConnection
 import android.net.Uri
+import android.os.Build
 import android.os.IBinder
 import android.util.Log
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
+import coil3.request.ImageRequest
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import me.rerere.hugeicons.HugeIcons
-import me.rerere.hugeicons.stroke.Cancel01
-import me.rerere.hugeicons.stroke.Mic01
-import me.rerere.hugeicons.stroke.Translate
-import me.rerere.hugeicons.stroke.VolumeHigh
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import me.rerere.rikkahub.data.datastore.SettingsStore
 import me.rerere.rikkahub.service.VoiceCallService
-import me.rerere.rikkahub.ui.components.ui.RikkaConfirmDialog
-import me.rerere.rikkahub.ui.context.LocalDisplaySettings
-import org.koin.compose.koinInject
-import kotlinx.coroutines.launch
 import me.rerere.rikkahub.ui.components.ui.permission.PermissionRecordAudio
 import me.rerere.rikkahub.ui.components.ui.permission.rememberPermissionState
-import java.io.File
+import me.rerere.rikkahub.ui.context.LocalDisplaySettings
+import org.koin.compose.koinInject
+import kotlin.math.PI
+import kotlin.math.sin
 import kotlin.uuid.Uuid
 
 private const val TAG = "VoiceCallPage"
 
-/** 通话头像保存路径 */
-private val Context.voiceCallAvatarFile: File
-    get() = File(filesDir, "voice_call_avatar.jpg")
-
 /**
  * 语音通话页面
+ *
+ * 布局 (自上而下):
+ * - 背景: TA 的头像放大 + 模糊 (API 31+), 上面一层浅/深色蒙层; 没头像时深色渐变
+ * - 左上角最小化按钮 (回到聊天, 通话继续, App 内显示通话小窗)
+ * - 头像 64dp + 两圈随说话音量变亮的细环, 名字细体, 状态胶囊 · 计时
+ * - 字幕: 无气泡无竖线, 名字小灰字 + 正文; TA 靠左衬线体, 她靠右细体
+ * - 底部磨砂按键栏: 静音 / 翻译 / 扬声器 / 挂断
+ *
+ * 性能: uiState 按用途拆成几路 distinctUntilChanged 的小流, 各自只在相关字段变化时重组;
+ * 音量/动画只在 Canvas、graphicsLayer 的绘制阶段读取, 不会每 50ms 整页重组.
+ *
+ * @param onBack 最小化/返回 (通话继续); 挂断时先停服务再调用
  */
 @Composable
 fun VoiceCallPage(
@@ -110,7 +126,8 @@ fun VoiceCallPage(
     val settingsStore: SettingsStore = koinInject()
     var showTitleEdit by remember { mutableStateOf(false) }
     var titleDraft by remember { mutableStateOf(partnerTitle) }
-    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val scope = rememberCoroutineScope()
+    val colors = rememberCallColors()
 
     val asrPermission = rememberPermissionState(PermissionRecordAudio)
 
@@ -158,22 +175,19 @@ fun VoiceCallPage(
         }
     }
 
-    val uiState by (boundService?.uiState
-        ?: MutableStateFlow(VoiceCallUiState()).asStateFlow())
-        .collectAsStateWithLifecycle(initialValue = VoiceCallUiState())
+    // 不直接 collect 整个 uiState (振幅每 50ms 变一次会导致整页重组),
+    // 只拿到 StateFlow, 由各区块按需取自己关心的字段
+    val fallbackFlow = remember { MutableStateFlow(VoiceCallUiState()) }
+    val stateFlow: StateFlow<VoiceCallUiState> = boundService?.uiState ?: fallbackFlow
+    val anim = rememberCallAnimState(stateFlow)
 
+    // 返回 = 最小化 (通话继续, 由 RouteActivity 显示小窗)
     BackHandler {
         onBack()
     }
 
-    // 深色模式纯黑透彻, 浅色模式纯白
-    val bg = MaterialTheme.colorScheme.background
-    // 手动计算亮度 (0.299R + 0.587G + 0.114B)
-    val lum = 0.299f * bg.red + 0.587f * bg.green + 0.114f * bg.blue
-    val isDark = lum < 0.5f
-    val bgColor = if (isDark) Color(0xFF000000) else Color(0xFFFFFFFF)
-
-    // 头像选择
+    // 头像选择 (点头像更换): 复制完成后再刷新版本号, 让各处头像重新读取
+    var avatarVersion by remember { mutableIntStateOf(0) }
     val avatarPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
     ) { uri: Uri? ->
@@ -184,655 +198,758 @@ fun VoiceCallPage(
                         input.copyTo(output)
                     }
                 }
-            }
-        }
-    }
-    var avatarVersion by remember { mutableStateOf(0) }
-
-    // 实时通话计时
-    var callDuration by remember { mutableStateOf(0L) }
-    LaunchedEffect(uiState.callStartTime) {
-        if (uiState.callStartTime > 0) {
-            while (true) {
-                callDuration = System.currentTimeMillis() - uiState.callStartTime
-                kotlinx.coroutines.delay(1000)
-            }
+            }.onFailure { Log.e(TAG, "保存通话头像失败", it) }
+            avatarVersion++
         }
     }
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(bgColor)
+            .background(Color.Black)
     ) {
+        // 背景: 放大模糊的头像 + 蒙层
+        CallBackground(avatarVersion = avatarVersion, colors = colors)
+
         Column(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding(),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            // 顶部留白, 把所有内容往下挪
-            Spacer(modifier = Modifier.size(72.dp))
-
-            // 名字 (对TA称呼, 可点击修改) — 细体 + 字间距 + 发光
-            Text(
-                text = partnerTitle,
-                color = if (isDark) Color(0xFFFFFFFF) else Color(0xFF1A1A1A),
-                fontSize = 30.sp,
-                fontWeight = FontWeight.Light,
-                letterSpacing = 6.sp,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.clickable { showTitleEdit = true },
-                style = androidx.compose.ui.text.TextStyle(
-                    shadow = androidx.compose.ui.graphics.Shadow(
-                        color = if (isDark) Color(0x66FFFFFF) else Color(0x33000000),
-                        blurRadius = 18f,
+            // 顶部: 最小化按钮 (左上角)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 14.dp, top = 8.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clip(CircleShape)
+                        .background(colors.glassBtn)
+                        .clickable { onBack() },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = CallIcons.ChevronDown,
+                        contentDescription = "最小化",
+                        tint = colors.ink,
+                        modifier = Modifier.size(17.dp),
                     )
-                ),
-            )
-            Spacer(modifier = Modifier.size(10.dp))
-            // 通话计时 — 细体等宽 + 大字间距
-            Text(
-                text = formatCallDuration(callDuration),
-                color = if (isDark) Color(0x99FFFFFF) else Color(0x99000000),
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Light,
-                letterSpacing = 4.sp,
-                fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
-            )
+                }
+            }
 
-            Spacer(modifier = Modifier.size(36.dp))
-
-            // 头像 + 音波环
-            CallAvatar(
-                avatarFile = context.voiceCallAvatarFile,
+            // 头像 + 细环 (环画在头像框外, 不占布局)
+            Spacer(modifier = Modifier.height(4.dp))
+            HeadAvatar(
+                anim = anim,
+                colors = colors,
                 avatarVersion = avatarVersion,
-                isDark = isDark,
                 onClick = {
                     avatarPicker.launch(
-                        androidx.activity.result.PickVisualMediaRequest(
-                            ActivityResultContracts.PickVisualMedia.ImageOnly
-                        )
+                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
                     )
-                    avatarVersion++
                 },
             )
 
-            Spacer(modifier = Modifier.size(24.dp))
-
-            // 状态文字 (中文 + 英文)
-            val (statusCn, statusEn) = when (uiState.status) {
-                VoiceCallStatus.Listening -> "聆听中..." to "LISTENING"
-                VoiceCallStatus.Processing -> "思考中..." to "THINKING"
-                VoiceCallStatus.Working -> "Working..." to "WORKING"
-                VoiceCallStatus.Speaking -> "说话中..." to "SPEAKING"
-                VoiceCallStatus.Error -> "出错了" to "ERROR"
-                VoiceCallStatus.Idle -> "等待中..." to "IDLE"
-            }
+            // 名字 (对TA称呼, 点击修改) — 极细体 + 字间距
             Text(
-                text = statusCn,
-                color = if (isDark) Color(0xFFFFFFFF) else Color(0xFF1A1A1A),
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Light,
-            )
-            Text(
-                text = statusEn,
-                color = if (isDark) Color(0x66FFFFFF) else Color(0x66000000),
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Light,
-                letterSpacing = 3.sp,
-                modifier = Modifier.padding(top = 2.dp),
-            )
-
-            Spacer(modifier = Modifier.size(12.dp))
-
-            // 竖条音波 (仅 AI 说话时起伏)
-            WaveformBars(
-                isActive = uiState.status == VoiceCallStatus.Speaking,
-                amplitudes = uiState.amplitudes,
+                text = partnerTitle,
+                color = colors.ink,
+                fontSize = 24.sp,
+                fontWeight = FontWeight.ExtraLight,
+                letterSpacing = 3.4.sp,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .padding(top = 12.dp, start = 24.dp, end = 24.dp)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                    ) {
+                        titleDraft = partnerTitle
+                        showTitleEdit = true
+                    },
             )
 
-            Spacer(modifier = Modifier.size(16.dp))
+            // 状态胶囊 · 计时
+            StatusRow(
+                stateFlow = stateFlow,
+                anim = anim,
+                colors = colors,
+                modifier = Modifier.padding(top = 8.dp),
+            )
 
-            // 字幕卡片: weight(1f) 弹性占据中间剩余空间 —
-            // 卡片高度固定为"屏幕减去顶部固定内容", 字幕再多也只在卡片内滚动,
-            // 永远不会把底部四个按键挤小/挤出屏幕
-            SubtitleCard(
-                uiState = uiState,
+            // 字幕: 弹性占据中间空间, 内容在区域内滚动, 不挤压底部按键
+            Transcript(
+                stateFlow = stateFlow,
+                colors = colors,
                 onReplay = { text -> boundService?.replayText(text) },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .weight(1f)
-                    .padding(horizontal = 20.dp),
+                    .weight(1f),
             )
 
-            // 对TA称呼编辑
-            if (showTitleEdit) {
-                androidx.compose.material3.AlertDialog(
-                    onDismissRequest = { showTitleEdit = false },
-                    title = { Text("修改称呼") },
-                    text = {
-                        androidx.compose.material3.OutlinedTextField(
-                            value = titleDraft,
-                            onValueChange = { titleDraft = it },
-                            singleLine = true,
-                            label = { Text("对TA的称呼") },
-                        )
-                    },
-                    confirmButton = {
-                        androidx.compose.material3.TextButton(onClick = {
-                            val v = titleDraft.trim().ifEmpty { "Daddy" }
-                            scope.launch { settingsStore.update { it.copy(displaySetting = it.displaySetting.copy(partnerTitle = v)) } }
-                            showTitleEdit = false
-                        }) { Text("保存") }
-                    },
-                    dismissButton = {
-                        androidx.compose.material3.TextButton(onClick = { showTitleEdit = false }) { Text("取消") }
-                    },
-                )
-            }
-
-            // 底部按钮: 麦克风 / 翻译 / 挂断 / 外放
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(28.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(bottom = 50.dp, top = 16.dp),
-            ) {
-                ControlButton(
-                    icon = HugeIcons.Mic01,
-                    contentDescription = "麦克风",
-                    onClick = { boundService?.toggleMute() },
-                    backgroundColor = if (uiState.isMuted) {
-                        MaterialTheme.colorScheme.surfaceVariant
-                    } else {
-                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
-                    },
-                    iconTint = if (uiState.isMuted) {
-                        Color(0xFFC98A8A)
-                    } else {
-                        MaterialTheme.colorScheme.onSurface
-                    },
-                    enabled = boundService != null,
-                )
-                ControlButton(
-                    icon = HugeIcons.Translate,
-                    contentDescription = "翻译",
-                    onClick = { boundService?.toggleTranslation() },
-                    backgroundColor = if (uiState.translationEnabled) {
-                        Color(0xFFC98A8A).copy(alpha = 0.25f)
-                    } else {
-                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
-                    },
-                    iconTint = if (uiState.translationEnabled) {
-                        Color(0xFFC98A8A)
-                    } else {
-                        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
-                    },
-                    enabled = boundService != null,
-                )
-                ControlButton(
-                    icon = HugeIcons.Cancel01,
-                    contentDescription = "挂断",
-                    onClick = {
-                        VoiceCallService.stop(context)
-                        onBack()
-                    },
-                    backgroundColor = Color(0xFFE09A97),
-                    iconTint = Color.White,
-                    size = 58.dp,
-                )
-                ControlButton(
-                    icon = HugeIcons.VolumeHigh,
-                    contentDescription = "外放",
-                    onClick = { boundService?.toggleSpeaker() },
-                    backgroundColor = if (uiState.speakerOn) {
-                        Color(0xFFC98A8A).copy(alpha = 0.25f)
-                    } else {
-                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
-                    },
-                    iconTint = if (uiState.speakerOn) {
-                        Color(0xFFC98A8A)
-                    } else {
-                        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
-                    },
-                    enabled = boundService != null,
-                )
-            }
-        }
-    }
-}
-
-private fun formatCallDuration(ms: Long): String {
-    val totalSeconds = ms / 1000
-    val hours = totalSeconds / 3600
-    val minutes = (totalSeconds % 3600) / 60
-    val seconds = totalSeconds % 60
-    return if (hours > 0) {
-        "%d:%02d:%02d".format(hours, minutes, seconds)
-    } else {
-        "%02d:%02d".format(minutes, seconds)
-    }
-}
-
-/**
- * 圆形头像 + 缓慢匀速音波环 + 边缘发光
- */
-@Composable
-private fun CallAvatar(
-    avatarFile: File,
-    avatarVersion: Int,
-    isDark: Boolean,
-    onClick: () -> Unit,
-    size: Dp = 160.dp,
-) {
-    val infiniteTransition = rememberInfiniteTransition(label = "avatar_ring")
-    // 缓慢匀速呼吸, 不随状态变化
-    val breathe by infiniteTransition.animateFloat(
-        initialValue = 0.96f,
-        targetValue = 1.04f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(3000, easing = LinearEasing),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "avatar_breathe",
-    )
-    val ringPhase by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(3000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart,
-        ),
-        label = "avatar_ring",
-    )
-
-    // 深色模式用粉白光晕, 浅色模式用淡粉
-    val ringColor = if (isDark) Color(0xFFE8C4C4) else Color(0xFFE0B0B0)
-    val glowColor = if (isDark) Color(0x55E8C4C4) else Color(0x33E0B0B0)
-
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = Modifier.size(size),
-    ) {
-        // 头像边缘发光层 (多层同心圆模拟 soft glow)
-        Canvas(modifier = Modifier.size(size)) {
-            val center = Offset(size.toPx() / 2, size.toPx() / 2)
-            val avatarRadius = size.toPx() / 2 * 0.82f
-            // 发光: 从头像边缘向外扩散的柔光晕
-            for (i in 0 until 8) {
-                val r = avatarRadius + i * 4f
-                val alpha = (1f - i / 8f) * 0.18f
-                drawCircle(
-                    color = glowColor.copy(alpha = alpha),
-                    radius = r,
-                    center = center,
-                )
-            }
+            // 底部按键栏
+            CallDock(
+                stateFlow = stateFlow,
+                colors = colors,
+                enabled = boundService != null,
+                onToggleMute = { boundService?.toggleMute() },
+                onToggleTranslation = { boundService?.toggleTranslation() },
+                onToggleSpeaker = { boundService?.toggleSpeaker() },
+                onHangUp = {
+                    VoiceCallService.stop(context)
+                    onBack()
+                },
+                modifier = Modifier.padding(start = 22.dp, end = 22.dp, bottom = 16.dp),
+            )
         }
 
-        // 扩散音波环 (缓慢匀速, 始终存在)
-        Canvas(modifier = Modifier.size(size)) {
-            val center = Offset(size.toPx() / 2, size.toPx() / 2)
-            val baseRadius = size.toPx() / 2 * 0.85f
-            for (i in 0 until 3) {
-                val phase = (ringPhase + i.toFloat() / 3f) % 1f
-                val radius = baseRadius * (1f + phase * 0.35f)
-                val alpha = (1f - phase) * 0.35f
-                drawCircle(
-                    color = ringColor.copy(alpha = alpha),
-                    radius = radius,
-                    center = center,
-                    style = Stroke(width = 2.5f),
-                )
-            }
-        }
-
-        // 头像本体
-        Box(
-            modifier = Modifier
-                .size(size * 0.82f * breathe)
-                .clip(CircleShape)
-                .border(3.dp, Color.White.copy(alpha = 0.8f), CircleShape)
-                .background(MaterialTheme.colorScheme.surfaceVariant)
-                .clickable { onClick() },
-            contentAlignment = Alignment.Center,
-        ) {
-            if (avatarFile.exists()) {
-                AsyncImage(
-                    model = avatarFile,
-                    contentDescription = "头像",
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            } else {
-                Text(
-                    text = "D",
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f),
-                    fontSize = 40.sp,
-                    fontWeight = FontWeight.Bold,
-                )
-            }
+        // 对TA称呼编辑
+        if (showTitleEdit) {
+            androidx.compose.material3.AlertDialog(
+                onDismissRequest = { showTitleEdit = false },
+                title = { Text("修改称呼") },
+                text = {
+                    androidx.compose.material3.OutlinedTextField(
+                        value = titleDraft,
+                        onValueChange = { titleDraft = it },
+                        singleLine = true,
+                        label = { Text("对TA的称呼") },
+                    )
+                },
+                confirmButton = {
+                    androidx.compose.material3.TextButton(onClick = {
+                        val v = titleDraft.trim().ifEmpty { "Daddy" }
+                        scope.launch { settingsStore.update { it.copy(displaySetting = it.displaySetting.copy(partnerTitle = v)) } }
+                        showTitleEdit = false
+                    }) { Text("保存") }
+                },
+                dismissButton = {
+                    androidx.compose.material3.TextButton(onClick = { showTitleEdit = false }) { Text("取消") }
+                },
+            )
         }
     }
 }
 
 /**
- * 竖条音波 (仅 AI 说话时起伏)
- *
- * amplitudes 现在来自 TTS 播放侧的真实音频 RMS (AudioPlayer 预计算振幅表,
- * VoiceCallService 在 Speaking 期间滚动写入), 音波随 AI 实际发出的声音起伏.
- * 仅有振幅数据缺失时 (如系统 TTS) 才退回无限动画模拟.
+ * 背景: 头像放大 1.25 倍 + 模糊 + 蒙层.
+ * Modifier.blur 只在 API 31+ 生效, 低版本不模糊, 改用更重的蒙层压住.
  */
 @Composable
-private fun WaveformBars(
-    isActive: Boolean,
-    amplitudes: List<Float>,
-    modifier: Modifier = Modifier,
-) {
-    val barCount = 28
-    val hasAmps = isActive && amplitudes.isNotEmpty()
+private fun CallBackground(avatarVersion: Int, colors: CallColors) {
+    val context = LocalContext.current
+    val file = remember { context.voiceCallAvatarFile }
+    val stamp = remember(avatarVersion) { if (file.exists()) file.lastModified() else 0L }
+    val canBlur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
-    // 无振幅数据时的模拟波形相位 (每根条错开的正弦)
-    val phase by rememberInfiniteTransition(label = "waveform")
-        .animateFloat(
-            initialValue = 0f,
-            targetValue = (2 * Math.PI).toFloat(),
-            animationSpec = infiniteRepeatable(
-                animation = tween(900, easing = LinearEasing),
-                repeatMode = RepeatMode.Restart,
-            ),
-            label = "waveform_phase",
-        )
-
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(3.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = modifier.height(36.dp),
-    ) {
-        val ampSize = amplitudes.size
-        repeat(barCount) { i ->
-            val h = when {
-                hasAmps -> {
-                    val amp = amplitudes[i % ampSize]
-                    (0.15f + amp * 0.85f).coerceIn(0.1f, 1f)
-                }
-                // 激活但无数据: 正弦模拟, 相邻条相位错开
-                isActive -> (0.35f + 0.3f * kotlin.math.sin(phase + i * 0.6f))
-                    .coerceIn(0.15f, 0.8f)
-                else -> 0.12f
+    Box(modifier = Modifier.fillMaxSize()) {
+        if (stamp > 0L) {
+            val request = remember(stamp) {
+                ImageRequest.Builder(context)
+                    .data(file)
+                    .memoryCacheKey("${file.absolutePath}#$stamp")
+                    .build()
             }
-            val animatedH by animateFloatAsState(
-                targetValue = h,
-                animationSpec = tween(durationMillis = 120),
-                label = "bar_$i",
+            AsyncImage(
+                model = request,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        scaleX = 1.25f
+                        scaleY = 1.25f
+                    }
+                    .blur(38.dp),
             )
+        } else {
             Box(
                 modifier = Modifier
-                    .size(width = 3.dp, height = (30.dp * animatedH))
-                    .background(
-                        color = Color(0xFFE0A8A8).copy(alpha = if (isActive) 0.8f else 0.3f),
-                        shape = RoundedCornerShape(2.dp),
-                    )
+                    .fillMaxSize()
+                    .background(CallAvatarFallbackBrush)
             )
         }
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(if (canBlur || stamp == 0L) colors.veilTint else colors.veilTintNoBlur)
+        )
     }
 }
 
 /**
- * 字幕卡片: 滚动历史 + 实时字幕
- *
- * 格式 (保留完整历史对话):
- *   · 宝宝  · 23:42
- *   xxxx
- *   · Daddy  · 23:42
- *   xxxx
- *   xxxx（翻译）
- *   ...
+ * 顶部头像: 64dp, 外面两圈缓慢扩散的细环, 环的亮度随 TA 说话音量增强.
+ * 呼吸只用 graphicsLayer 缩放, 不改变布局尺寸.
  */
 @Composable
-private fun SubtitleCard(
-    uiState: VoiceCallUiState,
+private fun HeadAvatar(
+    anim: CallAnimState,
+    colors: CallColors,
+    avatarVersion: Int,
+    onClick: () -> Unit,
+) {
+    val ringColor = colors.accent
+    Box(
+        modifier = Modifier.size(64.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        // 细环: 画在 64dp 框外 (Canvas 不裁剪), 不占布局
+        Canvas(modifier = Modifier.size(64.dp)) {
+            val level = anim.level.floatValue
+            val t = anim.time.floatValue
+            val c = Offset(size.width / 2f, size.height / 2f)
+            val base = 33.dp.toPx()
+            val spread = 12.dp.toPx() + level * 14.dp.toPx()
+            val stroke = Stroke(width = 1.2.dp.toPx())
+            for (k in 0 until 2) {
+                val p = ((t / 2.2f) + k / 2f) % 1f
+                val alpha = ((1f - p) * (0.1f + level * 0.55f)).coerceIn(0f, 1f)
+                drawCircle(
+                    color = ringColor.copy(alpha = alpha),
+                    radius = base + p * spread,
+                    center = c,
+                    style = stroke,
+                )
+            }
+        }
+        CallAvatarImage(
+            size = 64.dp,
+            version = avatarVersion,
+            modifier = Modifier
+                .graphicsLayer {
+                    // 轻微呼吸 + 说话时略微放大
+                    val t = anim.time.floatValue
+                    val s = 1f + 0.012f * sin(t * 2f * PI.toFloat() / 3.2f) + anim.level.floatValue * 0.025f
+                    scaleX = s
+                    scaleY = s
+                }
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = onClick,
+                ),
+        )
+    }
+}
+
+/** 状态胶囊需要的字段 */
+@Immutable
+private data class StatusInfo(
+    val status: VoiceCallStatus,
+    val toolCallInfo: String?,
+    val errorMessage: String?,
+    val callStartTime: Long,
+)
+
+@Composable
+private fun StatusRow(
+    stateFlow: StateFlow<VoiceCallUiState>,
+    anim: CallAnimState,
+    colors: CallColors,
+    modifier: Modifier = Modifier,
+) {
+    val info by remember(stateFlow) {
+        stateFlow
+            .map { StatusInfo(it.status, it.toolCallInfo, it.errorMessage, it.callStartTime) }
+            .distinctUntilChanged()
+    }.collectAsStateWithLifecycle(initialValue = StatusInfo(VoiceCallStatus.Idle, null, null, 0L))
+
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(
+            modifier = Modifier
+                .clip(RoundedCornerShape(999.dp))
+                .background(colors.glassBtn)
+                .padding(horizontal = 10.dp, vertical = 3.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            when (info.status) {
+                VoiceCallStatus.Listening -> {
+                    BreathingDot(anim = anim, color = colors.accent)
+                    StatusText("在听你说", colors)
+                }
+
+                VoiceCallStatus.Processing -> {
+                    LoadingStatusText("思考中", colors)
+                }
+
+                VoiceCallStatus.Working -> {
+                    SmallSpinner(anim = anim, color = colors.accent, track = colors.faint)
+                    LoadingStatusText(
+                        shortToolText(info.toolCallInfo) ?: "调用工具中",
+                        colors,
+                    )
+                }
+
+                VoiceCallStatus.Speaking -> {
+                    CallWaveform(
+                        anim = anim,
+                        color = colors.accent,
+                        bars = 4,
+                        modifier = Modifier.size(width = 22.dp, height = 12.dp),
+                    )
+                    StatusText("正在说话", colors)
+                }
+
+                VoiceCallStatus.Error -> {
+                    StatusText(
+                        info.errorMessage?.takeIf { it.isNotBlank() }?.let {
+                            if (it.length > 16) it.take(16) + "…" else it
+                        } ?: "出错了",
+                        colors,
+                    )
+                }
+
+                VoiceCallStatus.Idle -> {
+                    LoadingStatusText("连接中", colors)
+                }
+            }
+        }
+        Text(text = "·", color = colors.faint, fontSize = 13.sp)
+        CallTimerText(
+            startTime = info.callStartTime,
+            color = colors.sub,
+            fontSize = 13.sp,
+        )
+    }
+}
+
+/** "正在使用工具：xxx..." → "xxx" (胶囊里放不下长句) */
+private fun shortToolText(info: String?): String? {
+    if (info.isNullOrBlank()) return null
+    val t = info.removePrefix("正在使用工具：").removeSuffix("...").trim()
+    if (t.isEmpty()) return null
+    return if (t.length > 14) t.take(14) + "…" else t
+}
+
+@Composable
+private fun StatusText(text: String, colors: CallColors) {
+    Text(
+        text = text,
+        color = colors.ink,
+        fontSize = 12.sp,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+    )
+}
+
+/** 带 "..." 循环的状态文字 (只有这一小块按 350ms 重组) */
+@Composable
+private fun LoadingStatusText(text: String, colors: CallColors) {
+    var dots by remember { mutableIntStateOf(0) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(350)
+            dots = (dots + 1) % 4
+        }
+    }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        StatusText(text, colors)
+        // 点占固定宽度, 文字不左右跳
+        Box(modifier = Modifier.width(14.dp)) {
+            Text(
+                text = ".".repeat(dots),
+                color = colors.ink,
+                fontSize = 12.sp,
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+/** 在听: 呼吸小圆点 */
+@Composable
+private fun BreathingDot(anim: CallAnimState, color: Color) {
+    Canvas(modifier = Modifier.size(6.dp)) {
+        val t = anim.time.floatValue
+        // 1.6s 一个周期: 透明度 1 → 0.3, 大小 1 → 0.7
+        val phase = (1f - kotlin.math.cos(t * 2f * PI.toFloat() / 1.6f)) / 2f
+        val alpha = 1f - 0.7f * phase
+        val scale = 1f - 0.3f * phase
+        drawCircle(
+            color = color.copy(alpha = alpha),
+            radius = size.minDimension / 2f * scale,
+        )
+    }
+}
+
+/** 工具调用中: 小转圈 */
+@Composable
+private fun SmallSpinner(anim: CallAnimState, color: Color, track: Color) {
+    Canvas(modifier = Modifier.size(11.dp)) {
+        val strokePx = 1.4.dp.toPx()
+        val inset = strokePx / 2f
+        val arcSize = androidx.compose.ui.geometry.Size(size.width - strokePx, size.height - strokePx)
+        val topLeft = Offset(inset, inset)
+        drawArc(
+            color = track,
+            startAngle = 0f,
+            sweepAngle = 360f,
+            useCenter = false,
+            topLeft = topLeft,
+            size = arcSize,
+            style = Stroke(width = strokePx),
+        )
+        val angle = (anim.time.floatValue / 0.9f % 1f) * 360f
+        drawArc(
+            color = color,
+            startAngle = angle - 90f,
+            sweepAngle = 90f,
+            useCenter = false,
+            topLeft = topLeft,
+            size = arcSize,
+            style = Stroke(width = strokePx),
+        )
+    }
+}
+
+/** 字幕区需要的字段 */
+@Immutable
+private data class TranscriptInfo(
+    val history: List<SubtitleEntry>,
+    val liveUser: String,
+    val liveAssistant: String,
+    val liveTranslation: String,
+    val translationEnabled: Boolean,
+)
+
+/** 字幕里的一条 (历史或实时) */
+@Immutable
+private data class TranscriptLine(
+    val key: Any,
+    val isAssistant: Boolean,
+    val text: String,
+    val translation: String,
+    val isLive: Boolean,
+)
+
+private fun VoiceCallUiState.toTranscriptInfo(): TranscriptInfo {
+    val liveUser = if (status == VoiceCallStatus.Listening) userTranscript else ""
+    val assistantLive = status == VoiceCallStatus.Speaking ||
+        status == VoiceCallStatus.Processing ||
+        status == VoiceCallStatus.Working
+    return TranscriptInfo(
+        history = subtitleHistory,
+        liveUser = liveUser.takeIf { it.isNotBlank() } ?: "",
+        liveAssistant = if (assistantLive) assistantText.takeIf { it.isNotBlank() } ?: "" else "",
+        liveTranslation = if (assistantLive) assistantTranslation else "",
+        translationEnabled = translationEnabled,
+    )
+}
+
+/**
+ * 字幕: 无气泡、无竖线.
+ * 每条 = 名字小灰字 + 正文. TA 靠左 (衬线体, 译文在下), 她靠右 (细体).
+ * 旧条目淡一些, 最新一条全亮. 实时转写/实时回复作为最后一条显示.
+ */
+@Composable
+private fun Transcript(
+    stateFlow: StateFlow<VoiceCallUiState>,
+    colors: CallColors,
     onReplay: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val listState = rememberLazyListState()
-    val history = uiState.subtitleHistory
+    val info by remember(stateFlow) {
+        stateFlow.map { it.toTranscriptInfo() }.distinctUntilChanged()
+    }.collectAsStateWithLifecycle(
+        initialValue = TranscriptInfo(emptyList(), "", "", "", true)
+    )
     val partnerTitle = LocalDisplaySettings.current.partnerTitle
 
-    // 历史新增时平滑滚动到底部 (用最后一条的 id 而不是 size, 避免同尺寸更新错过滚动)
-    LaunchedEffect(history.lastOrNull()?.id, history.size) {
-        if (history.isNotEmpty()) {
-            runCatching { listState.animateScrollToItem(history.size - 1) }
+    val lines = remember(info) {
+        buildList {
+            info.history.forEach { entry ->
+                add(
+                    TranscriptLine(
+                        key = entry.id,
+                        isAssistant = entry.isAssistant,
+                        text = entry.text,
+                        translation = entry.translation,
+                        isLive = false,
+                    )
+                )
+            }
+            if (info.liveUser.isNotBlank()) {
+                add(TranscriptLine("live_user", false, info.liveUser, "", true))
+            }
+            if (info.liveAssistant.isNotBlank()) {
+                add(TranscriptLine("live_assistant", true, info.liveAssistant, info.liveTranslation, true))
+            }
         }
     }
 
-    Surface(
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
-        shape = RoundedCornerShape(20.dp),
-        modifier = modifier,
+    val listState = rememberLazyListState()
+    // 新条目或实时文字变长时平滑滚到底部
+    val last = lines.lastOrNull()
+    LaunchedEffect(lines.size, last?.key, last?.text?.length, last?.translation?.length) {
+        if (lines.isNotEmpty()) {
+            runCatching { listState.scrollToBottomSmooth() }
+        }
+    }
+
+    LazyColumn(
+        state = listState,
+        modifier = modifier
+            // 上下边缘渐隐 (类似 CSS mask)
+            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+            .drawWithContent {
+                drawContent()
+                val fadeTop = 22.dp.toPx() / size.height
+                val fadeBottom = 10.dp.toPx() / size.height
+                drawRect(
+                    brush = Brush.verticalGradient(
+                        0f to Color.Transparent,
+                        fadeTop.coerceIn(0f, 0.5f) to Color.Black,
+                        (1f - fadeBottom).coerceIn(0.5f, 1f) to Color.Black,
+                        1f to Color.Transparent,
+                    ),
+                    blendMode = BlendMode.DstIn,
+                )
+            },
+        contentPadding = PaddingValues(horizontal = 26.dp, vertical = 22.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 14.dp),
-        ) {
-            // 工具调用提示
-            AnimatedVisibility(
-                visible = uiState.toolCallInfo != null,
-                enter = fadeIn(tween(300)),
-                exit = fadeOut(tween(300)),
-            ) {
-                uiState.toolCallInfo?.let { info ->
-                    Text(
-                        text = info,
-                        color = Color(0xFFC98A8A),
-                        fontSize = 12.sp,
-                        fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
-                        fontWeight = FontWeight.Light,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 4.dp),
-                    )
-                }
-            }
-
-            // 字幕历史: weight(1f) 在卡片内弹性伸缩, 内容在框内滚动,
-            // 卡片整体高度由外层布局固定, 不随字幕长度变化
-            LazyColumn(
-                state = listState,
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth(),
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 4.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                items(
-                    items = history,
-                    key = { it.id }
-                ) { entry ->
-                    SubtitleItem(entry = entry, onReplay = onReplay)
-                }
-            }
-
-            // 实时用户字幕 (聆听中)
-            if (uiState.status == VoiceCallStatus.Listening && uiState.userTranscript.isNotBlank()) {
-                LiveSubtitle(
-                    name = "宝宝",
-                    nameColor = Color(0xFFC98A8A),
-                    text = uiState.userTranscript,
-                )
-            }
-            // 实时 AI 字幕 (说话中/思考中)
-            if ((uiState.status == VoiceCallStatus.Speaking ||
-                        uiState.status == VoiceCallStatus.Processing ||
-                        uiState.status == VoiceCallStatus.Working) &&
-                uiState.assistantText.isNotBlank()
-            ) {
-                LiveSubtitle(
-                    name = partnerTitle,
-                    nameColor = Color(0xFF8A8F9C),
-                    text = uiState.assistantText,
-                    translation = uiState.assistantTranslation,
-                )
-            }
+        items(
+            count = lines.size,
+            key = { lines[it].key },
+        ) { index ->
+            val line = lines[index]
+            TranscriptItem(
+                line = line,
+                name = if (line.isAssistant) partnerTitle else "宝宝",
+                showTranslation = info.translationEnabled,
+                isOld = index < lines.lastIndex,
+                colors = colors,
+                onReplay = onReplay,
+            )
         }
     }
 }
 
+/** 滚到底部: 最后一条不在可见范围就先滚到它, 再把它的底边对齐到可视区底部 */
+private suspend fun LazyListState.scrollToBottomSmooth() {
+    val total = layoutInfo.totalItemsCount
+    if (total == 0) return
+    val lastVisible = layoutInfo.visibleItemsInfo.lastOrNull()
+    if (lastVisible == null || lastVisible.index < total - 1) {
+        animateScrollToItem(total - 1)
+    }
+    val info = layoutInfo
+    val item = info.visibleItemsInfo.lastOrNull() ?: return
+    if (item.index != info.totalItemsCount - 1) return
+    val overflow = (item.offset + item.size) - (info.viewportEndOffset - info.afterContentPadding)
+    if (overflow > 0) {
+        animateScrollBy(overflow.toFloat())
+    }
+}
+
 @Composable
-private fun SubtitleItem(
-    entry: SubtitleEntry,
+private fun TranscriptItem(
+    line: TranscriptLine,
+    name: String,
+    showTranslation: Boolean,
+    isOld: Boolean,
+    colors: CallColors,
     onReplay: (String) -> Unit,
 ) {
-    val partnerTitle = LocalDisplaySettings.current.partnerTitle
-    val name = if (entry.isAssistant) partnerTitle else "宝宝"
-    val nameColor = if (entry.isAssistant) Color(0xFF8A8F9C) else Color(0xFFC98A8A)
-    val time = remember(entry.timestamp) {
-        java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault())
-            .format(java.util.Date(entry.timestamp))
-    }
+    val itemAlpha by animateFloatAsState(
+        targetValue = if (isOld) 0.72f else 1f,
+        animationSpec = tween(durationMillis = 600),
+        label = "transcript_alpha",
+    )
+    val align = if (line.isAssistant) Alignment.Start else Alignment.End
+    val textAlign = if (line.isAssistant) TextAlign.Start else TextAlign.End
 
-    Column(modifier = Modifier.fillMaxWidth()) {
-        // 名字行: · 宝宝  · 23:42  (点加粗)
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = "·",
-                color = nameColor,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Bold,
-            )
-            Text(
-                text = " $name ",
-                color = nameColor,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold,
-            )
-            Text(
-                text = "· $time",
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f),
-                fontSize = 11.sp,
-            )
-        }
-        // 消息内容
-        Text(
-            text = entry.text,
-            color = MaterialTheme.colorScheme.onSurface,
-            fontSize = 14.sp,
-            lineHeight = 20.sp,
-            modifier = Modifier.padding(top = 2.dp),
-        )
-        // AI 回复的翻译
-        if (entry.translation.isNotBlank()) {
-            Text(
-                text = entry.translation,
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f),
-                fontSize = 12.sp,
-                lineHeight = 17.sp,
-                modifier = Modifier.padding(top = 2.dp),
-            )
-        }
-        if (entry.isAssistant) {
-            Row(
-                modifier = Modifier.padding(top = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                ReplayButton(onClick = { onReplay(entry.text) })
-            }
-        }
-    }
-}
-
-@Composable
-private fun LiveSubtitle(
-    name: String,
-    nameColor: Color,
-    text: String,
-    translation: String = "",
-) {
-    val time = remember {
-        java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault())
-            .format(java.util.Date())
-    }
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 4.dp),
+            .graphicsLayer { alpha = itemAlpha },
+        horizontalAlignment = align,
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("·", color = nameColor, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-            Text(" $name ", color = nameColor, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-            Text("· $time", color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f), fontSize = 11.sp)
-        }
-        Text(
-            text = text,
-            color = MaterialTheme.colorScheme.onSurface,
-            fontSize = 14.sp,
-            lineHeight = 20.sp,
-            modifier = Modifier.padding(top = 2.dp),
-        )
-        if (translation.isNotBlank()) {
-            Text(
-                text = translation,
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f),
-                fontSize = 12.sp,
-                lineHeight = 17.sp,
-                modifier = Modifier.padding(top = 2.dp),
-            )
-        }
-    }
-}
-
-@Composable
-private fun ReplayButton(onClick: () -> Unit) {
-    Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-        modifier = Modifier.height(28.dp),
-    ) {
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier.padding(horizontal = 14.dp),
+        Column(
+            modifier = Modifier.fillMaxWidth(0.82f),
+            horizontalAlignment = align,
         ) {
+            // 名字: 两边同一种淡灰, 与正文颜色区分
             Text(
-                text = "重播语音",
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
-                fontSize = 12.sp,
+                text = name,
+                color = colors.faint,
+                fontSize = 10.5.sp,
+                letterSpacing = 0.6.sp,
+                maxLines = 1,
             )
+            Spacer(modifier = Modifier.height(3.dp))
+            if (line.isAssistant) {
+                Text(
+                    text = line.text,
+                    color = colors.ink,
+                    fontSize = 14.5.sp,
+                    lineHeight = 23.sp,
+                    fontFamily = FontFamily.Serif,
+                    letterSpacing = 0.3.sp,
+                    textAlign = textAlign,
+                )
+                if (showTranslation && line.translation.isNotBlank()) {
+                    Text(
+                        text = line.translation,
+                        color = colors.sub,
+                        fontSize = 12.5.sp,
+                        lineHeight = 19.sp,
+                        fontFamily = FontFamily.Serif,
+                        letterSpacing = 0.25.sp,
+                        textAlign = textAlign,
+                        modifier = Modifier.padding(top = 2.dp),
+                    )
+                }
+                // 重播语音 (小而不显眼, 只给已完成的回复)
+                if (!line.isLive) {
+                    Text(
+                        text = "重播",
+                        color = colors.faint,
+                        fontSize = 10.5.sp,
+                        modifier = Modifier
+                            .padding(top = 4.dp)
+                            .clip(RoundedCornerShape(6.dp))
+                            .clickable { onReplay(line.text) }
+                            .padding(horizontal = 4.dp, vertical = 2.dp),
+                    )
+                }
+            } else {
+                Text(
+                    text = line.text,
+                    color = colors.ink,
+                    fontSize = 14.5.sp,
+                    lineHeight = 23.sp,
+                    fontWeight = FontWeight.Light,
+                    textAlign = textAlign,
+                )
+            }
         }
     }
 }
 
-/**
- * 控制按钮 (圆形)
- */
+/** 底部按键栏需要的字段 */
+@Immutable
+private data class DockInfo(
+    val isMuted: Boolean,
+    val translationEnabled: Boolean,
+    val speakerOn: Boolean,
+)
+
 @Composable
-private fun ControlButton(
-    icon: ImageVector,
-    contentDescription: String,
-    onClick: () -> Unit,
-    backgroundColor: Color,
-    iconTint: Color,
-    size: Dp = 54.dp,
-    iconSizeRatio: Float = 0.38f,
-    enabled: Boolean = true,
+private fun CallDock(
+    stateFlow: StateFlow<VoiceCallUiState>,
+    colors: CallColors,
+    enabled: Boolean,
+    onToggleMute: () -> Unit,
+    onToggleTranslation: () -> Unit,
+    onToggleSpeaker: () -> Unit,
+    onHangUp: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    Surface(
-        onClick = onClick,
-        shape = CircleShape,
-        color = if (enabled) backgroundColor else backgroundColor.copy(alpha = 0.3f),
-        modifier = Modifier.size(size),
-        enabled = enabled,
+    val info by remember(stateFlow) {
+        stateFlow.map { DockInfo(it.isMuted, it.translationEnabled, it.speakerOn) }.distinctUntilChanged()
+    }.collectAsStateWithLifecycle(initialValue = DockInfo(false, true, true))
+
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(26.dp))
+            .background(colors.glass)
+            .padding(start = 8.dp, end = 8.dp, top = 12.dp, bottom = 10.dp),
+        horizontalArrangement = Arrangement.SpaceAround,
+        verticalAlignment = Alignment.Top,
+    ) {
+        DockButton(
+            icon = if (info.isMuted) CallIcons.MicOff else CallIcons.Mic,
+            label = "静音",
+            on = info.isMuted,
+            colors = colors,
+            enabled = enabled,
+            onClick = onToggleMute,
+        )
+        DockButton(
+            icon = CallIcons.Languages,
+            label = "翻译",
+            on = info.translationEnabled,
+            colors = colors,
+            enabled = enabled,
+            onClick = onToggleTranslation,
+        )
+        DockButton(
+            icon = CallIcons.Volume,
+            label = "扬声器",
+            on = info.speakerOn,
+            colors = colors,
+            enabled = enabled,
+            onClick = onToggleSpeaker,
+        )
+        // 挂断: 随时可点 (服务未连上也能停)
+        DockButton(
+            icon = CallIcons.PhoneFilled,
+            label = "挂断",
+            on = false,
+            colors = colors,
+            enabled = true,
+            background = colors.hang,
+            tint = Color.White,
+            iconRotation = 135f,
+            onClick = onHangUp,
+        )
+    }
+}
+
+@Composable
+private fun DockButton(
+    icon: ImageVector,
+    label: String,
+    on: Boolean,
+    colors: CallColors,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    background: Color? = null,
+    tint: Color? = null,
+    iconRotation: Float = 0f,
+    size: Dp = 46.dp,
+) {
+    val bg = background ?: if (on) colors.btnOn else colors.glassBtn
+    val fg = tint ?: if (on) colors.btnOnInk else colors.btnInk
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier.graphicsLayer { alpha = if (enabled) 1f else 0.5f },
     ) {
         Box(
+            modifier = Modifier
+                .size(size)
+                .clip(CircleShape)
+                .background(bg)
+                .clickable(enabled = enabled, onClick = onClick),
             contentAlignment = Alignment.Center,
-            modifier = Modifier.fillMaxSize(),
         ) {
             Icon(
                 imageVector = icon,
-                contentDescription = contentDescription,
-                tint = if (enabled) iconTint else iconTint.copy(alpha = 0.5f),
-                modifier = Modifier.size(size * iconSizeRatio),
+                contentDescription = label,
+                tint = fg,
+                modifier = Modifier
+                    .size(20.dp)
+                    .rotate(iconRotation),
             )
         }
+        Spacer(modifier = Modifier.height(5.dp))
+        Text(
+            text = label,
+            color = colors.ink,
+            fontSize = 10.5.sp,
+        )
     }
 }

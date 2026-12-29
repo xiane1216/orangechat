@@ -25,6 +25,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -142,6 +143,23 @@ private const val TAG = "ChatService"
 
 // 流式快照应用间隔 (ms): 约 12fps 的文本刷新率, 肉眼已足够流畅且大幅降低重组压力
 private const val STREAM_APPLY_INTERVAL_MS = 80L
+
+// 拒接后 AI 想再打时写在回复末尾的标记 (发出前去掉, 她看不到)
+private const val VOICE_CALL_CALLBACK_MARKER = "[再打一次]"
+// 连续拒接最多让 AI 回拨几次 (超过就只用文字)
+private const val MAX_VOICE_CALL_CALLBACKS = 2
+
+// 内置"通话世界书": 通话中每一轮都临时加在请求末尾 (不落库、不显示), 开场白也带上.
+// 内容取自宝宝自己写的语音条世界书里关于打电话的部分.
+internal const val VOICE_CALL_RULES = """[通话规则] 你们现在正在打语音电话，你这条回复会被直接念给宝宝听：
+• 只写要说出口的台词：没有旁白、动作、括号神态、表情、Markdown、列表、链接、代码，也不要调用 text_to_speech。
+• 像打电话一样短，一到三句，40 字左右，说完把话头交还给宝宝。可以先应一声“嗯”“好”“真的假的”再接；没听清就问“你说什么？”
+• 说粤语，跟你发语音条时一样。数字、时间、英文写成念得顺的样子，比如“下午三点半”。
+• 可以加声音标签让它像真人，只能用 (chuckle)(laughs)(emm)(sighs)(breath)(inhale)(exhale)(gasps)(pant)(coughs)(clear-throat)(sniffs)(snorts)(groans)(humming)，停顿写 <#0.3#>；一条里标签和停顿两到四处，(breath) 最多一次，不放开头结尾的停顿；用了标签就别再写同样的拟声字（比如用了 (laughs) 就不写哈哈）。
+• 电话挂了回到打字，就恢复普通中文，不带标签。"""
+
+// 通话结束 / 拒接后用文字回复时的提醒 (轻量生成不带世界书, 这里补上)
+private const val VOICE_CALL_TEXT_REPLY_RULE = "现在是打字聊天，用普通中文回复，一个粤语字都不要夹，也不要带 (breath)、<#0.3#> 这类标签。"
 
 data class ChatError(
     val id: Uuid = Uuid.random(),
@@ -585,6 +603,34 @@ class ChatService(
         session.setJob(job)
     }
 
+    // ---- 隐藏提示生成 (AI 来电接通后先开口) ----
+
+    /**
+     * 不新增任何可见消息, 只在本轮请求的消息列表末尾临时追加一句隐藏提示 (USER 角色), 让 AI 回复一轮.
+     * - 提示不落库、不显示, 只有 AI 的回复正常写入对话;
+     * - 追加在末尾, 不改动前面的消息, 保持 prompt cache 前缀;
+     * - 结束后同样广播 generationDoneFlow, 语音通话按正常链路朗读/进字幕.
+     */
+    fun generateWithHiddenCue(conversationId: Uuid, cueText: String) {
+        val session = getOrCreateSession(conversationId)
+        val job = appScope.launch {
+            try {
+                handleMessageComplete(
+                    conversationId = conversationId,
+                    transientTailMessage = UIMessage.user(cueText),
+                )
+                _generationDoneFlow.emit(conversationId)
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                Log.e(TAG, "generateWithHiddenCue failed, conversationId=$conversationId", e)
+                addError(e, conversationId, title = context.getString(R.string.error_title_generation))
+                // 失败也要广播结束, 否则语音通话会卡在 Processing
+                runCatching { _generationDoneFlow.emit(conversationId) }
+            }
+        }
+        session.setJob(job)
+    }
+
     // ---- 添加主动消息 ----
 
     fun addProactiveMessage(conversationId: Uuid, aiMessage: UIMessage) {
@@ -633,6 +679,62 @@ class ChatService(
         }
     }
 
+    // ---- 语音通话: 连续拒接计数 / 回拨 / 接通后先开口 ----
+
+    // 每个对话连续拒接的次数; 她接通一次就清零
+    private val voiceCallDeclineStreak = java.util.concurrent.ConcurrentHashMap<Uuid, Int>()
+
+    fun resetVoiceCallDeclineStreak(conversationId: Uuid) {
+        voiceCallDeclineStreak.remove(conversationId)
+    }
+
+    /**
+     * 拒接后 AI 想再打一次: 过 12~20 秒重新来电.
+     * 期间她发了新消息 / 已经在通话中 / 她自己打过去了, 就不再打.
+     */
+    private fun scheduleVoiceCallBack(conversationId: Uuid) {
+        appScope.launch {
+            val nodeCount = (conversationRepo.getConversationById(conversationId)
+                ?: getConversationFlow(conversationId).value).messageNodes.size
+            delay((12_000L..20_000L).random())
+            if (VoiceCallService.activeConversationId.value != null) return@launch
+            // 等可能还在追加的那句回复落库, 再比较
+            val latest = conversationRepo.getConversationById(conversationId)
+                ?: getConversationFlow(conversationId).value
+            val newNodes = if (latest.messageNodes.size > nodeCount) {
+                latest.messageNodes.subList(nodeCount, latest.messageNodes.size)
+            } else emptyList()
+            if (newNodes.any { node -> node.messages.any { it.role == MessageRole.USER } }) {
+                Log.i(TAG, "scheduleVoiceCallBack: user replied, skip call back")
+                return@launch
+            }
+            runCatching {
+                org.koin.core.context.GlobalContext.get()
+                    .get<me.rerere.rikkahub.data.event.AppEventBus>()
+                    .emit(me.rerere.rikkahub.data.event.AppEvent.RequestVoiceCall(conversationId.toString(), null))
+            }.onFailure { Log.e(TAG, "scheduleVoiceCallBack failed", it) }
+        }
+    }
+
+    /**
+     * AI 来电接通后的第一句: 轻量生成 (不走工具循环, 不占用聊天生成任务),
+     * 生成后作为普通 AI 消息追加进对话, 并把文字返回给通话服务去朗读.
+     * 这样不会和"思考→调用工具→再思考→再输出"的主生成互相抢位置.
+     */
+    suspend fun generateVoiceCallGreeting(conversationId: Uuid, userInitiated: Boolean = false): String? {
+        val opening = if (userInitiated) {
+            "[系统事件] 宝宝刚刚主动给你打来了语音电话，你已经接起来了，现在正在通话中。你先开口接宝宝的电话，比如自然地问宝宝怎么突然打过来，"
+        } else {
+            "[系统事件] 宝宝刚刚接通了你打来的语音电话，现在正在通话中。你先开口说第一句，"
+        }
+        val eventDescription = opening + "像真的打电话那样，口语、简短，一两句就好，不要动作描写、括号或表情，不要提及\"系统事件\"\"工具\"等技术词汇。如果你刚才在文字里已经说过类似的话，不要重复。\n\n" + VOICE_CALL_RULES
+        return generateVoiceCallEventReply(
+            conversationId = conversationId,
+            eventDescription = eventDescription,
+            logTag = "generateVoiceCallGreeting",
+        )
+    }
+
     // ---- 语音通话被拒接通知 ----
 
     /**
@@ -642,116 +744,203 @@ class ChatService(
      * 参考 generateTitle / generateSuggestion 的轻量调用方式.
      */
     fun notifyVoiceCallDeclined(conversationId: Uuid) {
+        val streak = (voiceCallDeclineStreak[conversationId] ?: 0) + 1
+        voiceCallDeclineStreak[conversationId] = streak
         appScope.launch(Dispatchers.IO) {
             try {
-                val session = getOrCreateSession(conversationId)
-
-                // 等待当前正在进行的主生成任务（如果有）先完全结束，再读取历史、生成反馈。
-                // 1) 保证读到的对话历史是完整、最新的，不会读到 AI 还没说完那半句话的旧状态；
-                // 2) 保证后面 addProactiveMessage 追加反馈时不会跟还在跑的流式生成发生位置错位。
-                session.getJob()?.let { job ->
-                    if (job.isActive) {
-                        Log.i(TAG, "notifyVoiceCallDeclined: waiting for ongoing generation to finish, conversationId=$conversationId")
-                        job.join()
-                    }
-                }
-
-                val settings = settingsStore.settingsFlow.first()
-                // 优先从数据库取完整对话, 避免 session 被 idle 清除后用空对话覆盖
-                val currentConversation = conversationRepo.getConversationById(conversationId)
-                    ?: getConversationFlow(conversationId).value
-                val assistant = settings.getAssistantById(currentConversation.assistantId)
-                    ?: settings.getCurrentAssistant()
-                val model = settings.findModelById(assistant.chatModelId ?: settings.chatModelId)
-                if (model == null) {
-                    Log.e(TAG, "notifyVoiceCallDeclined: no model found, conversationId=$conversationId")
-                    return@launch
-                }
-                val provider = model.findProvider(settings.providers)
-                if (provider == null) {
-                    Log.e(TAG, "notifyVoiceCallDeclined: no provider found, conversationId=$conversationId, modelId=${model.id}")
-                    return@launch
-                }
-                val providerHandler = providerManager.getProviderByType(provider)
-
-                val historyMessages = currentConversation.currentMessages.let {
-                    (if (assistant.contextMessageSize > 0) it.takeLast(assistant.contextMessageSize) else it)
-                        .limitReasoningRetention(assistant.reasoningRetentionRounds)
-                }
-
-                // 记录生成开始前的消息节点数量，作为"生成期间是否有新消息插入"的判断基准
-                val nodeCountBeforeGeneration = currentConversation.messageNodes.size
-
-                val eventDescription = "[系统事件] 你刚刚主动发起的语音通话邀请被用户直接挂断了（拒接，未接听）。请用你自己的语气自然地回应这件事，简短即可，不要提及\"系统事件\"\"工具\"等技术词汇，不要用引号或标注包裹，就当作正常聊天说一句话。"
-
-                val messages = buildList {
-                    if (assistant.systemPrompt.isNotEmpty()) {
-                        add(UIMessage(role = MessageRole.SYSTEM, parts = listOf(UIMessagePart.Text(assistant.systemPrompt))))
-                    }
-                    addAll(historyMessages)
-                    add(UIMessage.user(eventDescription))
-                }
-
-                val result = providerHandler.generateText(
-                    providerSetting = provider,
-                    messages = messages,
-                    params = TextGenerationParams(
-                        model = model,
-                        temperature = assistant.temperature ?: 0.8f,
-                        topP = assistant.topP,
-                        maxTokens = assistant.maxTokens,
-                        reasoningLevel = ReasoningLevel.OFF,
-                        customHeaders = buildList {
-                            addAll(assistant.customHeaders)
-                            addAll(model.customHeaders)
-                        },
-                        customBody = buildList {
-                            addAll(assistant.customBodies)
-                            addAll(model.customBodies)
-                        },
-                    ),
-                )
-
-                val replyText = result.choices[0].message?.toText()?.trim().orEmpty()
-                if (replyText.isBlank()) {
-                    Log.w(TAG, "notifyVoiceCallDeclined: empty reply, conversationId=$conversationId")
-                    return@launch
-                }
-
-                // 生成耗时期间，用户可能已经发了新消息 —— 这种情况下这句"被挂断了"的抱怨已经不合语境，直接放弃写入
-                val latestConversation = conversationRepo.getConversationById(conversationId)
-                    ?: getConversationFlow(conversationId).value
-                val newNodesSinceStart = if (latestConversation.messageNodes.size > nodeCountBeforeGeneration) {
-                    latestConversation.messageNodes.subList(nodeCountBeforeGeneration, latestConversation.messageNodes.size)
+                // 连续拒接次数还没到上限时, 允许 AI 自己决定"过一会儿再打一次"
+                val canCallBack = streak <= MAX_VOICE_CALL_CALLBACKS
+                val callBackHint = if (canCallBack) {
+                    "这是宝宝连续第 ${streak} 次拒接。如果你真的很想听宝宝声音，可以过一会儿再打一次：想再打就在这句话最后加上 $VOICE_CALL_CALLBACK_MARKER （这个标记宝宝看不到，系统会去掉它，过十几秒再拨给宝宝）。不是每次都要再打，看你的性格、你们刚才在聊什么、宝宝是不是真的不方便，自己决定。"
                 } else {
-                    emptyList()
+                    "这是宝宝连续第 ${streak} 次拒接了，这次别再打了，用文字跟宝宝说就好。"
                 }
-                val userSentNewMessage = newNodesSinceStart.any { node ->
-                    node.messages.any { it.role == MessageRole.USER }
-                }
-                if (userSentNewMessage) {
-                    Log.i(TAG, "notifyVoiceCallDeclined: user already sent a new message during generation, skip. conversationId=$conversationId")
-                    return@launch
-                }
-
-                val aiMessage = UIMessage(
-                    role = MessageRole.ASSISTANT,
-                    parts = listOf(UIMessagePart.Text(replyText))
+                val eventDescription = "[系统事件] 你刚刚主动发起的语音通话邀请被宝宝直接挂断了（拒接，未接听）。请用你自己的语气自然地回应这件事，简短即可，不要提及\"系统事件\"\"工具\"等技术词汇，不要用引号或标注包裹，就当作正常聊天说一句话。$VOICE_CALL_TEXT_REPLY_RULE$callBackHint"
+                generateVoiceCallEventReply(
+                    conversationId = conversationId,
+                    eventDescription = eventDescription,
+                    logTag = "notifyVoiceCallDeclined",
+                    allowCallBack = canCallBack,
                 )
-                addProactiveMessage(conversationId, aiMessage)
-
-                if (!isForeground.value) {
-                    val senderName = if (assistant.useAssistantAvatar) {
-                        assistant.name.ifEmpty { context.getString(R.string.assistant_page_default_assistant) }
-                    } else {
-                        model.displayName
-                    }
-                    sendGenerationDoneNotification(conversationId, senderName)
-                }
             } catch (e: Exception) {
                 Log.e(TAG, "notifyVoiceCallDeclined failed, conversationId=$conversationId", e)
             }
         }
+    }
+
+    /**
+     * 在聊天里追加一条通话记录 (如来电被拒接时 AI 侧的 "[通话记录] 已拒绝").
+     * 普通文本消息, 模型可见; 气泡渲染时识别前缀显示为 电话图标 + 文字.
+     * 只追加记录, 不触发回复 (拒接的回复仍由 notifyVoiceCallDeclined 负责).
+     */
+    fun addVoiceCallRecord(conversationId: Uuid, fromAssistant: Boolean, text: String) {
+        val record = UIMessage(
+            role = if (fromAssistant) MessageRole.ASSISTANT else MessageRole.USER,
+            parts = listOf(UIMessagePart.Text(me.rerere.rikkahub.ui.pages.voice.VoiceCallRecord.build(text)))
+        )
+        addProactiveMessage(conversationId, record)
+    }
+
+    /**
+     * 语音通话被她挂断后: 先在发起方一侧追加 "[通话记录] 通话时长 mm:ss",
+     * 再像 notifyVoiceCallDeclined 一样另起一轮轻量生成, 让 AI 用文字接一句.
+     * (此前挂断没有任何回复链路, 这里按拒接的同款方式新增)
+     */
+    fun notifyVoiceCallEnded(conversationId: Uuid, durationMs: Long, aiInitiated: Boolean) {
+        appScope.launch(Dispatchers.IO) {
+            try {
+                val recordText = me.rerere.rikkahub.ui.pages.voice.VoiceCallRecord.duration(durationMs)
+                val record = UIMessage(
+                    role = if (aiInitiated) MessageRole.ASSISTANT else MessageRole.USER,
+                    parts = listOf(UIMessagePart.Text(recordText))
+                )
+                // 同步追加 (内部会等正在进行的生成结束), 保证记录排在回复前面
+                appendProactiveAiMessageUnderLock(conversationId, record)
+
+                val durationText = me.rerere.rikkahub.ui.pages.voice.formatCallDuration(durationMs)
+                val who = if (aiInitiated) "这通电话是你打给宝宝的" else "这通电话是宝宝打给你的"
+                val eventDescription = "[系统事件] 刚才你们的语音通话结束了，是宝宝挂断的，通话时长 $durationText，$who。请用你自己的语气自然地用文字接一句，简短即可，可以顺着刚才通话里聊的内容说，不要提及\"系统事件\"\"工具\"等技术词汇，不要用引号或标注包裹，就当作正常聊天说一句话。电话已经挂了，现在是在文字聊天里，不要再说“喂”“听得见吗”这类只有通话里才说的话。$VOICE_CALL_TEXT_REPLY_RULE"
+                generateVoiceCallEventReply(
+                    conversationId = conversationId,
+                    eventDescription = eventDescription,
+                    logTag = "notifyVoiceCallEnded",
+                    excludeMessageId = record.id,
+                )
+            } catch (e: Exception) {
+                Log.e(TAG, "notifyVoiceCallEnded failed, conversationId=$conversationId", e)
+            }
+        }
+    }
+
+    /**
+     * 语音通话事件 (拒接 / 挂断) 的轻量文本回复, 由 notifyVoiceCallDeclined 原逻辑抽出, 行为不变:
+     * 等当前生成结束 → 读历史 → 末尾追加事件描述生成一句 → 期间她发过新消息则放弃 → 作为 AI 消息追加.
+     * 不走工具调用循环 / 插件事件钩子 / 外置记忆库 / 标题建议生成.
+     *
+     * @param excludeMessageId 生成时从历史里排除的消息 (挂断记录, 信息已写进事件描述)
+     */
+    private suspend fun generateVoiceCallEventReply(
+        conversationId: Uuid,
+        eventDescription: String,
+        logTag: String,
+        excludeMessageId: Uuid? = null,
+        // 拒接时: AI 回复末尾带 [再打一次] 就去掉标记, 过一会儿重新来电
+        allowCallBack: Boolean = false,
+    ): String? {
+        val session = getOrCreateSession(conversationId)
+
+        // 等待当前正在进行的主生成任务（如果有）先完全结束，再读取历史、生成反馈。
+        // 1) 保证读到的对话历史是完整、最新的，不会读到 AI 还没说完那半句话的旧状态；
+        // 2) 保证后面 addProactiveMessage 追加反馈时不会跟还在跑的流式生成发生位置错位。
+        session.getJob()?.let { job ->
+            if (job.isActive) {
+                Log.i(TAG, "$logTag: waiting for ongoing generation to finish, conversationId=$conversationId")
+                job.join()
+            }
+        }
+
+        val settings = settingsStore.settingsFlow.first()
+        // 优先从数据库取完整对话, 避免 session 被 idle 清除后用空对话覆盖
+        val currentConversation = conversationRepo.getConversationById(conversationId)
+            ?: getConversationFlow(conversationId).value
+        val assistant = settings.getAssistantById(currentConversation.assistantId)
+            ?: settings.getCurrentAssistant()
+        val model = settings.findModelById(assistant.chatModelId ?: settings.chatModelId)
+        if (model == null) {
+            Log.e(TAG, "$logTag: no model found, conversationId=$conversationId")
+            return null
+        }
+        val provider = model.findProvider(settings.providers)
+        if (provider == null) {
+            Log.e(TAG, "$logTag: no provider found, conversationId=$conversationId, modelId=${model.id}")
+            return null
+        }
+        val providerHandler = providerManager.getProviderByType(provider)
+
+        val historyMessages = currentConversation.currentMessages
+            // 挂断记录已写进事件描述, 这里排除, 避免出现连续两条 user 消息
+            .let { msgs -> if (excludeMessageId != null) msgs.filter { it.id != excludeMessageId } else msgs }
+            .let {
+                (if (assistant.contextMessageSize > 0) it.takeLast(assistant.contextMessageSize) else it)
+                    .limitReasoningRetention(assistant.reasoningRetentionRounds)
+            }
+
+        // 记录生成开始前的消息节点数量，作为"生成期间是否有新消息插入"的判断基准
+        val nodeCountBeforeGeneration = currentConversation.messageNodes.size
+
+        val messages = buildList {
+            if (assistant.systemPrompt.isNotEmpty()) {
+                add(UIMessage(role = MessageRole.SYSTEM, parts = listOf(UIMessagePart.Text(assistant.systemPrompt))))
+            }
+            addAll(historyMessages)
+            add(UIMessage.user(eventDescription))
+        }
+
+        val result = providerHandler.generateText(
+            providerSetting = provider,
+            messages = messages,
+            params = TextGenerationParams(
+                model = model,
+                temperature = assistant.temperature ?: 0.8f,
+                topP = assistant.topP,
+                maxTokens = assistant.maxTokens,
+                reasoningLevel = ReasoningLevel.OFF,
+                customHeaders = buildList {
+                    addAll(assistant.customHeaders)
+                    addAll(model.customHeaders)
+                },
+                customBody = buildList {
+                    addAll(assistant.customBodies)
+                    addAll(model.customBodies)
+                },
+            ),
+        )
+
+        val rawReply = result.choices[0].message?.toText()?.trim().orEmpty()
+        val wantsCallBack = allowCallBack && rawReply.contains(VOICE_CALL_CALLBACK_MARKER)
+        val replyText = rawReply.replace(VOICE_CALL_CALLBACK_MARKER, "").trim()
+        if (replyText.isBlank() && !wantsCallBack) {
+            Log.w(TAG, "$logTag: empty reply, conversationId=$conversationId")
+            return null
+        }
+
+        // 生成耗时期间，用户可能已经发了新消息 —— 这种情况下这句"被挂断了"的抱怨已经不合语境，直接放弃写入
+        val latestConversation = conversationRepo.getConversationById(conversationId)
+            ?: getConversationFlow(conversationId).value
+        val newNodesSinceStart = if (latestConversation.messageNodes.size > nodeCountBeforeGeneration) {
+            latestConversation.messageNodes.subList(nodeCountBeforeGeneration, latestConversation.messageNodes.size)
+        } else {
+            emptyList()
+        }
+        val userSentNewMessage = newNodesSinceStart.any { node ->
+            node.messages.any { it.role == MessageRole.USER }
+        }
+        if (userSentNewMessage) {
+            Log.i(TAG, "$logTag: user already sent a new message during generation, skip. conversationId=$conversationId")
+            return null
+        }
+
+        if (replyText.isNotBlank()) {
+            val aiMessage = UIMessage(
+                role = MessageRole.ASSISTANT,
+                parts = listOf(UIMessagePart.Text(replyText))
+            )
+            addProactiveMessage(conversationId, aiMessage)
+        }
+
+        if (wantsCallBack) {
+            scheduleVoiceCallBack(conversationId)
+        }
+
+        if (!isForeground.value) {
+            val senderName = if (assistant.useAssistantAvatar) {
+                assistant.name.ifEmpty { context.getString(R.string.assistant_page_default_assistant) }
+            } else {
+                model.displayName
+            }
+            sendGenerationDoneNotification(conversationId, senderName)
+        }
+        return replyText.ifBlank { null }
     }
 
     private fun preprocessUserInputParts(parts: List<UIMessagePart>, assistant: Assistant): List<UIMessagePart> {
@@ -901,8 +1090,16 @@ class ChatService(
 
     private suspend fun handleMessageComplete(
         conversationId: Uuid,
-        messageRange: ClosedRange<Int>? = null
+        messageRange: ClosedRange<Int>? = null,
+        // 只加在本轮请求末尾的临时消息 (如 AI 来电接通后的隐藏提示): 不落库、不显示
+        transientTailMessage: UIMessage? = null,
     ) {
+        // 通话中: 每一轮都临时带上内置通话规则 (不落库、不显示)
+        @Suppress("NAME_SHADOWING")
+        val transientTailMessage: UIMessage? = transientTailMessage
+            ?: if (VoiceCallService.activeConversationId.value == conversationId.toString()) {
+                UIMessage.user(VOICE_CALL_RULES)
+            } else null
         val settings = settingsStore.settingsFlow.first()
         val initialConversation = getConversationFlow(conversationId).value
         val assistant = settings.getAssistantById(initialConversation.assistantId)
@@ -954,6 +1151,9 @@ class ChatService(
                     } else {
                         it
                     }
+                }.let { msgs ->
+                    // 临时提示追加在最末尾, 不改动前面的消息 (保持 prompt cache 前缀)
+                    if (transientTailMessage != null) msgs + transientTailMessage else msgs
                 },
                 assistant = assistant,
                 conversationSystemPrompt = conversation.customSystemPrompt,
@@ -1085,17 +1285,23 @@ addAll(localTools.getTools(assistant.localTools, me.rerere.rikkahub.data.ai.tool
                         // 流式节流: SSE 碎片频率远高于 UI 刷新需要 (一秒几十个),
                         // 每帧都全量重组消息列表会砸掉 UI 线程, 表现为"卡一下吐一大段"。
                         // chunk.messages 是累计快照, 丢弃中间帧安全; 最终帧由 onCompletion 兜底
-                        latestStreamMessages = chunk.messages
+                        // 去掉临时提示: 输出快照 = 输入消息 + 新回复, 临时提示按 id 剔除后与已存节点按位置对齐
+                        val chunkMessages = if (transientTailMessage != null) {
+                            chunk.messages.filter { it.id != transientTailMessage.id }
+                        } else {
+                            chunk.messages
+                        }
+                        latestStreamMessages = chunkMessages
                         val now = System.currentTimeMillis()
                         if (now - lastStreamApplyAt >= STREAM_APPLY_INTERVAL_MS) {
                             lastStreamApplyAt = now
                             val updatedConversation = getConversationFlow(conversationId).value
-                                .updateCurrentMessages(chunk.messages)
+                                .updateCurrentMessages(chunkMessages)
                             updateConversation(conversationId, updatedConversation)
 
                             // 如果应用不在前台，发送 Live Update 通知
                             if (!isForeground.value && settings.displaySetting.enableNotificationOnMessageGeneration && settings.displaySetting.enableLiveUpdateNotification) {
-                                sendLiveUpdateNotification(conversationId, chunk.messages, senderName)
+                                sendLiveUpdateNotification(conversationId, chunkMessages, senderName)
                             }
                         }
                     }

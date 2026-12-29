@@ -126,6 +126,8 @@ import me.rerere.ai.ui.UIMessage
 import me.rerere.ai.ui.UIMessageAnnotation
 import me.rerere.ai.ui.UIMessagePart
 import me.rerere.hugeicons.HugeIcons
+import me.rerere.rikkahub.ui.pages.voice.CallRecordLabel
+import me.rerere.rikkahub.ui.pages.voice.VoiceCallRecord
 import me.rerere.hugeicons.stroke.Message01
 import me.rerere.hugeicons.stroke.AlertCircle
 import me.rerere.hugeicons.stroke.Copy01
@@ -681,7 +683,8 @@ private fun MessageContentBlock(
                                             onLongClick = onBubbleLongClick,
                                         ) {
                                             UserMessageTextColor {
-                                                MarkdownBlock(
+                                                MarkdownOrCallRecord(
+                                                    raw = segment,
                                                     content = segment.replaceRegexes(
                                                         assistant = assistant,
                                                         scope = AssistantAffectScope.USER,
@@ -709,7 +712,8 @@ private fun MessageContentBlock(
                                 onLongClick = onBubbleLongClick,
                             ) {
                                 UserMessageTextColor {
-                                    MarkdownBlock(
+                                    MarkdownOrCallRecord(
+                                        raw = displayText,
                                         content = displayText.replaceRegexes(
                                             assistant = assistant,
                                             scope = AssistantAffectScope.USER,
@@ -773,7 +777,8 @@ private fun MessageContentBlock(
                                                 quotePart?.let { MessageQuoteBlock(quote = it) }
                                             }
                                             // 流式光标: 内联跟在最后一个字符后面 (而非独立块掉到下一行)
-                                            MarkdownBlock(
+                                            MarkdownOrCallRecord(
+                                                raw = segment,
                                                 content = segment.replaceRegexes(
                                                     assistant = assistant,
                                                     scope = AssistantAffectScope.ASSISTANT,
@@ -794,7 +799,8 @@ private fun MessageContentBlock(
                                             if (showQuote && segIndex == 0) {
                                                 quotePart?.let { MessageQuoteBlock(quote = it) }
                                             }
-                                            MarkdownBlock(
+                                            MarkdownOrCallRecord(
+                                                raw = segment,
                                                 content = segment.replaceRegexes(
                                                     assistant = assistant,
                                                     scope = AssistantAffectScope.ASSISTANT,
@@ -828,7 +834,8 @@ private fun MessageContentBlock(
                                     quotePart?.let { MessageQuoteBlock(quote = it) }
                                 }
                                 // 流式光标: 内联跟在最后一个字符后面 (而非独立块掉到下一行)
-                                MarkdownBlock(
+                                MarkdownOrCallRecord(
+                                    raw = displayText,
                                     content = displayText.replaceRegexes(
                                         assistant = assistant,
                                         scope = AssistantAffectScope.ASSISTANT,
@@ -849,7 +856,8 @@ private fun MessageContentBlock(
                                 if (showQuote) {
                                     quotePart?.let { MessageQuoteBlock(quote = it) }
                                 }
-                                MarkdownBlock(
+                                MarkdownOrCallRecord(
+                                    raw = displayText,
                                     content = displayText.replaceRegexes(
                                         assistant = assistant,
                                         scope = AssistantAffectScope.ASSISTANT,
@@ -2572,6 +2580,27 @@ private fun recalledQuoteText(quote: UIMessagePart.Quote): String {
     val segs = quote.quotedText.splitIntoBubbleSegments().filter { it.isNotBlank() }
     return if (state.whole || (segs.isNotEmpty() && segs.all { state.covers(it) })) RECALLED_QUOTE_TEXT
     else quote.quotedText
+}
+
+/**
+ * 气泡正文: 通话记录 ("[通话记录] 已拒绝" / "[通话记录] 通话时长 03:12") 显示为 细线电话图标 + 文字,
+ * 其余照常渲染 Markdown.
+ */
+@Composable
+private fun MarkdownOrCallRecord(
+    raw: String,
+    content: String,
+    onClickCitation: (String) -> Unit,
+) {
+    val record = remember(raw) { VoiceCallRecord.parse(raw) }
+    if (record != null) {
+        CallRecordLabel(text = record)
+    } else {
+        MarkdownBlock(
+            content = content,
+            onClickCitation = onClickCitation,
+        )
+    }
 }
 
 // 整段只是一个 html / svg 代码块时 (写完的, 或还在写的), 不再套聊天气泡,
