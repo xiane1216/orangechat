@@ -127,6 +127,20 @@ class VoiceCallService : Service(), KoinComponent {
     // 挂断时的通话记录只写一次 (通知栏挂断会先 endCall 再 onDestroy 里再 endCall 一次)
     private var callRecordWritten: Boolean = false
 
+    // AI 来电接通时, 发起来电的那轮生成可能还没结束 (模型可能 思考→说话→调用工具→再思考→再输出,
+    // 顺序由它自己决定). 这时不另起一轮, 而是"接管"这轮: 只朗读接通之后新输出的文字.
+    // adoptMessageId/adoptBaseline: 接通那一刻那条消息已有的文字长度, 之前的部分不念、不进字幕.
+    private var adoptMessageId: kotlin.uuid.Uuid? = null
+    private var adoptBaseline: Int = 0
+    // 正在等接管的那轮生成结束 (结束时若没有新文字, 改为轻量生成第一句)
+    private var adoptPending: Boolean = false
+
+    // 轻量生成第一句的任务 (挂断时取消)
+    private var greetJob: Job? = null
+    // 第一句由通话服务自己朗读, 期间对话监听不再朗读新追加的那条消息, 防止念两遍
+    @Volatile
+    private var greetingInProgress: Boolean = false
+
     companion object {
         private val _activeConversationId = MutableStateFlow<String?>(null)
         val activeConversationId: StateFlow<String?> = _activeConversationId.asStateFlow()
@@ -162,12 +176,6 @@ class VoiceCallService : Service(), KoinComponent {
         const val EXTRA_CONVERSATION_ID = "conversationId"
         const val EXTRA_AI_INITIATED = "aiInitiated"
 
-        /**
-         * AI 来电被接通时追加在本轮请求末尾的隐藏提示 (不落库、不显示).
-         * 放在末尾而不是前面, 保持 prompt cache 前缀不变.
-         */
-        private const val GREET_FIRST_CUE =
-            "[系统事件] 她接通了你打来的语音电话。你先开口说第一句，用你平常的语气，简短自然，不要提系统事件。"
         const val ACTION_HANG_UP = "me.rerere.rikkahub.VOICE_CALL_HANG_UP"
         const val NOTIFICATION_ID = 40001
     }
@@ -221,6 +229,10 @@ class VoiceCallService : Service(), KoinComponent {
         _activeConversationId.value = convIdStr
         aiInitiated = intent?.getBooleanExtra(EXTRA_AI_INITIATED, false) == true
         callRecordWritten = false
+        adoptMessageId = null
+        adoptBaseline = 0
+        adoptPending = false
+        greetingInProgress = false
 
         // 关键修复: 必须先同步调用 startForeground, 用一个初始状态的通知占位.
         // Android 要求 startForegroundService() 调用后 5 秒内必须调用 startForeground(),
@@ -251,7 +263,7 @@ class VoiceCallService : Service(), KoinComponent {
 
                 // AI 主动来电被接通: 让 AI 先开口 (她自己拨出的通话不触发)
                 if (aiInitiated) {
-                    launch { greetFirstWhenReady() }
+                    launch { onAiCallAnswered() }
                 }
 
                 // 订阅 uiState 变化, 实时刷新通知内容
@@ -387,31 +399,43 @@ class VoiceCallService : Service(), KoinComponent {
     }
 
     /**
-     * AI 来电接通后先等聊天侧上一轮生成结束 (发起来电的那条回复可能还在输出),
-     * 否则新一轮生成会把它打断. 最多等 20 秒, 超时也照常开口.
+     * AI 来电被接通:
+     * - 发起来电的那轮生成还在跑 (工具调用后还在思考/输出): 接管它, 接通后新输出的话直接朗读;
+     *   如果它最后没再输出文字, 再补一句轻量生成的开场白.
+     * - 那轮已经结束: 轻量生成一句开场白 (不走工具, 不占聊天生成任务, 不会和主生成抢位置).
      */
-    private suspend fun greetFirstWhenReady() {
-        withTimeoutOrNull(20_000L) {
-            chatService.getGenerationJobStateFlow(conversationId)
-                .first { it == null || !it.isActive }
-        }
-        // 让上一轮的 generationDone 广播先被消费完, 再切到 Processing
+    private suspend fun onAiCallAnswered() {
+        runCatching { chatService.resetVoiceCallDeclineStreak(conversationId) }
         delay(300)
-        greetFirst()
+        val job = chatService.getGenerationJobStateFlow(conversationId).first()
+        if (job != null && job.isActive) {
+            adoptOngoingGeneration()
+        } else {
+            greetLight()
+        }
     }
 
-    /**
-     * AI 先开口: 不发送任何用户消息, 只在本轮请求的消息列表末尾临时追加一句隐藏提示
-     * (ChatService.generateWithHiddenCue, 提示不落库不显示),
-     * 之后完全复用正常链路: conversationMonitor 流式朗读 → onGenerationDone 进字幕历史 → 回到 Listening.
-     */
-    private fun greetFirst() {
+    private fun adoptOngoingGeneration() {
         val st = _uiState.value
-        // 已挂断 / 出错 / 她已经先开口了: 不再让 AI 抢话
         if (st.status != VoiceCallStatus.Listening) return
         if (st.userTranscript.isNotBlank()) return
 
+        val last = chatService.getConversationFlow(conversationId).value.currentMessages.lastOrNull()
+        if (last?.role == MessageRole.ASSISTANT) {
+            adoptMessageId = last.id
+            adoptBaseline = extractVoiceText(last).length
+        } else {
+            adoptMessageId = null
+            adoptBaseline = 0
+        }
+        adoptPending = true
         vadJob?.cancel()
+        // 不设"旧消息守卫": 接管的就是这条消息本身, 靠 adoptBaseline 只取新文字
+        preSendLastAssistantId = null
+        lastMessageId = adoptMessageId
+        ttsSentLength = 0
+        lastAssistantText = ""
+        translationCache.clear()
         _uiState.update {
             it.copy(
                 status = VoiceCallStatus.Processing,
@@ -420,21 +444,90 @@ class VoiceCallService : Service(), KoinComponent {
                 toolCallInfo = null,
             )
         }
-        ttsSentLength = 0
-        lastAssistantText = ""
-        lastMessageId = null
-        translationCache.clear()
-        // 发起前最后一条 AI 消息 (通常就是调用 request_voice_call 的那条):
-        // conversationMonitor / onGenerationDone 都会跳过它, 防止把旧消息当成开场白念出来
-        preSendLastAssistantId = chatService.getConversationFlow(conversationId).value
-            .currentMessages.lastOrNull { it.role == MessageRole.ASSISTANT }?.id
 
-        try {
-            chatService.generateWithHiddenCue(conversationId, GREET_FIRST_CUE)
-        } catch (e: Exception) {
-            Log.e(TAG, "AI 先开口失败, conversationId=$conversationId", e)
-            startListening()
+        // 兜底: 那轮生成恰好在接管前一刻结束, generationDone 已经错过 → 不会再来.
+        // 等它结束后 1.5 秒还没被处理, 就自己走一遍完成流程.
+        serviceScope.launch {
+            withTimeoutOrNull(180_000L) {
+                chatService.getGenerationJobStateFlow(conversationId)
+                    .first { it == null || !it.isActive }
+            }
+            delay(1500)
+            if (adoptPending && _uiState.value.status != VoiceCallStatus.Idle) {
+                Log.w(TAG, "adopt: generationDone missed, finishing manually")
+                onGenerationDone()
+            }
         }
+    }
+
+    /**
+     * 轻量生成开场白并朗读. 文字会作为普通 AI 消息进聊天记录.
+     */
+    private fun greetLight() {
+        val st = _uiState.value
+        if (st.status != VoiceCallStatus.Listening && st.status != VoiceCallStatus.Processing) return
+        if (st.userTranscript.isNotBlank()) {
+            if (st.status == VoiceCallStatus.Processing) startListening()
+            return
+        }
+
+        vadJob?.cancel()
+        greetingInProgress = true
+        _uiState.update {
+            it.copy(
+                status = VoiceCallStatus.Processing,
+                assistantText = "",
+                assistantTranslation = "",
+                toolCallInfo = null,
+            )
+        }
+        greetJob?.cancel()
+        greetJob = serviceScope.launch {
+            try {
+                val text = runCatching { chatService.generateVoiceCallGreeting(conversationId) }
+                    .onFailure { Log.e(TAG, "开场白生成失败, conversationId=$conversationId", it) }
+                    .getOrNull()
+                    ?.stripTtsMarkup()?.trim()
+                if (_uiState.value.status != VoiceCallStatus.Processing) return@launch
+                if (text.isNullOrBlank()) {
+                    startListening()
+                    return@launch
+                }
+                val translation = if (_uiState.value.translationEnabled) {
+                    runCatching { assembleTranslationFast(text) }.getOrDefault("")
+                } else ""
+                if (_uiState.value.status != VoiceCallStatus.Processing) return@launch
+                _uiState.update {
+                    it.copy(
+                        status = VoiceCallStatus.Speaking,
+                        assistantText = "",
+                        assistantTranslation = "",
+                        subtitleHistory = (it.subtitleHistory + me.rerere.rikkahub.ui.pages.voice.SubtitleEntry(
+                            role = me.rerere.rikkahub.ui.pages.voice.SubtitleRole.Assistant,
+                            text = text,
+                            translation = translation,
+                            isAssistant = true,
+                        )).takeLast(100),
+                    )
+                }
+                tts.enqueueText(text)
+                startInterruptDetection()
+                waitForTtsToFinish()
+                if (_uiState.value.status == VoiceCallStatus.Speaking) {
+                    startListening()
+                }
+            } finally {
+                greetingInProgress = false
+            }
+        }
+    }
+
+    /** 朗读用文字: 接管的那条消息去掉接通前已经有的部分 */
+    private fun voiceTextOf(message: me.rerere.ai.ui.UIMessage): String {
+        val text = extractVoiceText(message)
+        return if (message.id == adoptMessageId && adoptBaseline > 0) {
+            if (text.length > adoptBaseline) text.substring(adoptBaseline) else ""
+        } else text
     }
 
     /**
@@ -618,6 +711,8 @@ class VoiceCallService : Service(), KoinComponent {
                     _uiState.value.status != VoiceCallStatus.Speaking &&
                     _uiState.value.status != VoiceCallStatus.Working
                 ) return@collect
+                // 开场白由通话服务自己朗读, 这里不重复念
+                if (greetingInProgress) return@collect
 
                 val lastMessage = conv.currentMessages.lastOrNull()
                 if (lastMessage?.role != MessageRole.ASSISTANT) return@collect
@@ -631,7 +726,7 @@ class VoiceCallService : Service(), KoinComponent {
                     lastAssistantText = ""
                 }
 
-                val currentText = extractVoiceText(lastMessage)
+                val currentText = voiceTextOf(lastMessage)
 
                 // 检测工具调用状态:
                 // - ToolCall: AI 正在生成工具调用 (流式过程中)
@@ -762,6 +857,10 @@ class VoiceCallService : Service(), KoinComponent {
     }
 
     private suspend fun onGenerationDone() {
+        // 开场白自己管朗读和状态, 这期间别的生成完成事件不处理
+        if (greetingInProgress) return
+        val wasAdopting = adoptPending
+        adoptPending = false
         val st = _uiState.value.status
         // 已挂断/已出错: 什么都不用做
         if (st == VoiceCallStatus.Idle || st == VoiceCallStatus.Error) return
@@ -783,13 +882,19 @@ class VoiceCallService : Service(), KoinComponent {
         }
 
         val finalText = if (finalMessage != null) {
-            extractVoiceText(finalMessage).trim()
+            voiceTextOf(finalMessage).trim()
         } else {
             _uiState.value.assistantText.trim()
         }
 
         // 取消流式翻译协程, 防止它在我们清空字段后又写回 assistantTranslation
         translationJob?.cancel()
+
+        if (finalText.isBlank() && wasAdopting && !interrupted) {
+            // 接管的那轮在接通后没再说话 (比如只是思考完/调完工具就结束了): 补一句开场白
+            greetLight()
+            return
+        }
 
         if (finalText.isBlank()) {
             // 空回复 (生成失败/被跳过): 不进历史不朗读, 直接回到 Listening,
@@ -1207,6 +1312,9 @@ class VoiceCallService : Service(), KoinComponent {
      */
     fun endCall() {
         writeCallRecordOnce()
+        greetJob?.cancel()
+        greetingInProgress = false
+        adoptPending = false
         vadJob?.cancel()
         speakingMonitorJob?.cancel()
         conversationMonitorJob?.cancel()

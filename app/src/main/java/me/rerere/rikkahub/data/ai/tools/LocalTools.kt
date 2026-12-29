@@ -453,6 +453,10 @@ class LocalTools(
             eventBus.emit(AppEvent.RequestVoiceCall(conversationId, reason))
             val payload = buildJsonObject {
                 put("success", true)
+                put(
+                    "note",
+                    "电话正在拨给她，她还没接。她接通后你会在电话里开口，所以这条文字回复别写成已经接通的样子（不要说“喂”“听得见吗”）；想说什么就按还在响铃时的语气说，也可以不说。"
+                )
             }
             listOf(UIMessagePart.Text(payload.toString()))
         }
