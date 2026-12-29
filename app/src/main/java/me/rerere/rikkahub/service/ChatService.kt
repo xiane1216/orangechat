@@ -709,8 +709,13 @@ class ChatService(
      * 生成后作为普通 AI 消息追加进对话, 并把文字返回给通话服务去朗读.
      * 这样不会和"思考→调用工具→再思考→再输出"的主生成互相抢位置.
      */
-    suspend fun generateVoiceCallGreeting(conversationId: Uuid): String? {
-        val eventDescription = "[系统事件] 她刚刚接通了你打来的语音电话，现在正在通话中。你先开口说第一句，像真的打电话那样，口语、简短，一两句就好，不要动作描写、括号或表情，不要提及\"系统事件\"\"工具\"等技术词汇。如果你刚才在文字里已经说过类似的话，不要重复。"
+    suspend fun generateVoiceCallGreeting(conversationId: Uuid, userInitiated: Boolean = false): String? {
+        val opening = if (userInitiated) {
+            "[系统事件] 她刚刚主动给你打来了语音电话，你已经接起来了，现在正在通话中。你先开口接她的电话，比如自然地问她怎么突然打过来，"
+        } else {
+            "[系统事件] 她刚刚接通了你打来的语音电话，现在正在通话中。你先开口说第一句，"
+        }
+        val eventDescription = opening + "像真的打电话那样，口语、简短，一两句就好，不要动作描写、括号或表情，不要提及\"系统事件\"\"工具\"等技术词汇。如果你刚才在文字里已经说过类似的话，不要重复。"
         return generateVoiceCallEventReply(
             conversationId = conversationId,
             eventDescription = eventDescription,

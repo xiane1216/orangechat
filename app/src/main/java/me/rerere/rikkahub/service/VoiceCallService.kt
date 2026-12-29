@@ -264,6 +264,8 @@ class VoiceCallService : Service(), KoinComponent {
                 // AI 主动来电被接通: 让 AI 先开口 (她自己拨出的通话不触发)
                 if (aiInitiated) {
                     launch { onAiCallAnswered() }
+                } else {
+                    launch { onUserCallConnected() }
                 }
 
                 // 订阅 uiState 变化, 实时刷新通知内容
@@ -415,6 +417,24 @@ class VoiceCallService : Service(), KoinComponent {
         }
     }
 
+    /**
+     * 她主动打过去: 他接起电话先开口 ("怎么突然给我打电话啦").
+     * 如果聊天侧这时还在生成, 先等它结束 (最多 30 秒), 免得两轮抢位置;
+     * 期间她已经先说话了就不抢.
+     */
+    private suspend fun onUserCallConnected() {
+        runCatching { chatService.resetVoiceCallDeclineStreak(conversationId) }
+        delay(600)
+        withTimeoutOrNull(30_000L) {
+            chatService.getGenerationJobStateFlow(conversationId)
+                .first { it == null || !it.isActive }
+        }
+        delay(300)
+        if (_uiState.value.status != VoiceCallStatus.Listening) return
+        if (_uiState.value.userTranscript.isNotBlank()) return
+        greetLight(userInitiated = true)
+    }
+
     private fun adoptOngoingGeneration() {
         val st = _uiState.value
         if (st.status != VoiceCallStatus.Listening) return
@@ -463,7 +483,7 @@ class VoiceCallService : Service(), KoinComponent {
     /**
      * 轻量生成开场白并朗读. 文字会作为普通 AI 消息进聊天记录.
      */
-    private fun greetLight() {
+    private fun greetLight(userInitiated: Boolean = false) {
         val st = _uiState.value
         if (st.status != VoiceCallStatus.Listening && st.status != VoiceCallStatus.Processing) return
         if (st.userTranscript.isNotBlank()) {
@@ -484,7 +504,7 @@ class VoiceCallService : Service(), KoinComponent {
         greetJob?.cancel()
         greetJob = serviceScope.launch {
             try {
-                val text = runCatching { chatService.generateVoiceCallGreeting(conversationId) }
+                val text = runCatching { chatService.generateVoiceCallGreeting(conversationId, userInitiated) }
                     .onFailure { Log.e(TAG, "开场白生成失败, conversationId=$conversationId", it) }
                     .getOrNull()
                     ?.stripTtsMarkup()?.trim()
