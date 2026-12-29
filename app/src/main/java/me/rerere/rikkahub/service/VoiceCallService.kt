@@ -508,12 +508,14 @@ class VoiceCallService : Service(), KoinComponent {
                 val text = runCatching { chatService.generateVoiceCallGreeting(conversationId, userInitiated) }
                     .onFailure { Log.e(TAG, "开场白生成失败, conversationId=$conversationId", it) }
                     .getOrNull()
-                    ?.stripTtsMarkup()?.trim()
+                    ?.trim()
                 if (_uiState.value.status != VoiceCallStatus.Processing) return@launch
                 if (text.isNullOrBlank()) {
                     startListening()
                     return@launch
                 }
+                // 朗读用原文 (带声音标签), 字幕用去掉标签的文字
+                val subtitle = text.stripTtsMarkup().trim().ifBlank { text }
                 val translation = if (_uiState.value.translationEnabled) {
                     runCatching { assembleTranslationFast(text) }.getOrDefault("")
                 } else ""
@@ -525,7 +527,7 @@ class VoiceCallService : Service(), KoinComponent {
                         assistantTranslation = "",
                         subtitleHistory = (it.subtitleHistory + me.rerere.rikkahub.ui.pages.voice.SubtitleEntry(
                             role = me.rerere.rikkahub.ui.pages.voice.SubtitleRole.Assistant,
-                            text = text,
+                            text = subtitle,
                             translation = translation,
                             isAssistant = true,
                         )).takeLast(100),
