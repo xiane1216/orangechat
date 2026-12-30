@@ -873,7 +873,9 @@ class VoiceCallService : Service(), KoinComponent {
 
     /** 用缓存把当前所有完整句子的译文拼装出来, 写入实时字幕 */
     private fun updateTranslationFromCache(sentences: List<String>) {
-        val assembled = sentences.joinToString("") { translationCache[it] ?: "" }
+        val assembled = sentences.joinToString("") { s ->
+            translationCache[s] ?: if (!s.needsTranslation()) s.trim() else ""
+        }
         if (assembled.isNotBlank() && _uiState.value.assistantTranslation != assembled) {
             _uiState.update { it.copy(assistantTranslation = assembled) }
         }
@@ -949,7 +951,7 @@ class VoiceCallService : Service(), KoinComponent {
             it.copy(
                 subtitleHistory = (it.subtitleHistory + me.rerere.rikkahub.ui.pages.voice.SubtitleEntry(
                     role = me.rerere.rikkahub.ui.pages.voice.SubtitleRole.Assistant,
-                    text = finalText,
+                    text = finalText.stripTtsMarkup().trim().ifBlank { finalText },
                     translation = finalTranslation,
                     isAssistant = true,
                 )).takeLast(100),
@@ -988,18 +990,18 @@ class VoiceCallService : Service(), KoinComponent {
         // 和流式翻译一致: 先去掉 TTS 标记, 英文或粤语都要翻 (之前只认英文, 粤语字幕没有译文)
         val clean = finalText.stripTtsMarkup()
         if (!clean.needsTranslation()) return ""
-        val sentences = extractCompleteSentences(clean)
+        // 最后没有句号的尾巴也要算进来, 否则整句漏译
+        val sentences = extractCompleteSentences(clean).toMutableList()
+        val tail = clean.substring(sentences.sumOf { it.length }.coerceAtMost(clean.length)).trim()
+        if (tail.isNotBlank()) sentences.add(tail)
         if (sentences.isEmpty()) return ""
-        val missing = sentences.filter { !translationCache.containsKey(it) }
-        if (missing.isNotEmpty()) {
-            runCatching {
-                for (sentence in missing) {
-                    val translated = translateTextSync(sentence)
-                    if (translated.isNotBlank()) translationCache[sentence] = translated
-                }
-            }
+        val missing = sentences.filter { it.needsTranslation() && !translationCache.containsKey(it) }
+        for (sentence in missing) {
+            val translated = runCatching { translateTextSync(sentence) }.getOrDefault("")
+            if (translated.isNotBlank()) translationCache[sentence] = translated
         }
-        return sentences.joinToString("") { translationCache[it] ?: "" }
+        // 单句不含粤语/英文 (本来就是普通话) 或翻译失败: 用原句, 不再整句消失
+        return sentences.joinToString("") { s -> translationCache[s] ?: s.trim() }
     }
 
     /**
@@ -1067,6 +1069,15 @@ class VoiceCallService : Service(), KoinComponent {
         val hardDeadlineMs = 90_000L
         val startTime = System.currentTimeMillis()
         var hasStartedPlaying = false
+        // 播放器队列暂时播空 (下一句还在合成) 也会报 Ended/Idle, 之前一看到就收尾,
+        // 读到一半就停了转成"在听你说". 现在要求 TTS 整体不再工作且持续 800ms 才算播完.
+        var quietSince = 0L
+        fun reallyDone(): Boolean {
+            if (tts.isSpeaking.value) { quietSince = 0L; return false }
+            val now = System.currentTimeMillis()
+            if (quietSince == 0L) quietSince = now
+            return now - quietSince >= 800
+        }
 
         while (true) {
             // 播放期间被用户打断/挂断 (状态离开 Speaking): 直接退出
@@ -1078,16 +1089,19 @@ class VoiceCallService : Service(), KoinComponent {
                 me.rerere.tts.model.PlaybackStatus.Playing,
                 me.rerere.tts.model.PlaybackStatus.Buffering -> {
                     hasStartedPlaying = true
+                    quietSince = 0L
                 }
                 me.rerere.tts.model.PlaybackStatus.Ended,
                 me.rerere.tts.model.PlaybackStatus.Error -> {
-                    // 播放完成或出错
-                    Log.d(TAG, "TTS finished with status: $status")
-                    break
+                    // 播放完成或出错: 确认后面没有还在合成的句子再收尾
+                    if (reallyDone()) {
+                        Log.d(TAG, "TTS finished with status: $status")
+                        break
+                    }
                 }
                 me.rerere.tts.model.PlaybackStatus.Idle -> {
-                    if (hasStartedPlaying) {
-                        // 之前播放过, 现在变 Idle → 播完了
+                    if (hasStartedPlaying && reallyDone()) {
+                        // 之前播放过, 现在变 Idle 且不再有待播内容 → 播完了
                         Log.d(TAG, "TTS finished (Idle after playing)")
                         break
                     }
@@ -1192,18 +1206,27 @@ class VoiceCallService : Service(), KoinComponent {
                 if (isMuted) continue // 静音期间不判断打断
 
                 val currentTranscript = _uiState.value.userTranscript
-                val amplitudes = _uiState.value.amplitudes
-                val recentAmplitude = amplitudes.takeLast(3).average().toFloat()
+                // 注意: Speaking 期间 uiState.amplitudes 是 TTS 自己的播放音量, 不能拿来判断
+                // "她在说话" — 之前用它 >0.15 判打断, AI 声音一大就把自己掐断了.
+                // 只看 ASR 转写: 新增至少 4 个字, 且不是 AI 自己声音的回声 (外放时麦克风会收到).
+                if (currentTranscript.length < baselineTranscript.length) {
+                    baselineTranscript = currentTranscript
+                    continue
+                }
+                val newPart = currentTranscript.substring(baselineTranscript.length)
+                    .filter { !it.isWhitespace() && it !in "，。！？、,.!?…~" }
+                if (newPart.length < 4) continue
+                val spoken = buildString {
+                    append(_uiState.value.assistantText)
+                    _uiState.value.subtitleHistory.lastOrNull { it.isAssistant }?.let { append(it.text) }
+                }.stripTtsMarkup()
+                val echoRatio = newPart.count { spoken.contains(it) }.toFloat() / newPart.length
+                if (echoRatio >= 0.6f) continue
 
-                // 转写文本相较于进入 Speaking 时有新增内容, 或者音量突然超过阈值,
-                // 都视为"用户开始说话了"
-                val hasNewTranscript = currentTranscript.length > baselineTranscript.length + 1
-                val hasLoudVoice = recentAmplitude > 0.15f
-
-                if (hasNewTranscript || hasLoudVoice) {
+                if (newPart.isNotEmpty()) {
                     Log.d(
                         TAG,
-                        "检测到用户打断: transcript=$currentTranscript, amplitude=$recentAmplitude"
+                        "检测到用户打断: transcript=$currentTranscript, echoRatio=$echoRatio"
                     )
                     interruptSpeaking()
                     break
