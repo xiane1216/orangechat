@@ -814,6 +814,7 @@ class ChatService(
 
     // ---- 一起睡觉 ----
 
+    // 睡觉记录: 聊天页居中显示, 不算谁发的; 只在本地对话里给他读, 不写 Supabase
     private fun sleepRecordMessage(text: String) = UIMessage(
         role = MessageRole.USER,
         parts = listOf(UIMessagePart.Text(me.rerere.rikkahub.ui.pages.sleep.SleepRecord.build(text)))
@@ -870,9 +871,9 @@ class ChatService(
                 )
                 appendProactiveAiMessageUnderLock(conversationId, record)
 
-                val band = runCatching { syncBandSleep(startMs, endMs) }
+                val result = runCatching { syncBandSleep(startMs, endMs) }
                     .onFailure { Log.e(TAG, "syncBandSleep failed", it) }.getOrNull()
-                val finalText = SR.ended(together, band, syncing = false)
+                val finalText = SR.ended(together, result?.second, syncing = false, synced = result?.first == true)
                 replaceMessageText(conversationId, record.id, finalText)
 
                 val info = SR.parse(finalText) ?: finalText
@@ -924,7 +925,8 @@ class ChatService(
         } ?: false
     }
 
-    private suspend fun syncBandSleep(startMs: Long, endMs: Long): me.rerere.rikkahub.data.gadgetbridge.SleepSummary? {
+    /** (手环是否同步完成, 和这次睡觉重叠的睡眠) */
+    private suspend fun syncBandSleep(startMs: Long, endMs: Long): Pair<Boolean, me.rerere.rikkahub.data.gadgetbridge.SleepSummary?> {
         val gb = "nodomain.freeyourgadget.gadgetbridge"
         val synced = awaitGadgetbridge("$gb.command.ACTIVITY_SYNC", "$gb.action.ACTIVITY_SYNC_FINISH", 60_000L)
         Log.i(TAG, "gadgetbridge activity sync finished=$synced")
@@ -932,9 +934,10 @@ class ChatService(
         Log.i(TAG, "gadgetbridge export finished=$exported")
         val path = settingsStore.settingsFlow.value.systemToolsSetting.gadgetbridgeDbPath
         val list = me.rerere.rikkahub.data.gadgetbridge.GadgetbridgeReader.readSleepSummaries(2, path)
-        return list
+        val best = list
             .filter { it.timestamp < endMs && it.wakeupTime > startMs }
             .maxByOrNull { minOf(it.wakeupTime, endMs) - maxOf(it.timestamp, startMs) }
+        return (synced && exported) to best
     }
 
     /**

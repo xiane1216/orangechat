@@ -59,6 +59,7 @@ object SleepRecord {
     const val ENDED = "宝宝结束了睡觉"
     const val SYNCING = "手环同步中"
     const val NOT_SYNCED = "手环还没同步"
+    const val NO_DATA = "手环没记到这段睡眠"
 
     fun build(text: String): String = "$PREFIX $text"
 
@@ -67,7 +68,7 @@ object SleepRecord {
     private fun clock(ms: Long): String =
         java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date(ms))
 
-    fun ended(togetherMs: Long, band: SleepSummary?, syncing: Boolean = false): String {
+    fun ended(togetherMs: Long, band: SleepSummary?, syncing: Boolean = false, synced: Boolean = false): String {
         val together = hm((togetherMs / 60_000L).toInt())
         val tail = when {
             band != null -> {
@@ -76,6 +77,7 @@ object SleepRecord {
                     "深睡 ${hm(band.deepSleep)}，浅睡 ${hm(band.lightSleep)}，REM ${hm(band.remSleep)}，清醒 ${awake(band.awakeDuration)}）"
             }
             syncing -> SYNCING
+            synced -> NO_DATA
             else -> NOT_SYNCED
         }
         return build("$ENDED · 一起睡了 $together · $tail")
@@ -97,6 +99,7 @@ object SleepRecord {
         val wakeAt: String?,
         val deep: Int, val light: Int, val rem: Int, val awake: Int,
         val syncing: Boolean,
+        val noData: Boolean,
     )
 
     private fun toMin(s: String): Int {
@@ -120,6 +123,7 @@ object SleepRecord {
             rem = g("REM ([\\d:]+)")?.let(::toMin) ?: 0,
             awake = g("清醒 ([\\d:]+分?)")?.let(::toMin) ?: 0,
             syncing = band == null && body.contains(SYNCING),
+            noData = band == null && body.contains(NO_DATA),
         )
     }
 }
@@ -142,6 +146,38 @@ fun SleepRecordBubble(body: String) {
         return
     }
     SleepRecordCard(card)
+}
+
+/**
+ * 聊天列表里的睡觉提醒: 不算谁发的, 居中显示 (像「撤回了一条消息」那样).
+ * 小标签是一行居中小字, 结束记录是居中的小卡片.
+ */
+@Composable
+fun SleepNoticeBlock(body: String) {
+    val card = remember(body) { SleepRecord.parseCard(body) }
+    val onSurface = androidx.compose.material3.MaterialTheme.colorScheme.onSurface
+    val sub = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+    Box(Modifier.fillMaxWidth().padding(vertical = 4.dp), contentAlignment = Alignment.Center) {
+        if (card == null) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                LcIcon(id = R.drawable.ic_lc_moon, tint = sub, size = 12.dp)
+                Spacer(Modifier.width(5.dp))
+                Text(body, color = sub, fontSize = 12.sp)
+            }
+        } else {
+            Box(
+                Modifier
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(onSurface.copy(alpha = 0.06f))
+                    .border(0.5.dp, onSurface.copy(alpha = 0.06f), RoundedCornerShape(16.dp))
+                    .padding(horizontal = 14.dp, vertical = 11.dp)
+            ) {
+                androidx.compose.runtime.CompositionLocalProvider(LocalContentColor provides onSurface) {
+                    SleepRecordCard(card)
+                }
+            }
+        }
+    }
 }
 
 @Composable
@@ -201,7 +237,11 @@ private fun SleepRecordCard(c: SleepRecord.Card) {
             Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(fg.copy(alpha = 0.07f)))
             Spacer(Modifier.height(7.dp))
             Text(
-                if (c.syncing) "手环同步中，好了自动补上" else "手环还没同步",
+                when {
+                    c.syncing -> "手环同步中，好了自动补上"
+                    c.noData -> "手环同步了，但没记到这段睡眠"
+                    else -> "手环还没同步"
+                },
                 color = sub, fontSize = 9.5.sp
             )
         }
@@ -264,12 +304,11 @@ fun SleepInviteOverlay(
             .fillMaxSize()
             .background(Color.Black.copy(alpha = 0.32f * anim.value))
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {},
-        contentAlignment = Alignment.TopCenter
+        contentAlignment = Alignment.Center
     ) {
         Column(
             modifier = Modifier
-                .statusBarsPadding()
-                .padding(top = 40.dp + (12.dp * (1f - anim.value)), start = 22.dp, end = 22.dp)
+                .padding(top = 12.dp * (1f - anim.value), start = 22.dp, end = 22.dp)
                 .alpha(anim.value)
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(22.dp))

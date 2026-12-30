@@ -418,6 +418,7 @@ private fun ChatListNormal(
                 // 纯状态行组 (监测/语音唤醒) 只画一行居中小字, 不画 meta 行和右侧头像
                 val groupHasRealMessage = groupNodes.any {
                     statusLineText(it.currentMessage) == null &&
+                        me.rerere.rikkahub.ui.pages.sleep.SleepRecord.parse(it.currentMessage.toText()) == null &&
                         me.rerere.rikkahub.data.service.HarkInbox.displayText(it.currentMessage) == null
                 }
                 Row(
@@ -436,6 +437,12 @@ private fun ChatListNormal(
                             val harkText = me.rerere.rikkahub.data.service.HarkInbox.displayText(node.currentMessage)
                             if (harkText != null) {
                                 HarkNoticeBlock(harkText, settings.displaySetting, onDelete = { onDelete(node.currentMessage) })
+                                return@forEachIndexed
+                            }
+                            // 一起睡觉: 不算谁发的, 居中提醒 / 居中记录卡
+                            val sleepBody = me.rerere.rikkahub.ui.pages.sleep.SleepRecord.parse(node.currentMessage.toText())
+                            if (sleepBody != null) {
+                                me.rerere.rikkahub.ui.pages.sleep.SleepNoticeBlock(sleepBody)
                                 return@forEachIndexed
                             }
                             val statusLine = statusLineText(node.currentMessage)
