@@ -24,6 +24,14 @@ sealed class AppEvent {
         val reason: String? = null,
     ) : AppEvent()
 
+    /**
+     * AI 邀请宝宝一起睡觉 (invite_sleep 工具发出), RouteActivity 弹邀请卡 (再玩会 / 去睡觉).
+     */
+    data class RequestSleep(
+        val conversationId: String,
+        val text: String? = null,
+    ) : AppEvent()
+
     /** MCP OAuth 授权完成后经 deep link 回传的结果。 */
     data class McpOAuthCallback(
         val state: String?,

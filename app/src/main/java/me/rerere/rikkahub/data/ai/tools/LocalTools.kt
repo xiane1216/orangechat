@@ -58,6 +58,11 @@ sealed class LocalToolOption {
     @SerialName("request_voice_call")
     data object RequestVoiceCall : LocalToolOption()
  
+    /** AI 邀请宝宝一起睡觉: 弹邀请卡, 接受后进睡觉页 (锁娱乐应用, 结束时带手环睡眠) */
+    @Serializable
+    @SerialName("invite_sleep")
+    data object InviteSleep : LocalToolOption()
+
     @Serializable
     @SerialName("ask_user")
     data object AskUser : LocalToolOption()
@@ -412,6 +417,40 @@ class LocalTools(
      * conversationId 在工具构建时闭包捕获 (execute 拿不到上下文),
      * 由 ChatService 在组装工具列表时传入当前会话 id.
      */
+    private fun createInviteSleepTool(conversationId: String) = Tool(
+        name = "invite_sleep",
+        description = """
+            邀请宝宝放下手机一起睡觉。宝宝会看到一张邀请卡，可以选「再玩会」或「去睡觉」。
+            她选去睡觉后，手机亮屏就是睡觉页，除了和你聊天，娱乐软件都打不开；她想用手机就得结束睡觉，结束时你会收到一起睡了多久和手环记的睡眠。
+            她选再玩会，你也会知道。别频繁邀请。工具只表示邀请已发出，不代表她接受了。
+        """.trimIndent().replace("\n", " "),
+        parameters = {
+            InputSchema.Obj(
+                properties = buildJsonObject {
+                    put("text", buildJsonObject {
+                        put("type", "string")
+                        put("description", "邀请卡上你想对她说的一句话，可选")
+                    })
+                },
+                required = emptyList()
+            )
+        },
+        execute = {
+            if (me.rerere.rikkahub.data.service.SleepSession.isActive(context)) {
+                return@Tool listOf(UIMessagePart.Text(buildJsonObject {
+                    put("success", false); put("reason", "宝宝已经在和你一起睡觉了")
+                }.toString()))
+            }
+            val text = runCatching { it.jsonObject["text"]?.jsonPrimitive?.contentOrNull }
+                .getOrNull()?.trim()?.takeIf { s -> s.isNotEmpty() }
+            eventBus.emit(AppEvent.RequestSleep(conversationId, text))
+            listOf(UIMessagePart.Text(buildJsonObject {
+                put("success", true)
+                put("note", "邀请卡已经弹给宝宝了，她还没选。")
+            }.toString()))
+        }
+    )
+
     private fun createRequestVoiceCallTool(conversationId: String) = Tool(
         name = "request_voice_call",
         description = """
@@ -614,6 +653,9 @@ class LocalTools(
         }
         if (options.contains(LocalToolOption.RequestVoiceCall) && conversationId != null) {
             tools.add(createRequestVoiceCallTool(conversationId))
+        }
+        if (options.contains(LocalToolOption.InviteSleep) && conversationId != null) {
+            tools.add(createInviteSleepTool(conversationId))
         }
         if (options.contains(LocalToolOption.AskUser)) {
             tools.add(askUserTool)

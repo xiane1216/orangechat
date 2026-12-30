@@ -2593,8 +2593,11 @@ private fun MarkdownOrCallRecord(
     onClickCitation: (String) -> Unit,
 ) {
     val record = remember(raw) { VoiceCallRecord.parse(raw) }
+    val sleep = remember(raw) { me.rerere.rikkahub.ui.pages.sleep.SleepRecord.parse(raw) }
     if (record != null) {
         CallRecordLabel(text = record)
+    } else if (sleep != null) {
+        me.rerere.rikkahub.ui.pages.sleep.SleepRecordBubble(body = sleep)
     } else {
         MarkdownBlock(
             content = content,

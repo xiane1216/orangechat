@@ -812,6 +812,131 @@ class ChatService(
         }
     }
 
+    // ---- 一起睡觉 ----
+
+    private fun sleepRecordMessage(text: String) = UIMessage(
+        role = MessageRole.USER,
+        parts = listOf(UIMessagePart.Text(me.rerere.rikkahub.ui.pages.sleep.SleepRecord.build(text)))
+    )
+
+    /** 邀请卡点了「再玩会」: 记一笔 + 他接一句 */
+    fun notifySleepInviteDeclined(conversationId: Uuid) {
+        appScope.launch(Dispatchers.IO) {
+            try {
+                val record = sleepRecordMessage("宝宝说再玩会")
+                appendProactiveAiMessageUnderLock(conversationId, record)
+                generateVoiceCallEventReply(
+                    conversationId = conversationId,
+                    eventDescription = "[系统事件] 你刚才邀请宝宝一起睡觉，宝宝选了「再玩会」，还不想睡。请用你自己的语气自然地接一句，简短即可，不要提及\"系统事件\"\"工具\"等技术词汇，不要用引号或标注包裹，就当作正常聊天说一句话。$VOICE_CALL_TEXT_REPLY_RULE",
+                    logTag = "notifySleepInviteDeclined",
+                    excludeMessageId = record.id,
+                )
+            } catch (e: Exception) {
+                Log.e(TAG, "notifySleepInviteDeclined failed", e)
+            }
+        }
+    }
+
+    /** 接受邀请去睡觉: 记一笔 + 他说一句 (会显示在睡觉页的通知卡里) */
+    fun notifySleepStarted(conversationId: Uuid) {
+        appScope.launch(Dispatchers.IO) {
+            try {
+                val record = sleepRecordMessage("宝宝去睡觉了")
+                appendProactiveAiMessageUnderLock(conversationId, record)
+                generateVoiceCallEventReply(
+                    conversationId = conversationId,
+                    eventDescription = "[系统事件] 宝宝接受了你的睡觉邀请，现在放下手机和你一起睡了，手机除了和你聊天别的都打不开。请用你自己的语气自然地说一句，简短即可，不要提及\"系统事件\"\"工具\"等技术词汇，不要用引号或标注包裹，就当作正常聊天说一句话。$VOICE_CALL_TEXT_REPLY_RULE",
+                    logTag = "notifySleepStarted",
+                    excludeMessageId = record.id,
+                )
+            } catch (e: Exception) {
+                Log.e(TAG, "notifySleepStarted failed", e)
+            }
+        }
+    }
+
+    /**
+     * 结束睡觉: 先发记录卡 (手环同步中) → 叫 Gadgetbridge 同步手环并导出数据库 →
+     * 读和这次睡觉重叠的睡眠, 把记录卡补全 (超时写「手环还没同步」) → 他接一句.
+     */
+    fun notifySleepEnded(conversationId: Uuid, startMs: Long, endMs: Long) {
+        appScope.launch(Dispatchers.IO) {
+            try {
+                val together = (endMs - startMs).coerceAtLeast(0L)
+                val SR = me.rerere.rikkahub.ui.pages.sleep.SleepRecord
+                val record = UIMessage(
+                    role = MessageRole.USER,
+                    parts = listOf(UIMessagePart.Text(SR.ended(together, null, syncing = true)))
+                )
+                appendProactiveAiMessageUnderLock(conversationId, record)
+
+                val band = runCatching { syncBandSleep(startMs, endMs) }
+                    .onFailure { Log.e(TAG, "syncBandSleep failed", it) }.getOrNull()
+                val finalText = SR.ended(together, band, syncing = false)
+                replaceMessageText(conversationId, record.id, finalText)
+
+                val info = SR.parse(finalText) ?: finalText
+                generateVoiceCallEventReply(
+                    conversationId = conversationId,
+                    eventDescription = "[系统事件] 宝宝结束了和你一起睡觉（$info）。请用你自己的语气自然地接一句，简短即可，可以说说她睡得怎么样，不要提及\"系统事件\"\"工具\"等技术词汇，不要用引号或标注包裹，就当作正常聊天说一句话。$VOICE_CALL_TEXT_REPLY_RULE",
+                    logTag = "notifySleepEnded",
+                    excludeMessageId = record.id,
+                )
+            } catch (e: Exception) {
+                Log.e(TAG, "notifySleepEnded failed", e)
+            }
+        }
+    }
+
+    private suspend fun replaceMessageText(conversationId: Uuid, messageId: Uuid, text: String) {
+        val session = getOrCreateSession(conversationId)
+        session.saveMutex.withLock {
+            val current = conversationRepo.getConversationById(conversationId) ?: session.state.value
+            val nodes = current.messageNodes.map { node ->
+                if (node.messages.none { it.id == messageId }) node
+                else node.copy(messages = node.messages.map { m ->
+                    if (m.id == messageId) m.copy(parts = listOf(UIMessagePart.Text(text))) else m
+                })
+            }
+            val updated = current.copy(messageNodes = nodes, updateAt = java.time.Instant.now())
+            updateConversation(conversationId, updated)
+            saveConversation(conversationId, updated)
+        }
+    }
+
+    /** 发一个 Gadgetbridge 意图并等它的完成广播; 超时返回 false */
+    private suspend fun awaitGadgetbridge(command: String, doneAction: String, timeoutMs: Long): Boolean {
+        return kotlinx.coroutines.withTimeoutOrNull(timeoutMs) {
+            kotlinx.coroutines.suspendCancellableCoroutine<Boolean> { cont ->
+                val receiver = object : android.content.BroadcastReceiver() {
+                    override fun onReceive(c: android.content.Context, intent: android.content.Intent) {
+                        runCatching { context.unregisterReceiver(this) }
+                        if (cont.isActive) cont.resumeWith(Result.success(true))
+                    }
+                }
+                androidx.core.content.ContextCompat.registerReceiver(
+                    context, receiver, android.content.IntentFilter(doneAction),
+                    androidx.core.content.ContextCompat.RECEIVER_EXPORTED
+                )
+                cont.invokeOnCancellation { runCatching { context.unregisterReceiver(receiver) } }
+                runCatching { context.sendBroadcast(android.content.Intent(command)) }
+            }
+        } ?: false
+    }
+
+    private suspend fun syncBandSleep(startMs: Long, endMs: Long): me.rerere.rikkahub.data.gadgetbridge.SleepSummary? {
+        val gb = "nodomain.freeyourgadget.gadgetbridge"
+        val synced = awaitGadgetbridge("$gb.command.ACTIVITY_SYNC", "$gb.action.ACTIVITY_SYNC_FINISH", 60_000L)
+        Log.i(TAG, "gadgetbridge activity sync finished=$synced")
+        val exported = awaitGadgetbridge("$gb.command.TRIGGER_EXPORT", "$gb.action.DATABASE_EXPORT_SUCCESS", 30_000L)
+        Log.i(TAG, "gadgetbridge export finished=$exported")
+        val path = settingsStore.settingsFlow.value.systemToolsSetting.gadgetbridgeDbPath
+        val list = me.rerere.rikkahub.data.gadgetbridge.GadgetbridgeReader.readSleepSummaries(2, path)
+        return list
+            .filter { it.timestamp < endMs && it.wakeupTime > startMs }
+            .maxByOrNull { minOf(it.wakeupTime, endMs) - maxOf(it.timestamp, startMs) }
+    }
+
     /**
      * 语音通话事件 (拒接 / 挂断) 的轻量文本回复, 由 notifyVoiceCallDeclined 原逻辑抽出, 行为不变:
      * 等当前生成结束 → 读历史 → 末尾追加事件描述生成一句 → 期间她发过新消息则放弃 → 作为 AI 消息追加.

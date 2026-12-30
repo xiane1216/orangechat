@@ -34,7 +34,8 @@ object AppLockGuard {
     fun refresh() {
         if (!::appContext.isInitialized) return
         val shouldListen = AppLockStore.getLockedPackages(appContext).isNotEmpty() ||
-            AppLockStore.isExtremeMode(appContext)
+            AppLockStore.isExtremeMode(appContext) ||
+            SleepSession.isActive(appContext)
         if (shouldListen && !listening) {
             AppForegroundDispatcher.addListener(listener)
             listening = true
@@ -66,6 +67,16 @@ object AppLockGuard {
         // 输入法/桌面/系统界面永不拦截: 极端模式下拦键盘会让用户连字都打不了,
         // 拦桌面则会在锁屏页关闭回桌面后无限再弹
         if (isSystemExempt(pkg)) return
+
+        // 一起睡觉中: 除本 App 和系统放行名单外一律拦回睡觉页
+        if (SleepSession.isActive(appContext)) {
+            val t = System.currentTimeMillis()
+            if (t - lastInterceptAt < REENTRY_GUARD_MS) return
+            lastInterceptAt = t
+            Log.i(TAG, "Sleeping, intercept: $pkg")
+            SleepSession.showSleepPage(appContext, blockedPackage = pkg)
+            return
+        }
 
         val locked = AppLockStore.getLockedPackages(appContext)
         // 极端模式: 除本 App 外所有应用一律拦截
@@ -118,6 +129,7 @@ object AppLockGuard {
         "com.vivo.systemui",
         "com.bbk.launcher2",
         "com.iqoo.secure",
+        "com.iflytek.inputmethod", // 讯飞输入法: 打字永远不拦
     )
 
     // 系统分区判定结果按包名缓存, 避免无障碍事件线程上反复走 binder 查询

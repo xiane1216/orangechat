@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -84,6 +85,9 @@ fun SettingDisplayPage(vm: SettingVM = koinViewModel()) {
                     )
                 }
             }
+            item("sleep") {
+                SleepLockCardGroup()
+            }
             item("chat") {
                 WxCardGroup(title = { Text("聊天") }) {
                     item(
@@ -114,5 +118,63 @@ fun SettingDisplayPage(vm: SettingVM = koinViewModel()) {
             }
             item("bottom") { Spacer(Modifier.navigationBarsPadding()) }
         }
+    }
+}
+
+/** 显示 → 睡觉锁屏: 从相册选壁纸 / 恢复默认夜空 / 压暗 / 预览 */
+@Composable
+private fun SleepLockCardGroup() {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val SS = me.rerere.rikkahub.data.service.SleepSession
+    val version by SS.wallpaperVersion.collectAsStateWithLifecycle()
+    val hasCustom = androidx.compose.runtime.remember(version) { SS.hasCustomWallpaper(context) }
+    var dim by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(SS.isDim(context)) }
+    val picker = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia()
+    ) { uri -> if (uri != null) SS.setWallpaper(context, uri) }
+
+    WxCardGroup(title = { Text("睡觉锁屏") }) {
+        item(
+            onClick = {
+                picker.launch(
+                    androidx.activity.result.PickVisualMediaRequest(
+                        androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly
+                    )
+                )
+            },
+            leadingContent = { RowIcon(R.drawable.ic_lc_image) },
+            headlineContent = { Text("睡觉锁屏壁纸") },
+            trailingContent = { Text(if (hasCustom) "相册图片" else "默认夜空", color = WxColors.t2) },
+        )
+        if (hasCustom) {
+            item(
+                onClick = { SS.clearWallpaper(context) },
+                leadingContent = { RowIcon(R.drawable.ic_lc_moon) },
+                headlineContent = { Text("换回默认夜空") },
+            )
+        }
+        item(
+            onClick = { dim = !dim; SS.setDim(context, dim) },
+            leadingContent = { RowIcon(R.drawable.ic_lc_sun_moon) },
+            headlineContent = { Text("壁纸压暗一点") },
+            trailingContent = {
+                androidx.compose.material3.Switch(
+                    checked = dim,
+                    onCheckedChange = { dim = it; SS.setDim(context, it) }
+                )
+            },
+        )
+        item(
+            onClick = {
+                runCatching {
+                    context.startActivity(
+                        android.content.Intent(context, me.rerere.rikkahub.ui.activity.SleepActivity::class.java)
+                            .putExtra(me.rerere.rikkahub.ui.activity.SleepActivity.EXTRA_PREVIEW, true)
+                    )
+                }
+            },
+            leadingContent = { RowIcon(R.drawable.ic_lc_eye) },
+            headlineContent = { Text("预览睡觉锁屏") },
+        )
     }
 }

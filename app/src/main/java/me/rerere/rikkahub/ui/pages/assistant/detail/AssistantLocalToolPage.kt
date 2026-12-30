@@ -162,6 +162,16 @@ private fun AssistantLocalToolContent(
                 }
             )
             item(
+                headlineContent = { Text("一起睡觉") },
+                supportingContent = { Text("允许 AI 邀请你一起睡觉，接受后亮屏就是睡觉页，娱乐软件打不开，结束时他会看到手环记的睡眠") },
+                trailingContent = {
+                    Switch(
+                        checked = assistant.localTools.contains(LocalToolOption.InviteSleep),
+                        onCheckedChange = { toggleLocalTool(LocalToolOption.InviteSleep, it) }
+                    )
+                }
+            )
+            item(
                 headlineContent = {
                     Text(stringResource(R.string.assistant_page_local_tools_ask_user_title))
                 },

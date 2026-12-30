@@ -359,6 +359,8 @@ class RouteActivity : ComponentActivity() {
 
         // 来电: 不再推全屏页面, 而是在根布局上方浮一张小卡片 (聊天页保持可见)
         var incomingCall by remember { mutableStateOf<AppEvent.RequestVoiceCall?>(null) }
+        // 睡觉邀请卡
+        var sleepInvite by remember { mutableStateOf<AppEvent.RequestSleep?>(null) }
         val chatService = koinInject<ChatService>()
 
         // 接听: 停掉聊天侧 TTS → 以"AI 来电"身份启动通话服务 (接通后 AI 先开口) → 打开通话页
@@ -396,6 +398,11 @@ class RouteActivity : ComponentActivity() {
                     is AppEvent.Speak -> tts.speak(event.text, emotion = event.emotion)
                     is AppEvent.EmojiSelected -> { /* handled in UIAvatar */ }
                     is AppEvent.McpOAuthCallback -> Unit // 由 McpManager 消费
+                    is AppEvent.RequestSleep -> {
+                        if (!me.rerere.rikkahub.data.service.SleepSession.isActive(this@RouteActivity)) {
+                            sleepInvite = event
+                        }
+                    }
                     is AppEvent.RequestVoiceCall -> {
                         val convId = event.conversationId
                         // 单通话守卫: 已有通话进行中就不重复弹
@@ -933,6 +940,41 @@ entry<Screen.Extensions> {
                                     backStack.add(Screen.VoiceCall(callIdForMini))
                                 }
                             }
+                        )
+                    }
+
+                    // 一起睡觉中: 顶部「睡觉中」小胶囊, 点回睡觉页
+                    val sleeping by me.rerere.rikkahub.data.service.SleepSession.active.collectAsStateWithLifecycle()
+                    if (sleeping) {
+                        me.rerere.rikkahub.ui.pages.sleep.SleepingPill(
+                            dark = LocalDarkMode.current,
+                            onClick = { me.rerere.rikkahub.data.service.SleepSession.showSleepPage(this@RouteActivity) }
+                        )
+                    }
+
+                    // 睡觉邀请卡: 再玩会 / 去睡觉
+                    sleepInvite?.let { inv ->
+                        val inviteConvId = remember(inv) { runCatching { Uuid.parse(inv.conversationId) }.getOrNull() }
+                        val inviteAvatar = remember(inv, settings) {
+                            val conv = inviteConvId?.let { chatService.getConversationFlow(it).value }
+                            (conv?.let { settings.getAssistantById(it.assistantId) } ?: settings.getCurrentAssistant()).avatar
+                        }
+                        me.rerere.rikkahub.ui.pages.sleep.SleepInviteOverlay(
+                            name = settings.displaySetting.partnerTitle.ifBlank { "Daddy" },
+                            avatar = inviteAvatar,
+                            text = inv.text,
+                            dark = LocalDarkMode.current,
+                            onLater = {
+                                sleepInvite = null
+                                inviteConvId?.let { chatService.notifySleepInviteDeclined(it) }
+                            },
+                            onSleep = {
+                                sleepInvite = null
+                                if (inviteConvId != null) {
+                                    me.rerere.rikkahub.data.service.SleepSession.start(this@RouteActivity, inv.conversationId)
+                                    chatService.notifySleepStarted(inviteConvId)
+                                }
+                            },
                         )
                     }
 

@@ -314,6 +314,7 @@ class RikkaHubApp : Application() {
 
     private fun startAppLockGuardIfEnabled() {
         runCatching {
+            me.rerere.rikkahub.data.service.SleepSession.init(this)
             me.rerere.rikkahub.data.service.AppLockGuard.init(this)
         }.onFailure {
             Log.e(TAG, "startAppLockGuardIfEnabled failed", it)
