@@ -114,6 +114,25 @@ class VoiceCallService : Service(), KoinComponent {
     // 静音状态 (独立于 _uiState.isMuted, 检测循环里直接读这个字段更快)
     private var isMuted: Boolean = false
 
+    // ASR 原始累计转写, 以及显示/发送时要跳过的前缀长度.
+    // 打断时不清空 ASR (否则她用来打断的那几个字会被一起清掉, 识别不全),
+    // 而是跳过打断前 AI 回声那段, 只保留她自己说的部分.
+    private var rawAsrTranscript: String = ""
+    private var asrDropPrefix: Int = 0
+
+    private fun onAsrTranscript(t: String) {
+        rawAsrTranscript = t
+        if (asrDropPrefix > t.length) asrDropPrefix = 0
+        val shown = t.substring(asrDropPrefix)
+        _uiState.update { it.copy(userTranscript = shown) }
+    }
+
+    private fun resetAsrTranscript() {
+        asr.resetTranscript()
+        rawAsrTranscript = ""
+        asrDropPrefix = 0
+    }
+
     // 翻译任务
     private var translationJob: Job? = null
     // 句子级翻译缓存: 已翻译过的句子直接复用, 流式期间只翻译新增句子.
@@ -305,9 +324,9 @@ class VoiceCallService : Service(), KoinComponent {
                             // 等回到 Listening 时 startListening() 会重启 ASR.
                             if (_uiState.value.status == VoiceCallStatus.Listening && !isMuted) {
                                 val recovered = runCatching {
-                                    asr.resetTranscript()
+                                    resetAsrTranscript()
                                     asr.start { transcript ->
-                                        _uiState.update { it.copy(userTranscript = transcript) }
+                                        onAsrTranscript(transcript)
                                     }
                                 }.isSuccess
                                 if (recovered) {
@@ -383,7 +402,7 @@ class VoiceCallService : Service(), KoinComponent {
 
         try {
             asr.start { transcript ->
-                _uiState.update { it.copy(userTranscript = transcript) }
+                onAsrTranscript(transcript)
             }
         } catch (e: Exception) {
             Log.e(TAG, "启动 ASR 失败, conversationId=$conversationId", e)
@@ -557,7 +576,7 @@ class VoiceCallService : Service(), KoinComponent {
      * 从别的状态切回 Listening 时复位状态 + VAD 计时器.
      * 不再调用 asr.stop()/asr.start() (ASR 现在贯穿全程).
      */
-    private fun startListening() {
+    private fun startListening(keepFromRaw: Int? = null) {
         tts.stop()
         ttsSentLength = 0
         lastAssistantText = ""
@@ -569,7 +588,8 @@ class VoiceCallService : Service(), KoinComponent {
         _uiState.update {
             it.copy(
                 status = VoiceCallStatus.Listening,
-                userTranscript = "",
+                userTranscript = if (keepFromRaw != null)
+                    rawAsrTranscript.substring(keepFromRaw.coerceIn(0, rawAsrTranscript.length)) else "",
                 assistantTranslation = "",
                 errorMessage = null,
                 toolCallInfo = null
@@ -579,7 +599,12 @@ class VoiceCallService : Service(), KoinComponent {
         // 清空 ASR 内部累积的转写文本.
         // ASR 贯穿全程不重启, 但每一轮对话开始时必须把上一轮的文字清掉,
         // 否则 publishTranscript 会把历史一起拼出来 (说"2"显示"12").
-        asr.resetTranscript()
+        // 打断进来的: 不清, 只跳过打断前的回声, 保住她已经说出的字.
+        if (keepFromRaw != null) {
+            asrDropPrefix = keepFromRaw.coerceIn(0, rawAsrTranscript.length)
+        } else {
+            resetAsrTranscript()
+        }
 
         // 停止"打断检测"协程 (Speaking 状态才需要它)
         interruptDetectJob?.cancel()
@@ -590,7 +615,7 @@ class VoiceCallService : Service(), KoinComponent {
         if (!isMuted) {
             runCatching {
                 asr.start { transcript ->
-                    _uiState.update { it.copy(userTranscript = transcript) }
+                    onAsrTranscript(transcript)
                 }
             }.onFailure { Log.e(TAG, it.toString(), it) }
         }
@@ -657,7 +682,7 @@ class VoiceCallService : Service(), KoinComponent {
                 // 超时保护: 听了 2 分钟还没触发, 重置 ASR 重来
                 if (System.currentTimeMillis() - vadStartTime > maxListenMs) {
                     Log.w(TAG, "VAD max listen time exceeded, resetting ASR")
-                    asr.resetTranscript()
+                    resetAsrTranscript()
                     _uiState.update { it.copy(userTranscript = "") }
                     break
                 }
@@ -1199,21 +1224,21 @@ class VoiceCallService : Service(), KoinComponent {
     private fun startInterruptDetection() {
         interruptDetectJob?.cancel()
         interruptDetectJob = serviceScope.launch {
-            var baselineTranscript = _uiState.value.userTranscript
+            var baselineRaw = rawAsrTranscript.length
             while (true) {
                 delay(150)
                 if (_uiState.value.status != VoiceCallStatus.Speaking) break
                 if (isMuted) continue // 静音期间不判断打断
 
-                val currentTranscript = _uiState.value.userTranscript
+                val currentTranscript = rawAsrTranscript
                 // 注意: Speaking 期间 uiState.amplitudes 是 TTS 自己的播放音量, 不能拿来判断
                 // "她在说话" — 之前用它 >0.15 判打断, AI 声音一大就把自己掐断了.
                 // 只看 ASR 转写: 新增至少 4 个字, 且不是 AI 自己声音的回声 (外放时麦克风会收到).
-                if (currentTranscript.length < baselineTranscript.length) {
-                    baselineTranscript = currentTranscript
+                if (currentTranscript.length < baselineRaw) {
+                    baselineRaw = currentTranscript.length
                     continue
                 }
-                val newPart = currentTranscript.substring(baselineTranscript.length)
+                val newPart = currentTranscript.substring(baselineRaw)
                     .filter { !it.isWhitespace() && it !in "，。！？、,.!?…~" }
                 if (newPart.length < 4) continue
                 val spoken = buildString {
@@ -1221,14 +1246,18 @@ class VoiceCallService : Service(), KoinComponent {
                     _uiState.value.subtitleHistory.lastOrNull { it.isAssistant }?.let { append(it.text) }
                 }.stripTtsMarkup()
                 val echoRatio = newPart.count { spoken.contains(it) }.toFloat() / newPart.length
-                if (echoRatio >= 0.6f) continue
+                if (echoRatio >= 0.6f) {
+                    // 是回声: 挪过去, 后面她真说话时只看新增部分
+                    baselineRaw = currentTranscript.length
+                    continue
+                }
 
                 if (newPart.isNotEmpty()) {
                     Log.d(
                         TAG,
                         "检测到用户打断: transcript=$currentTranscript, echoRatio=$echoRatio"
                     )
-                    interruptSpeaking()
+                    interruptSpeaking(keepFromRaw = baselineRaw)
                     break
                 }
             }
@@ -1245,10 +1274,10 @@ class VoiceCallService : Service(), KoinComponent {
      * 1) 状态切回 Listening (waitForTtsToFinish 检测到状态离开 Speaking 会自行退出);
      * 2) 停掉打断检测协程.
      */
-    fun interruptSpeaking() {
+    fun interruptSpeaking(keepFromRaw: Int? = null) {
         if (_uiState.value.status != VoiceCallStatus.Speaking) return
         interruptDetectJob?.cancel()
-        startListening()
+        startListening(keepFromRaw)
     }
 
     /**
@@ -1276,7 +1305,7 @@ class VoiceCallService : Service(), KoinComponent {
                         // 流式 ASR 的 start() 有 isRecording 守卫, 重复调用无副作用.
                         if (!isMuted && _uiState.value.status == VoiceCallStatus.Listening) {
                             runCatching {
-                                asr.start { t -> _uiState.update { it.copy(userTranscript = t) } }
+                                asr.start { t -> onAsrTranscript(t) }
                             }.onFailure { Log.e(TAG, it.toString(), it) }
                         }
                     }
@@ -1301,7 +1330,7 @@ class VoiceCallService : Service(), KoinComponent {
             } else {
                 // 不管当前是 Listening 还是 Speaking, 取消静音都要重新开始监听
                 asr.start { transcript ->
-                    _uiState.update { it.copy(userTranscript = transcript) }
+                    onAsrTranscript(transcript)
                 }
             }
         } catch (e: Exception) {
