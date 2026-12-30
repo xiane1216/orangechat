@@ -7,6 +7,7 @@
 package me.rerere.rikkahub.ui.components.richtext
 
 import android.content.ClipData
+import androidx.compose.ui.draw.blur
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -808,23 +809,29 @@ private fun GiftPreviewCodeBlock(
     val codeBg = if (dark) Color(0xFF19191C) else Color(0xFFFBF8F7)
     val footColor = if (dark) Color(0xFF7E6A6E) else Color(0xFFC9B3B7)
 
-    // 刚写完时: 成品慢慢放大浮现
+    // 刚写完时 (12-30 演示v1): 模糊变清晰, 轻轻弹一下到位
     var appeared by remember { mutableStateOf(!animateIn) }
     LaunchedEffect(Unit) { appeared = true }
     val appear by animateFloatAsState(
         targetValue = if (appeared) 1f else 0f,
-        animationSpec = tween(durationMillis = 600, easing = FastOutSlowInEasing),
+        animationSpec = androidx.compose.animation.core.spring(dampingRatio = 0.6f, stiffness = 220f),
         label = "giftAppear",
+    )
+    val clearUp by animateFloatAsState(
+        targetValue = if (appeared) 1f else 0f,
+        animationSpec = tween(durationMillis = 480, easing = FastOutSlowInEasing),
+        label = "giftClear",
     )
 
     Column(
         modifier = modifier
             .graphicsLayer {
-                alpha = 0.3f + 0.7f * appear
-                val sc = 0.97f + 0.03f * appear
+                alpha = 0.3f + 0.7f * clearUp
+                val sc = 0.94f + 0.06f * appear
                 scaleX = sc
                 scaleY = sc
             }
+            .blur((14f * (1f - clearUp)).dp)
             .then(
                 if (dark) Modifier else Modifier.shadow(
                     elevation = 8.dp,
@@ -844,8 +851,8 @@ private fun GiftPreviewCodeBlock(
                 .padding(start = 8.dp, end = 2.dp, top = 2.dp, bottom = 5.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            GiftBowIcon(Modifier.size(12.dp))
-            Spacer(Modifier.width(4.dp))
+            GiftLineIcon(Modifier.size(13.dp), Color(0xFFC98593))
+            Spacer(Modifier.width(6.dp))
             Text(
                 text = "他做的小页面",
                 fontSize = 10.sp,
@@ -902,18 +909,26 @@ private fun GiftPreviewCodeBlock(
             )
         }
 
-        Text(
-            text = if (showCode) "再点一下看页面" else "点开它",
-            fontSize = 9.5.sp,
-            lineHeight = 10.sp,
-            letterSpacing = 1.sp,
-            color = footColor,
-            textAlign = TextAlign.Center,
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .then(if (showCode) Modifier.clickable { showCode = false } else Modifier)
                 .padding(top = 5.dp, bottom = 1.dp),
-        )
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (!showCode) {
+                TapLineIcon(Modifier.size(11.dp), footColor)
+                Spacer(Modifier.width(5.dp))
+            }
+            Text(
+                text = if (showCode) "再点一下看页面" else "点开它",
+                fontSize = 10.5.sp,
+                lineHeight = 11.sp,
+                letterSpacing = 1.sp,
+                color = footColor,
+            )
+        }
     }
 
     if (fullScreen) {
@@ -1075,85 +1090,88 @@ private fun GiftFullScreenDialog(
     }
 }
 
-// 「他在给你做小页面」制作卡: 代码还在流式输出时显示, 和成品卡同一个外框
-// 浮动小礼盒 + 一道淡光扫过 + 细进度线 + 已写 n 行
+// 「Daddy 在给你做小页面」制作卡 (12-30 宝宝定稿 演示v1): 代码还在流式输出时显示, 不刷代码
+// 磨砂底 + 模糊的页面骨架随进度慢慢变清晰 + 淡光扫过 + 晃动小笔 + 阶段小字淡入淡出 + 底部细进度线 + 右上行数
+private val GiftMakingSteps = listOf("在搭骨架", "在挑颜色", "在调字体", "在写小机关", "在写给你的信", "快好了")
+
 @Composable
 private fun GiftMakingCard(
     lineCount: Int,
     modifier: Modifier = Modifier,
 ) {
     val dark = LocalDarkMode.current
+    val partner = LocalDisplaySettings.current.partnerTitle.ifBlank { "Daddy" }
     val shape = RoundedCornerShape(18.dp)
     val innerShape = RoundedCornerShape(13.dp)
-    val borderBrush = if (dark) {
-        Brush.linearGradient(listOf(Color(0xFF5A3E45), Color(0xFF2C2C31), Color(0xFF4A3A3F)))
-    } else {
-        Brush.linearGradient(listOf(Color(0xFFF3CFD5), Color(0xFFF6EBE2), Color(0xFFE9D6DC)))
-    }
-    val labelColor = if (dark) Color(0xFFA5868C) else Color(0xFFB99AA0)
-    val cardBg = if (dark) Color(0xFF1E1E22) else Color.White
-    val stageBg = if (dark) Color(0xFF2A2226) else Color(0xFFF7EEF0)
-    val countColor = if (dark) Color(0xFF7E6A6E) else Color(0xFFC9B3B7)
+    val rose = if (dark) Color(0xFFD98A9B) else Color(0xFFD4899A)
+    val rose2 = if (dark) Color(0xFFB8707F) else Color(0xFFC27384)
+    val sub = if (dark) Color(0xFF8D8589) else Color(0xFFA49A9E)
+    val txt = if (dark) Color(0xFFE9E6E7) else Color(0xFF2B2629)
+    val cardBg = if (dark) Color(0xB8201E22) else Color(0xC7FFFFFF)
+    val lineC = if (dark) Color(0x14FFFFFF) else Color(0x0F000000)
+    val stageBg = if (dark) Color(0xFF1B181B) else Color(0xFFF8F1F2)
+    val sk = if (dark) Color(0x0FFFFFFF) else Color(0x1FBE96A0)
+
+    // 出场: 缩小模糊 -> 弹一下到位
+    var shown by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { shown = true }
+    val pop by animateFloatAsState(
+        targetValue = if (shown) 1f else 0f,
+        animationSpec = androidx.compose.animation.core.spring(dampingRatio = 0.55f, stiffness = 260f),
+        label = "makePop",
+    )
 
     val transition = rememberInfiniteTransition(label = "giftMaking")
     val shimmer by transition.animateFloat(
-        initialValue = -1f,
-        targetValue = 2f,
-        animationSpec = infiniteRepeatable(tween(1800, easing = FastOutSlowInEasing)),
+        initialValue = -1f, targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(1900, easing = FastOutSlowInEasing)),
         label = "shimmer",
     )
     val bob by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(800, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        initialValue = 0f, targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(1000, easing = FastOutSlowInEasing), RepeatMode.Reverse),
         label = "bob",
     )
-    val dots by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 4f,
-        animationSpec = infiniteRepeatable(tween(1400, easing = LinearEasing)),
-        label = "dots",
-    )
     // 不知道总行数, 用渐近的进度: 越写越接近, 写完换成品卡
-    val target = lineCount / (lineCount + 40f)
-    val progress by animateFloatAsState(targetValue = target, animationSpec = tween(300), label = "progress")
+    val target = lineCount / (lineCount + 60f)
+    val p by animateFloatAsState(targetValue = target, animationSpec = tween(350), label = "progress")
+    val step = GiftMakingSteps[(p * GiftMakingSteps.size * 1.15f).toInt().coerceIn(0, GiftMakingSteps.size - 1)]
 
     Column(
         modifier = modifier
-            .then(
-                if (dark) Modifier else Modifier.shadow(
-                    elevation = 8.dp,
-                    shape = shape,
-                    ambientColor = Color(0x1AC896A0),
-                    spotColor = Color(0x22C896A0),
-                )
-            )
+            .graphicsLayer {
+                alpha = pop.coerceIn(0f, 1f)
+                val sc = 0.9f + 0.1f * pop
+                scaleX = sc; scaleY = sc
+                translationY = (1f - pop) * 8.dp.toPx()
+            }
             .clip(shape)
             .background(cardBg)
-            .border(0.8.dp, borderBrush, shape)
+            .border(0.6.dp, lineC, shape)
             .padding(5.dp)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(27.dp)
-                .padding(start = 8.dp, end = 2.dp, top = 2.dp, bottom = 5.dp),
+                .height(26.dp)
+                .padding(start = 8.dp, end = 8.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            GiftBowIcon(Modifier.size(12.dp))
-            Spacer(Modifier.width(4.dp))
+            GiftLineIcon(Modifier.size(13.dp), rose)
+            Spacer(Modifier.width(6.dp))
+            Text(text = "$partner 在给你做小页面", fontSize = 11.5.sp, lineHeight = 12.sp, color = sub)
+            Spacer(Modifier.weight(1f))
             Text(
-                text = "他在给你做小页面",
-                fontSize = 10.sp,
-                lineHeight = 10.sp,
-                letterSpacing = 0.6.sp,
-                color = labelColor,
+                text = "$lineCount 行",
+                fontSize = 10.5.sp, lineHeight = 11.sp,
+                color = sub.copy(alpha = 0.8f),
+                style = TextStyle(fontFeatureSettings = "tnum"),
             )
         }
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(196.dp)
+                .height(168.dp)
                 .clip(innerShape)
                 .background(stageBg)
                 .drawWithContent {
@@ -1164,74 +1182,131 @@ private fun GiftMakingCard(
                         brush = Brush.linearGradient(
                             colors = listOf(
                                 Color.Transparent,
-                                Color.White.copy(alpha = if (dark) 0.06f else 0.55f),
+                                Color.White.copy(alpha = if (dark) 0.09f else 0.7f),
                                 Color.Transparent,
                             ),
-                            start = Offset(x - w * 0.3f, 0f),
-                            end = Offset(x + w * 0.3f, size.height * 0.4f),
+                            start = Offset(x + w * 0.3f, 0f),
+                            end = Offset(x + w * 0.7f, size.height * 0.37f),
                         )
                     )
                 },
             contentAlignment = Alignment.Center,
         ) {
+            // 模糊的页面骨架, 写得越多越清晰
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 22.dp, vertical = 14.dp)
+                    .padding(18.dp)
+                    .graphicsLayer { alpha = 0.3f + 0.5f * p }
+                    .blur((8f - 6f * p).dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Box(Modifier.fillMaxWidth(0.4f).height(8.dp).clip(RoundedCornerShape(5.dp)).background(sk))
+                Spacer(Modifier.height(9.dp))
+                Box(Modifier.size(60.dp, 30.dp).clip(RoundedCornerShape(8.dp)).background(rose.copy(alpha = 0.3f)))
+                Spacer(Modifier.height(9.dp))
+                Box(Modifier.fillMaxWidth(0.55f).height(8.dp).clip(RoundedCornerShape(5.dp)).background(sk))
+                Spacer(Modifier.height(17.dp))
+                Box(Modifier.fillMaxWidth(0.7f).height(8.dp).clip(RoundedCornerShape(5.dp)).background(sk))
+                Spacer(Modifier.height(9.dp))
+                Box(Modifier.fillMaxWidth(0.48f).height(8.dp).clip(RoundedCornerShape(5.dp)).background(sk))
+            }
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Canvas(
-                    modifier = Modifier
-                        .size(width = 46.dp, height = 44.dp)
-                        .graphicsLayer { translationY = -4.dp.toPx() * bob }
-                ) {
-                    val boxTop = size.height * 0.20f
-                    drawRoundRect(
-                        color = Color(0xFFECC4CA),
-                        topLeft = Offset(0f, boxTop),
-                        size = androidx.compose.ui.geometry.Size(size.width, size.height - boxTop),
-                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(8.dp.toPx()),
-                    )
-                    val rib = size.width * 0.17f
-                    drawRect(
-                        color = Color(0xFFFFF6F2),
-                        topLeft = Offset((size.width - rib) / 2f, boxTop),
-                        size = androidx.compose.ui.geometry.Size(rib, size.height - boxTop),
-                    )
-                    val cx = size.width / 2f
-                    val line = Color(0xFFD9A3AD)
-                    val sw = 1.2.dp.toPx()
-                    drawCircle(line, radius = size.width * 0.12f, center = Offset(cx - size.width * 0.12f, boxTop), style = Stroke(sw))
-                    drawCircle(line, radius = size.width * 0.12f, center = Offset(cx + size.width * 0.12f, boxTop), style = Stroke(sw))
-                }
-                Spacer(Modifier.height(12.dp))
-                Text(
-                    text = "他在给你做小页面" + "·".repeat(dots.toInt().coerceIn(0, 3)).padEnd(3, ' '),
-                    fontSize = 11.sp,
-                    lineHeight = 11.sp,
-                    letterSpacing = 1.sp,
-                    color = labelColor,
-                )
-                Spacer(Modifier.height(12.dp))
                 Box(
                     modifier = Modifier
-                        .size(width = 96.dp, height = 2.dp)
-                        .clip(RoundedCornerShape(1.dp))
-                        .background(Color(0x2EC98593))
+                        .graphicsLayer {
+                            translationY = -3.dp.toPx() * bob
+                            rotationZ = -6f * bob
+                        }
+                        .size(30.dp)
+                        .clip(CircleShape)
+                        .background(cardBg)
+                        .border(0.6.dp, lineC, CircleShape),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxHeight()
-                            .fillMaxWidth(progress)
-                            .clip(RoundedCornerShape(1.dp))
-                            .background(Color(0xFFE2A9B3))
-                    )
+                    PenLineIcon(Modifier.size(14.dp), rose)
                 }
-                Spacer(Modifier.height(10.dp))
-                Text(
-                    text = "已写 $lineCount 行",
-                    fontSize = 9.5.sp,
-                    lineHeight = 10.sp,
-                    letterSpacing = 0.5.sp,
-                    color = countColor,
-                )
+                Spacer(Modifier.height(7.dp))
+                Text(text = "偷偷做着呢，先别看", fontSize = 12.sp, lineHeight = 13.sp, letterSpacing = 0.5.sp, color = txt)
+                Spacer(Modifier.height(7.dp))
+                androidx.compose.animation.Crossfade(
+                    targetState = step,
+                    animationSpec = tween(250),
+                    label = "makeStep",
+                ) { st ->
+                    Text(text = st, fontSize = 10.5.sp, lineHeight = 14.sp, color = sub)
+                }
             }
         }
-        Spacer(Modifier.height(20.dp))
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 8.dp, end = 8.dp, top = 7.dp, bottom = 3.dp)
+                .height(2.dp)
+                .clip(RoundedCornerShape(2.dp))
+                .background(lineC)
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .fillMaxWidth(p)
+                    .clip(RoundedCornerShape(2.dp))
+                    .background(Brush.horizontalGradient(listOf(rose2, rose)))
+            )
+        }
+    }
+}
+
+// lucide 式细线小礼盒
+@Composable
+private fun GiftLineIcon(modifier: Modifier = Modifier, tint: Color) {
+    Canvas(modifier = modifier) {
+        val u = size.width / 24f
+        val st = Stroke(width = 1.6f * u, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        drawRoundRect(tint, topLeft = Offset(3.5f * u, 8f * u), size = androidx.compose.ui.geometry.Size(17f * u, 4f * u),
+            cornerRadius = androidx.compose.ui.geometry.CornerRadius(1f * u), style = st)
+        val body = Path().apply {
+            moveTo(5f * u, 12f * u); lineTo(5f * u, 20f * u); lineTo(19f * u, 20f * u); lineTo(19f * u, 12f * u)
+            moveTo(12f * u, 8f * u); lineTo(12f * u, 20f * u)
+            moveTo(12f * u, 8f * u); cubicTo(10f * u, 4.5f * u, 6f * u, 5f * u, 7f * u, 8f * u); cubicTo(7.4f * u, 9f * u, 9.5f * u, 8f * u, 12f * u, 8f * u)
+            moveTo(12f * u, 8f * u); cubicTo(14f * u, 4.5f * u, 18f * u, 5f * u, 17f * u, 8f * u); cubicTo(16.6f * u, 9f * u, 14.5f * u, 8f * u, 12f * u, 8f * u)
+        }
+        drawPath(body, tint, style = st)
+    }
+}
+
+// lucide 式细线小笔
+@Composable
+private fun PenLineIcon(modifier: Modifier = Modifier, tint: Color) {
+    Canvas(modifier = modifier) {
+        val u = size.width / 24f
+        val st = Stroke(width = 1.6f * u, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        val path = Path().apply {
+            moveTo(16.5f * u, 3.5f * u)
+            cubicTo(17.3f * u, 2.7f * u, 18.7f * u, 2.7f * u, 19.5f * u, 3.5f * u)
+            cubicTo(20.3f * u, 4.3f * u, 20.3f * u, 5.7f * u, 19.5f * u, 6.5f * u)
+            lineTo(8f * u, 18f * u); lineTo(4f * u, 19f * u); lineTo(5f * u, 15f * u); close()
+        }
+        drawPath(path, tint, style = st)
+    }
+}
+
+// lucide 式细线小手 (点开它)
+@Composable
+private fun TapLineIcon(modifier: Modifier = Modifier, tint: Color) {
+    Canvas(modifier = modifier) {
+        val u = size.width / 24f
+        val st = Stroke(width = 1.6f * u, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        val path = Path().apply {
+            moveTo(9f * u, 11f * u); lineTo(9f * u, 5.5f * u)
+            cubicTo(9f * u, 3.5f * u, 12f * u, 3.5f * u, 12f * u, 5.5f * u); lineTo(12f * u, 11f * u)
+            moveTo(12f * u, 9.5f * u); cubicTo(12f * u, 7.5f * u, 15f * u, 7.5f * u, 15f * u, 9.5f * u); lineTo(15f * u, 12f * u)
+            moveTo(15f * u, 11f * u); cubicTo(15f * u, 9f * u, 18f * u, 9f * u, 18f * u, 11f * u); lineTo(18f * u, 15f * u)
+            cubicTo(18f * u, 18.3f * u, 15.3f * u, 21f * u, 12f * u, 21f * u); lineTo(11f * u, 21f * u)
+            cubicTo(9f * u, 21f * u, 7.1f * u, 20f * u, 6f * u, 18.3f * u); lineTo(4f * u, 15.5f * u)
+            cubicTo(3.2f * u, 14.2f * u, 5.3f * u, 12.5f * u, 6.4f * u, 13.7f * u); lineTo(9f * u, 16f * u)
+        }
+        drawPath(path, tint, style = st)
     }
 }

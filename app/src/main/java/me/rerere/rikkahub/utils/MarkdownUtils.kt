@@ -83,6 +83,13 @@ private fun findProtectedRanges(text: String): List<IntRange> {
  
     // 1. 围栏代码块
     FENCED_CODE_BLOCK_REGEX.findAll(text).forEach { ranges.add(it.range) }
+    // 1b. 还在流式输出、没合上的代码块: 从最后一个落单的 ``` 一直保护到结尾,
+    //     否则每行代码会被拆成一个气泡 (12-30 宝宝看到一串代码气泡)
+    val fenceCount = Regex("```").findAll(text).count()
+    if (fenceCount % 2 == 1) {
+        val open = text.lastIndexOf("```")
+        if (open >= 0) ranges.add(open until text.length)
+    }
  
     // 2. Markdown 表格块
     fun isTableRow(line: String): Boolean {
