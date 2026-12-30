@@ -246,6 +246,13 @@ class VolcengineASRController(
                     .put("enable_punc", true)
                     .put("show_utterances", true)
                     .put("result_type", "full")
+                    .apply {
+                        // 二遍识别: 先快速逐字出, 一句说完再用非流式精识别覆盖, 更准.
+                        // 只有双向流式优化版 (bigmodel_async) 支持, 旧端点不加.
+                        if (provider.websocketUrl.contains("bigmodel_async")) {
+                            put("enable_nonstream", true)
+                        }
+                    }
             )
         return json.toString().toByteArray(Charsets.UTF_8)
     }
