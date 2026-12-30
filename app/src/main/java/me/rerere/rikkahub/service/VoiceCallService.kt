@@ -118,6 +118,46 @@ class VoiceCallService : Service(), KoinComponent {
     // 打断时不清空 ASR (否则她用来打断的那几个字会被一起清掉, 识别不全),
     // 而是跳过打断前 AI 回声那段, 只保留她自己说的部分.
     private var rawAsrTranscript: String = ""
+
+    // 系统级悬浮小窗: App 退到后台时显示, 回到前台收起 (需要悬浮窗权限)
+    private val floatWindow by lazy {
+        CallFloatWindow(
+            this,
+            conversationIdProvider = { _activeConversationId.value },
+            callStartTimeProvider = { _uiState.value.callStartTime },
+        )
+    }
+    private var appLifecycleRegistered = false
+    private val appLifecycleObserver = object : androidx.lifecycle.DefaultLifecycleObserver {
+        override fun onStop(owner: androidx.lifecycle.LifecycleOwner) {
+            if (_activeConversationId.value != null) floatWindow.show()
+        }
+
+        override fun onStart(owner: androidx.lifecycle.LifecycleOwner) {
+            floatWindow.hide()
+        }
+    }
+
+    private fun registerAppLifecycle() {
+        android.os.Handler(android.os.Looper.getMainLooper()).post {
+            if (appLifecycleRegistered) return@post
+            runCatching {
+                androidx.lifecycle.ProcessLifecycleOwner.get().lifecycle.addObserver(appLifecycleObserver)
+                appLifecycleRegistered = true
+            }.onFailure { Log.e(TAG, "注册前后台监听失败", it) }
+        }
+    }
+
+    private fun unregisterAppLifecycle() {
+        floatWindow.hide()
+        android.os.Handler(android.os.Looper.getMainLooper()).post {
+            if (!appLifecycleRegistered) return@post
+            runCatching {
+                androidx.lifecycle.ProcessLifecycleOwner.get().lifecycle.removeObserver(appLifecycleObserver)
+            }
+            appLifecycleRegistered = false
+        }
+    }
     private var asrDropPrefix: Int = 0
 
     private fun onAsrTranscript(t: String) {
@@ -247,6 +287,7 @@ class VoiceCallService : Service(), KoinComponent {
         }
 
         _activeConversationId.value = convIdStr
+        registerAppLifecycle()
         aiInitiated = intent?.getBooleanExtra(EXTRA_AI_INITIATED, false) == true
         callRecordWritten = false
         adoptMessageId = null
@@ -1412,6 +1453,7 @@ class VoiceCallService : Service(), KoinComponent {
             it.copy(status = VoiceCallStatus.Idle, toolCallInfo = null)
         }
         _activeConversationId.value = null
+        unregisterAppLifecycle()
         try {
             stopForeground(STOP_FOREGROUND_REMOVE)
         } catch (e: Exception) {
