@@ -77,7 +77,8 @@ object SleepRecord {
                     "深睡 ${hm(band.deepSleep)}，浅睡 ${hm(band.lightSleep)}，REM ${hm(band.remSleep)}，清醒 ${awake(band.awakeDuration)}）"
             }
             syncing -> SYNCING
-            synced -> NO_DATA
+            // 手环同步好了但这段时间没有睡眠: 一直醒着
+            synced -> "手环记的睡眠 0:00（一直醒着，清醒 ${awake((togetherMs / 60_000L).toInt())}）"
             else -> NOT_SYNCED
         }
         return build("$ENDED · 一起睡了 $together · $tail")
@@ -123,7 +124,7 @@ object SleepRecord {
             rem = g("REM ([\\d:]+)")?.let(::toMin) ?: 0,
             awake = g("清醒 ([\\d:]+分?)")?.let(::toMin) ?: 0,
             syncing = band == null && body.contains(SYNCING),
-            noData = band == null && body.contains(NO_DATA),
+            noData = false,
         )
     }
 }
@@ -219,9 +220,9 @@ private fun SleepRecordCard(c: SleepRecord.Card) {
             }
             Spacer(Modifier.height(7.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                Legend("深睡 ${SleepRecord.hm(c.deep)}", DeepC, sub)
-                Legend("浅睡 ${SleepRecord.hm(c.light)}", LightC, sub)
-                Legend("REM ${SleepRecord.hm(c.rem)}", RemC, sub)
+                if (c.deep > 0) Legend("深睡 ${SleepRecord.hm(c.deep)}", DeepC, sub)
+                if (c.light > 0) Legend("浅睡 ${SleepRecord.hm(c.light)}", LightC, sub)
+                if (c.rem > 0) Legend("REM ${SleepRecord.hm(c.rem)}", RemC, sub)
                 Legend(if (c.awake < 60) "醒 ${c.awake}分" else "醒 ${SleepRecord.hm(c.awake)}", AwakeC, sub)
             }
             if (open && c.sleepAt != null && c.wakeAt != null) {
