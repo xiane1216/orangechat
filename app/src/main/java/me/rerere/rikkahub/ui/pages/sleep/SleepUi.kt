@@ -49,6 +49,8 @@ import coil3.compose.AsyncImage
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.gadgetbridge.SleepSummary
 import me.rerere.rikkahub.data.model.Avatar
+import me.rerere.rikkahub.ui.components.liquid.LocalLiquidGlass
+import me.rerere.rikkahub.ui.components.liquid.liquidGlass
 import me.rerere.rikkahub.ui.pages.main.LcIcon
 
 /**
@@ -166,11 +168,20 @@ fun SleepNoticeBlock(body: String) {
                 Text(body, color = sub, fontSize = 12.sp)
             }
         } else {
+            val cardShape = RoundedCornerShape(16.dp)
             Box(
                 Modifier
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(onSurface.copy(alpha = 0.06f))
-                    .border(0.5.dp, onSurface.copy(alpha = 0.06f), RoundedCornerShape(16.dp))
+                    .clip(cardShape)
+                    .then(
+                        // 液态玻璃: 结束卡片换成折射玻璃 (形状不变)
+                        if (LocalLiquidGlass.current != null) {
+                            Modifier.liquidGlass(cardShape)
+                        } else {
+                            Modifier
+                                .background(onSurface.copy(alpha = 0.06f))
+                                .border(0.5.dp, onSurface.copy(alpha = 0.06f), cardShape)
+                        }
+                    )
                     .padding(horizontal = 14.dp, vertical = 11.dp)
             ) {
                 androidx.compose.runtime.CompositionLocalProvider(LocalContentColor provides onSurface) {

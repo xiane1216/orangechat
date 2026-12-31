@@ -143,6 +143,7 @@ import me.rerere.rikkahub.ui.pages.setting.SettingDisplayCodeInteractionPage
 import me.rerere.rikkahub.ui.pages.setting.SettingDisplayColorPage
 import me.rerere.rikkahub.ui.pages.setting.SettingDisplayGeneralPage
 import me.rerere.rikkahub.ui.pages.setting.SettingDisplayIllustrationPage
+import me.rerere.rikkahub.ui.pages.setting.SettingDisplayLiquidGlassPage
 import me.rerere.rikkahub.ui.pages.setting.SettingDisplayMessagePage
 import me.rerere.rikkahub.ui.pages.setting.SettingDisplayNotificationPage
 import me.rerere.rikkahub.ui.pages.setting.SettingDisplayPage
@@ -615,6 +616,9 @@ class RouteActivity : ComponentActivity() {
                             }
                             entry<Screen.SettingDisplayIllustration> {
                                 SettingDisplayIllustrationPage()
+                            }
+                            entry<Screen.SettingDisplayLiquidGlass> {
+                                SettingDisplayLiquidGlassPage()
                             }
                             entry<Screen.SettingDisplayMessage> {
                                 SettingDisplayMessagePage()
@@ -1134,6 +1138,9 @@ sealed interface Screen : NavKey {
 
     @Serializable
     data object SettingDisplayIllustration : Screen
+
+    @Serializable
+    data object SettingDisplayLiquidGlass : Screen
 
     @Serializable
     data object SettingDisplayMessage : Screen

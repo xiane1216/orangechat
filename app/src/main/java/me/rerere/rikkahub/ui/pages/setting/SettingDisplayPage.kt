@@ -83,6 +83,11 @@ fun SettingDisplayPage(vm: SettingVM = koinViewModel()) {
                         leadingContent = { RowIcon(R.drawable.ic_lc_image) },
                         headlineContent = { Text("插图素材") },
                     )
+                    item(
+                        onClick = { navController.navigate(Screen.SettingDisplayLiquidGlass) },
+                        leadingContent = { RowIcon(R.drawable.ic_lc_glass_water) },
+                        headlineContent = { Text("液态玻璃") },
+                    )
                 }
             }
             item("sleep") {

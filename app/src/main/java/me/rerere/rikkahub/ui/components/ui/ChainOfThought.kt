@@ -6,6 +6,8 @@
 
 package me.rerere.rikkahub.ui.components.ui
 
+import me.rerere.rikkahub.ui.components.liquid.LocalLiquidGlass
+import me.rerere.rikkahub.ui.components.liquid.liquidGlass
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -367,7 +369,14 @@ private class ChainOfThoughtScopeImpl(
                         )
                         .padding(top = 2.dp, bottom = 4.dp)
                         .clip(RoundedCornerShape(10.dp))
-                        .background(contentBgColor.copy(alpha = 0.07f))
+                        .then(
+                            // 液态玻璃: 展开的思考内容换成折射玻璃 (形状不变)
+                            if (LocalLiquidGlass.current != null) {
+                                Modifier.liquidGlass(RoundedCornerShape(10.dp))
+                            } else {
+                                Modifier.background(contentBgColor.copy(alpha = 0.07f))
+                            }
+                        )
                         .padding(horizontal = 10.dp, vertical = 8.dp)
                 ) {
                     content()

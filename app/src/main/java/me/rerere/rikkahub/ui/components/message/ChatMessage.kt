@@ -188,6 +188,8 @@ import me.rerere.rikkahub.utils.copyMessageToClipboard
 import me.rerere.rikkahub.utils.extractQuotedContentAsText
 import me.rerere.rikkahub.utils.openUrl
 import coil3.compose.AsyncImage
+import me.rerere.rikkahub.ui.components.liquid.LocalLiquidGlass
+import me.rerere.rikkahub.ui.components.liquid.liquidGlass
 import me.rerere.rikkahub.utils.splitIntoBubbleSegments
 import me.rerere.rikkahub.utils.urlDecode
 import java.util.Locale
@@ -1756,7 +1758,23 @@ private fun BubbleSurface(
         Modifier
     }
     val hasImage = imagePath.isNotBlank() && java.io.File(imagePath).exists()
-    if (hasImage) {
+    val liquidGlassOn = LocalLiquidGlass.current != null
+    if (liquidGlassOn) {
+        // 液态玻璃: 形状不变 (带尾巴 / 圆角), 填充换成折射玻璃; 用户气泡叠「我的气泡底色」
+        Box(
+            modifier = modifier
+                .animateContentSize()
+                .clip(bubbleShape)
+                .liquidGlass(
+                    shape = bubbleShape,
+                    isMine = tailOnLeft == false,
+                    cornerRadius = if (tailOnLeft != null) BUBBLE_TAIL_RADIUS else cornerRadius,
+                )
+                .then(clickableModifier)
+        ) {
+            Column(modifier = Modifier.padding(contentPadding)) { content() }
+        }
+    } else if (hasImage) {
         Box(
             modifier = modifier
                 .animateContentSize()
@@ -1787,7 +1805,8 @@ private fun BubbleSurface(
         val hasChatBg = settings.getCurrentAssistant().background != null ||
             displaySettings.chatBackgroundColor != null
         val glass = displaySettings.bubbleGlassEnabled && hazeState != null && hasChatBg
-        val liquid = displaySettings.bubbleLiquidGlassEnabled
+        // 旧版「气泡液体玻璃」已停用 (开关改绑到新的液态玻璃, 见上面 liquidGlassOn 分支), 这里固定不走
+        val liquid = false
         if (liquid) {
             // 液体玻璃: 轻模糊透出背景 + 细内描边 + 顶部柔光, 底色 = 气泡色 × 用户透明度
             val shape = bubbleShape

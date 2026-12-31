@@ -89,6 +89,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
@@ -114,6 +115,8 @@ import dev.chrisbanes.haze.hazeEffect
 import dev.chrisbanes.haze.HazeStyle
 import dev.chrisbanes.haze.HazeTint
 import me.rerere.rikkahub.ui.components.message.LIQUID_GLASS_BLUR
+import me.rerere.rikkahub.ui.components.liquid.LocalLiquidGlass
+import me.rerere.rikkahub.ui.components.liquid.liquidGlass
 import dev.chrisbanes.haze.materials.HazeMaterials
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -646,20 +649,26 @@ fun ChatInput(
                     dismissExpand()
                 }
                 if (expand == ExpandState.Files) {
+                    val panelLiquid = LocalLiquidGlass.current != null
+                    val panelBlur = settings.displaySetting.enableBlurEffect || settings.displaySetting.bubbleGlassEnabled
                     Surface(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(20.dp))
                             .then(
-                                if (settings.displaySetting.enableBlurEffect || settings.displaySetting.bubbleGlassEnabled || settings.displaySetting.bubbleLiquidGlassEnabled) Modifier.hazeEffect(
-                                    state = hazeState,
-                                    style = HazeMaterials.ultraThin()
-                                )
-                                else Modifier
+                                when {
+                                    // 液态玻璃: 加号面板也是折射玻璃
+                                    panelLiquid -> Modifier.liquidGlass(RoundedCornerShape(20.dp))
+                                    panelBlur -> Modifier.hazeEffect(
+                                        state = hazeState,
+                                        style = HazeMaterials.ultraThin()
+                                    )
+                                    else -> Modifier
+                                }
                             ),
                         shape = RoundedCornerShape(20.dp),
                         tonalElevation = 0.dp,
-                        color = if (settings.displaySetting.enableBlurEffect || settings.displaySetting.bubbleGlassEnabled || settings.displaySetting.bubbleLiquidGlassEnabled) Color.Transparent else hazeTintColor,
+                        color = if (panelLiquid || panelBlur) Color.Transparent else hazeTintColor,
                     ) {
                         Column {
                             // 定稿 UI: 加号面板分区 (模型 / 搜索与思考 / 附件)
@@ -754,8 +763,10 @@ fun ChatInput(
             // 毛玻璃生效: enableBlurEffect 或 bubbleGlassEnabled (气泡磨砂玻璃开关统一管理)
             // 颜色读取深浅色方案生效后的值 (LocalDisplaySettings 已按方案覆盖)
             val effectiveDisplay = LocalDisplaySettings.current
-            // 液体玻璃开关独立于磨砂: 开哪个用哪个 (两者在设置里互斥)
-            val liquidMode = effectiveDisplay.bubbleLiquidGlassEnabled
+            // 旧版「气泡液体玻璃」已停用 (开关改绑到新的液态玻璃), 固定不走
+            val liquidMode = false
+            // 新液态玻璃: 外层胶囊透明, [+] / 输入框 / 语音 / 发送 各自是一块折射玻璃
+            val liquidGlassOn = LocalLiquidGlass.current != null
             val glassMode = effectiveDisplay.enableBlurEffect || effectiveDisplay.bubbleGlassEnabled || liquidMode
             val inputColor = effectiveDisplay.inputFieldColor?.let { it.toComposeColor() } ?: hazeTintColor
             val inputShape = RoundedCornerShape(26.dp)
@@ -765,6 +776,7 @@ fun ChatInput(
                     .clip(inputShape)
                     .then(
                         when {
+                            liquidGlassOn -> Modifier
                             liquidMode -> Modifier
                                 .hazeEffect(
                                     state = hazeState,
@@ -785,7 +797,7 @@ fun ChatInput(
                 tonalElevation = 0.dp,
                 // When background image is set, make surface transparent so image is visible;
                 // blur mode: surface transparent, color tint comes from haze layer
-                color = if (inputBgBitmap != null || glassMode) {
+                color = if (inputBgBitmap != null || glassMode || liquidGlassOn) {
                     Color.Transparent
                 } else {
                     inputColor
@@ -837,12 +849,19 @@ fun ChatInput(
                                         .weight(1f)
                                         .height(42.dp)
                                         .clip(RoundedCornerShape(21.dp))
-                                        .background(
-                                            when {
-                                                modelDownloadingText != null -> MaterialTheme.colorScheme.surfaceContainerHighest
-                                                // 录音中固定白色底 (用户指定), 不随主题/气泡色变化
-                                                pressing -> Color.White
-                                                else -> MaterialTheme.colorScheme.surfaceContainerHigh
+                                        .then(
+                                            // 液态玻璃: 平时是玻璃, 录音中仍是白底
+                                            if (liquidGlassOn && !pressing && modelDownloadingText == null) {
+                                                Modifier.liquidGlass(RoundedCornerShape(21.dp))
+                                            } else {
+                                                Modifier.background(
+                                                    when {
+                                                        modelDownloadingText != null -> MaterialTheme.colorScheme.surfaceContainerHighest
+                                                        // 录音中固定白色底 (用户指定), 不随主题/气泡色变化
+                                                        pressing -> Color.White
+                                                        else -> MaterialTheme.colorScheme.surfaceContainerHigh
+                                                    }
+                                                )
                                             }
                                         )
                                         .pointerInput(senseVoiceReady.value) {
@@ -1055,6 +1074,7 @@ fun ChatInput(
                                             imageVector = HugeIcons.Voice,
                                             contentDescription = "Voice",
                                             tint = if (voiceMode) MaterialTheme.colorScheme.primary
+                                            else if (liquidGlassOn) Color.White
                                             else MaterialTheme.colorScheme.onSurfaceVariant,
                                             modifier = Modifier.size(18.dp)
                                         )
@@ -1067,11 +1087,16 @@ fun ChatInput(
                                 enter = fadeIn() + scaleIn(),
                                 exit = fadeOut() + scaleOut(),
                             ) {
+                                val sendReady = loading || !state.isEmpty() || state.stickerPart() != null
                                 Box(
                                     contentAlignment = Alignment.Center,
                                     modifier = Modifier
-                                        .size(30.dp)
+                                        .size(if (liquidGlassOn) LIQUID_INPUT_BUTTON_SIZE else 30.dp)
                                         .clip(CircleShape)
+                                        .then(
+                                            // 液态玻璃: 发送键是玻璃圆钮, 可发送/生成中叠「我的气泡底色」
+                                            if (liquidGlassOn) Modifier.liquidGlass(CircleShape, isMine = sendReady) else Modifier
+                                        )
                                         .combinedClickable(
                                             enabled = loading || !state.isEmpty() || state.stickerPart() != null,
                                             onClick = {
@@ -1098,24 +1123,29 @@ fun ChatInput(
                                         state.isEmpty() && state.stickerPart() == null -> MaterialTheme.colorScheme.onSurfaceVariant
                                         else -> MaterialTheme.colorScheme.inverseOnSurface
                                     }
-                                    Surface(
-                                        modifier = Modifier.fillMaxSize(),
-                                        shape = CircleShape,
-                                        color = containerColor,
-                                        content = {})
+                                    if (!liquidGlassOn) {
+                                        Surface(
+                                            modifier = Modifier.fillMaxSize(),
+                                            shape = CircleShape,
+                                            color = containerColor,
+                                            content = {})
+                                    }
+                                    val glyphTint = if (liquidGlassOn) {
+                                        if (sendReady) Color.White else Color.White.copy(alpha = 0.5f)
+                                    } else contentColor
                                     if (loading) {
                                         KeepScreenOn()
                                         Icon(
                                             imageVector = HugeIcons.Cancel01,
                                             contentDescription = stringResource(R.string.stop),
-                                            tint = contentColor,
+                                            tint = glyphTint,
                                             modifier = Modifier.size(18.dp)
                                         )
                                     } else {
                                         Icon(
                                             imageVector = HugeIcons.ArrowUp02,
                                             contentDescription = stringResource(R.string.send),
-                                            tint = contentColor,
+                                            tint = glyphTint,
                                             modifier = Modifier.size(14.dp)
                                         )
                                     }
@@ -1138,14 +1168,15 @@ fun ChatInput(
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(22.dp))
                         .then(
-                            if (glassMode) Modifier.hazeEffect(
+                            if (liquidGlassOn) Modifier.liquidGlass(RoundedCornerShape(22.dp))
+                            else if (glassMode) Modifier.hazeEffect(
                                 state = hazeState,
                                 style = HazeMaterials.ultraThin(containerColor = inputColor)
                             ) else Modifier
                         ),
                     shape = RoundedCornerShape(22.dp),
                     tonalElevation = 0.dp,
-                    color = if (glassMode) Color.Transparent else inputColor,
+                    color = if (glassMode || liquidGlassOn) Color.Transparent else inputColor,
                 ) {
                     StickerPanel(
                         partnerTitle = effectiveDisplay.partnerTitle,
@@ -1175,17 +1206,29 @@ fun ChatInput(
     }
 }
 
+/** 液态玻璃时输入条里的圆钮直径 (玻璃要大一点才看得出折射) */
+private val LIQUID_INPUT_BUTTON_SIZE = 38.dp
+
 @Composable
 private fun ActionIconButton(
     onClick: () -> Unit,
     content: @Composable () -> Unit,
 ) {
+    val liquidGlassOn = LocalLiquidGlass.current != null
     Surface(
         onClick = onClick,
-        modifier = Modifier.size(30.dp),
+        modifier = if (liquidGlassOn) {
+            Modifier
+                .size(LIQUID_INPUT_BUTTON_SIZE)
+                .clip(CircleShape)
+                .liquidGlass(CircleShape)
+        } else {
+            Modifier.size(30.dp)
+        },
         shape = CircleShape,
         tonalElevation = 0.dp,
         color = Color.Transparent,
+        contentColor = if (liquidGlassOn) Color.White else LocalContentColor.current,
     ) {
         Box(
             modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center
@@ -1240,8 +1283,11 @@ private fun TextInputRow(
         var isFocused by remember { mutableStateOf(false) }
         // 内层小胶囊颜色: 自定义输入框颜色的半透明版, 未设置时保持主题默认
         // 不开液体玻璃/磨砂玻璃时: 内框用实心底色, 和外层胶囊分得开 (仿实心圆角输入框)
-        val glassOn = displaySettings.enableBlurEffect || displaySettings.bubbleGlassEnabled || displaySettings.bubbleLiquidGlassEnabled
-        val customFieldColor = displaySettings.inputFieldColor?.let { it.toComposeColor() }?.copy(alpha = if (glassOn) 0.5f else 1f)
+        val glassOn = displaySettings.enableBlurEffect || displaySettings.bubbleGlassEnabled
+        // 液态玻璃: 输入框 (连同表情键) 是一块折射玻璃, TextField 自己不画底色
+        val liquidGlassOn = LocalLiquidGlass.current != null
+        val customFieldColor = if (liquidGlassOn) Color.Transparent
+            else displaySettings.inputFieldColor?.let { it.toComposeColor() }?.copy(alpha = if (glassOn) 0.5f else 1f)
             ?: if (glassOn) MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.6f)
             else MaterialTheme.colorScheme.surfaceContainerHighest
         val receiveContentListener = remember(
@@ -1280,7 +1326,17 @@ private fun TextInputRow(
                 }
             }
         }
-        Box(modifier = Modifier.fillMaxWidth()) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(
+                    if (liquidGlassOn) {
+                        Modifier
+                            .clip(RoundedCornerShape(22.dp))
+                            .liquidGlass(RoundedCornerShape(22.dp))
+                    } else Modifier
+                )
+        ) {
             TextField(
                 state = state.textContent,
                 modifier = Modifier
@@ -1296,7 +1352,8 @@ private fun TextInputRow(
                 placeholder = {
                     Text(
                         "Message to ${displaySettings.partnerTitle}...",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f),
+                        color = if (liquidGlassOn) Color.White.copy(alpha = 0.5f)
+                        else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f),
                         style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp, lineHeight = 22.sp),
                     )
                 },
@@ -1341,6 +1398,7 @@ private fun TextInputRow(
                     // 打开时跟随「我的消息气泡」颜色
                     tint = if (stickerOpen) (displaySettings.userBubbleColor?.toComposeColor()?.copy(alpha = 1f)
                         ?: MaterialTheme.colorScheme.primary)
+                    else if (liquidGlassOn) Color.White
                     else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }

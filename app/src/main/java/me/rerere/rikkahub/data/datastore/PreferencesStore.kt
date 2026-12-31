@@ -671,6 +671,25 @@ data class Settings(
     }
 }
 
+/**
+ * 液态玻璃 (显示设定 → 外观 → 液态玻璃).
+ * 关闭时聊天页完全照旧; 开启时聊天页固定深色, 气泡/思考链/睡觉卡/顶栏按钮/输入条换成折射玻璃.
+ */
+@Serializable
+data class LiquidGlassSetting(
+    val enabled: Boolean = false,
+    // 折射强度 0..100
+    val refraction: Int = 35,
+    // 聊天壁纸 (App 私有目录里的副本), 空 = 默认: 有助手聊天背景就用它, 否则用内置浅色壁纸
+    val wallpaperPath: String = "",
+    // 我的气泡底色 (ARGB), 默认粉 rgb(255,184,204)
+    val myColor: Long = 0xFFFFB8CC,
+    // true = 我的气泡不加底色 (透明)
+    val myColorTransparent: Boolean = false,
+    // 底色浓淡 0..40 (%)
+    val myColorAlpha: Int = 14,
+)
+
 @Serializable
 enum class ChatFontFamily {
     @SerialName("default")
@@ -719,9 +738,11 @@ data class DisplaySetting(
     // 气泡磨砂玻璃 (iMessage 风格): 聊天背景为图片/颜色时, 气泡模糊透出背景颜色而非直接透明
     // 同时作用于 用户气泡/AI气泡/思考链卡片/输入框, 低版本系统自动回退为普通透明
     val bubbleGlassEnabled: Boolean = false,
-    // 气泡液体玻璃: 与磨砂互斥的另一套质感 (轻模糊 + 细内描边 + 顶部柔光), 底色同样跟随气泡色/输入框色 × 透明度
-    // 同时作用于 用户气泡/AI气泡/语音条/输入框; 无背景时只保留描边和柔光
+    // 旧版「气泡液体玻璃」(轻模糊 + 顶部柔光) 已停用, 字段只为兼容旧数据保留, 不再读取;
+    // 现在的液态玻璃统一看 [liquidGlass] (显示设定 → 液态玻璃, 颜色自定义页的开关也绑到那里)
     val bubbleLiquidGlassEnabled: Boolean = false,
+    // 液态玻璃 (着色器折射): 开启后聊天页固定深色, 不跟随系统深浅和颜色自定义
+    val liquidGlass: LiquidGlassSetting = LiquidGlassSetting(),
     val chatFontFamily: ChatFontFamily = ChatFontFamily.DEFAULT,
     val enableVolumeKeyScroll: Boolean = false,
     val volumeKeyScrollRatio: Float = 1.0f,

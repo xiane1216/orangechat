@@ -492,11 +492,12 @@ fun SettingDisplayColorPage(vm: SettingVM = koinViewModel()) {
                             WxSwitch(
                                 checked = displaySetting.bubbleGlassEnabled,
                                 onCheckedChange = {
-                                    // 与液体玻璃互斥: 开哪个用哪个
+                                    // 与液态玻璃互斥: 开磨砂就关液态玻璃 (液态玻璃开着时磨砂本来就不生效)
                                     updateDisplaySetting(
                                         displaySetting.copy(
                                             bubbleGlassEnabled = it,
-                                            bubbleLiquidGlassEnabled = if (it) false else displaySetting.bubbleLiquidGlassEnabled,
+                                            bubbleLiquidGlassEnabled = false,
+                                            liquidGlass = if (it) displaySetting.liquidGlass.copy(enabled = false) else displaySetting.liquidGlass,
                                         )
                                     )
                                 }
@@ -505,15 +506,16 @@ fun SettingDisplayColorPage(vm: SettingVM = koinViewModel()) {
                     )
                     item(
                         headlineContent = { Text("气泡液体玻璃") },
-                        supportingContent = { Text("轻模糊 + 细边光: 气泡/语音条/输入框通透带玻璃边, 与磨砂二选一 (需背景图或背景色, Android 12+)") },
+                        supportingContent = { Text("与「显示设定 → 液态玻璃」是同一个开关，开启后聊天页固定深色，不跟随这里的颜色") },
                         trailingContent = {
                             WxSwitch(
-                                checked = displaySetting.bubbleLiquidGlassEnabled,
+                                checked = displaySetting.liquidGlass.enabled,
                                 onCheckedChange = {
+                                    // 只改液态玻璃开关; 磨砂设置保留 (液态玻璃开着时忽略, 关掉后照旧)
                                     updateDisplaySetting(
                                         displaySetting.copy(
-                                            bubbleLiquidGlassEnabled = it,
-                                            bubbleGlassEnabled = if (it) false else displaySetting.bubbleGlassEnabled,
+                                            liquidGlass = displaySetting.liquidGlass.copy(enabled = it),
+                                            bubbleLiquidGlassEnabled = false,
                                         )
                                     )
                                 }

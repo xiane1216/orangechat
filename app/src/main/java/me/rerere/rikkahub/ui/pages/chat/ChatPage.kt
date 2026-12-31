@@ -94,6 +94,11 @@ import me.rerere.rikkahub.data.model.Conversation
 import me.rerere.rikkahub.service.ChatError
 import me.rerere.rikkahub.service.VoiceCallService
 import me.rerere.rikkahub.ui.components.ai.ChatInput
+import me.rerere.rikkahub.ui.components.liquid.LiquidGlassChatScope
+import me.rerere.rikkahub.ui.components.liquid.LiquidGlassWallpaper
+import me.rerere.rikkahub.ui.components.liquid.LocalLiquidGlass
+import me.rerere.rikkahub.ui.components.liquid.forLiquidGlass
+import me.rerere.rikkahub.ui.components.liquid.liquidGlass
 import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.ui.context.LocalHazeState
 import me.rerere.rikkahub.ui.context.LocalToaster
@@ -353,11 +358,23 @@ private fun ChatPageContent(
         )
     }
 
+    // 液态玻璃: 开启时整页固定深色, 显示用去掉颜色自定义的设置 (viewSetting 只用于显示, 保存设置仍用 setting)
+    val liquidSetting = setting.displaySetting.liquidGlass
+    val liquidOn = liquidSetting.enabled
+    val viewSetting = remember(setting, liquidOn) {
+        if (liquidOn) setting.copy(displaySetting = setting.displaySetting.forLiquidGlass()) else setting
+    }
+
+    val pageBody: @Composable () -> Unit = {
     Surface(
         color = MaterialTheme.colorScheme.background,
         modifier = Modifier.fillMaxSize()
     ) {
-        AssistantBackground(setting = setting, hazeState = hazeState)
+        if (liquidOn) {
+            LiquidGlassWallpaper()
+        } else {
+            AssistantBackground(setting = setting, hazeState = hazeState)
+        }
         // 气泡磨砂玻璃: 提供全局 haze 状态给消息气泡/思考链卡片
         CompositionLocalProvider(
             LocalHazeState provides hazeState,
@@ -366,7 +383,7 @@ private fun ChatPageContent(
         Scaffold(
             topBar = {
                 TopBar(
-                    settings = setting,
+                    settings = viewSetting,
                     conversation = conversation,
                     bigScreen = bigScreen,
                     drawerState = drawerState,
@@ -414,7 +431,7 @@ private fun ChatPageContent(
                     ChatInput(
                         state = inputState,
                         loading = loadingJob != null,
-                        settings = setting,
+                        settings = viewSetting,
                         conversation = conversation,
                         mcpManager = vm.mcpManager,
                         hazeState = hazeState,
@@ -517,7 +534,7 @@ private fun ChatPageContent(
                 processingStatus = processingStatus,
                 sendVisual = sendVisual,
                 previewMode = previewMode,
-                settings = setting,
+                settings = viewSetting,
                 hazeState = hazeState,
                 errors = errors,
                 onDismissError = onDismissError,
@@ -616,6 +633,15 @@ private fun ChatPageContent(
         }
         }
     }
+    }
+    if (liquidOn) {
+        LiquidGlassChatScope(
+            setting = liquidSetting,
+            assistantBackground = setting.getCurrentAssistant().background,
+        ) { pageBody() }
+    } else {
+        pageBody()
+    }
 }
 
 @Composable
@@ -648,20 +674,58 @@ private fun TopBar(
     val glass = if (dark) Color(0x9E28282C) else Color(0xB8FFFFFF)
     val glassLine = if (dark) Color(0x14FFFFFF) else Color(0x0F000000)
     val iconTint = if (dark) Color(0xFFF2F2F4) else Color(0xFF111111)
-    val glassMod = Modifier
-        .shadow(6.dp, CircleShape, clip = false, ambientColor = Color.Black.copy(alpha = 0.06f), spotColor = Color.Black.copy(alpha = 0.08f))
-        .clip(CircleShape)
-        .background(glass)
-        .border(0.5.dp, glassLine, CircleShape)
+    // 液态玻璃: 三个悬浮件 (返回圆钮 / 名字小胶囊 / 右侧胶囊) 换成折射玻璃, 顶部渐变改成很淡的黑, 让壁纸透出来
+    val liquid = LocalLiquidGlass.current != null
+    val glassMod = if (liquid) {
+        Modifier
+            .clip(CircleShape)
+            .liquidGlass(CircleShape)
+    } else {
+        Modifier
+            .shadow(6.dp, CircleShape, clip = false, ambientColor = Color.Black.copy(alpha = 0.06f), spotColor = Color.Black.copy(alpha = 0.08f))
+            .clip(CircleShape)
+            .background(glass)
+            .border(0.5.dp, glassLine, CircleShape)
+    }
+    val namePillShape = RoundedCornerShape(14.dp)
+    val namePillMod = if (liquid) {
+        Modifier
+            .clip(namePillShape)
+            .liquidGlass(namePillShape)
+    } else {
+        Modifier
+            .clip(namePillShape)
+            .background(glass)
+            .border(0.5.dp, glassLine, namePillShape)
+    }
+    val capsuleShape = RoundedCornerShape(23.dp)
+    val capsuleMod = if (liquid) {
+        Modifier
+            .clip(capsuleShape)
+            .liquidGlass(capsuleShape)
+    } else {
+        Modifier
+            .shadow(6.dp, capsuleShape, clip = false, ambientColor = Color.Black.copy(alpha = 0.06f), spotColor = Color.Black.copy(alpha = 0.08f))
+            .clip(capsuleShape)
+            .background(glass)
+            .border(0.5.dp, glassLine, capsuleShape)
+    }
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .background(
-                androidx.compose.ui.graphics.Brush.verticalGradient(
-                    0f to pageBg.copy(alpha = 0.96f),
-                    0.6f to pageBg.copy(alpha = 0.75f),
-                    1f to pageBg.copy(alpha = 0f),
-                )
+                if (liquid) {
+                    androidx.compose.ui.graphics.Brush.verticalGradient(
+                        0f to Color.Black.copy(alpha = 0.35f),
+                        1f to Color.Black.copy(alpha = 0f),
+                    )
+                } else {
+                    androidx.compose.ui.graphics.Brush.verticalGradient(
+                        0f to pageBg.copy(alpha = 0.96f),
+                        0.6f to pageBg.copy(alpha = 0.75f),
+                        1f to pageBg.copy(alpha = 0f),
+                    )
+                }
             )
             .statusBarsPadding()
             .padding(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 12.dp),
@@ -699,9 +763,7 @@ private fun TopBar(
             Row(
                 modifier = Modifier
                     .padding(top = 5.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(glass)
-                    .border(0.5.dp, glassLine, RoundedCornerShape(14.dp))
+                    .then(namePillMod)
                     .padding(horizontal = 12.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -726,10 +788,7 @@ private fun TopBar(
                 .align(Alignment.TopEnd)
                 .padding(top = 8.dp)
                 .height(46.dp)
-                .shadow(6.dp, RoundedCornerShape(23.dp), clip = false, ambientColor = Color.Black.copy(alpha = 0.06f), spotColor = Color.Black.copy(alpha = 0.08f))
-                .clip(RoundedCornerShape(23.dp))
-                .background(glass)
-                .border(0.5.dp, glassLine, RoundedCornerShape(23.dp)),
+                .then(capsuleMod),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconButton(onClick = { onNewChat() }, modifier = Modifier.padding(start = 3.dp).size(44.dp)) {
