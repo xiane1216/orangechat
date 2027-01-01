@@ -130,7 +130,7 @@ object PeriodLogic {
     fun buildCard(display: DisplaySetting, today: LocalDate): String? {
         if (!display.periodEnabled) return null
         val name = display.userNickname.trim().ifEmpty { "宝宝" }
-        // 只写日期不写「第几天」：内容只在状态变化时变，放在 system 里不频繁破坏缓存
+        // 只写日期不写「第几天」：内容只在状态变化时变（追加在最后一条 USER 消息末尾，见 DateContextTransformer）
         val body = when (val s = status(display, today)) {
             is PeriodStatus.Spotting -> buildString {
                 append("${md(s.since)}起有褐色分泌物，可能快来了。")

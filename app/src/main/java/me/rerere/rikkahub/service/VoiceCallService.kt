@@ -42,6 +42,8 @@ import me.rerere.rikkahub.RouteActivity
 import me.rerere.rikkahub.VOICE_CALL_NOTIFICATION_CHANNEL_ID
 import me.rerere.rikkahub.data.datastore.SettingsStore
 import me.rerere.rikkahub.data.datastore.findModelById
+import me.rerere.rikkahub.utils.hasCantonese
+import me.rerere.rikkahub.utils.hasCjk
 import me.rerere.rikkahub.utils.needsTranslation
 import me.rerere.rikkahub.utils.stripTtsMarkup
 import me.rerere.rikkahub.data.model.Conversation
@@ -179,6 +181,17 @@ class VoiceCallService : Service(), KoinComponent {
     // 避免每次对全文重新翻译导致实时字幕译文反复改写 (回跳/闪烁).
     // 并发安全: 主线程读 + IO 协程写
     private val translationCache = java.util.concurrent.ConcurrentHashMap<String, String>()
+
+    // 这通电话他说过粤语就一直按粤语处理: 之后每句都翻成普通话,
+    // 不再逐句靠特征字判断 (「讲埋落去啦，爸爸等紧你」没命中特征字, 译文整句是粤语原文)
+    @Volatile private var callSpeaksCantonese = false
+
+    /** 这段 (已去掉 TTS 标记的) 文字要不要翻译 */
+    private fun needsCallTranslation(clean: String): Boolean {
+        if (clean.isBlank()) return false
+        if (clean.hasCantonese()) callSpeaksCantonese = true
+        return clean.needsTranslation() || (callSpeaksCantonese && clean.hasCjk())
+    }
 
     // 本次通话是否由 AI 主动发起 (request_voice_call → 她点了接听).
     // 决定: 1) 接通后 AI 先开口; 2) 挂断后通话记录显示在谁那一侧.
@@ -422,6 +435,7 @@ class VoiceCallService : Service(), KoinComponent {
      */
     fun startCall() {
         if (_uiState.value.status != VoiceCallStatus.Idle) return
+        callSpeaksCantonese = false
         lastAssistantText = ""
         lastSpokenText = ""
         hasSentCurrentMessage = false
@@ -903,8 +917,8 @@ class VoiceCallService : Service(), KoinComponent {
         // 2) 防止标记混进译文
         val text = rawText.stripTtsMarkup()
         if (text.isBlank()) return
-        // 含英文或粤语才翻译, 普通话不动
-        if (!text.needsTranslation()) {
+        // 含英文或粤语才翻译 (这通电话说过粤语就每句都翻), 普通话不动
+        if (!needsCallTranslation(text)) {
             if (_uiState.value.assistantTranslation.isNotBlank()) {
                 _uiState.update { it.copy(assistantTranslation = "") }
             }
@@ -940,7 +954,7 @@ class VoiceCallService : Service(), KoinComponent {
     /** 用缓存把当前所有完整句子的译文拼装出来, 写入实时字幕 */
     private fun updateTranslationFromCache(sentences: List<String>) {
         val assembled = sentences.joinToString("") { s ->
-            translationCache[s] ?: if (!s.needsTranslation()) s.trim() else ""
+            translationCache[s] ?: if (!needsCallTranslation(s)) s.trim() else ""
         }
         if (assembled.isNotBlank() && _uiState.value.assistantTranslation != assembled) {
             _uiState.update { it.copy(assistantTranslation = assembled) }
@@ -1055,13 +1069,13 @@ class VoiceCallService : Service(), KoinComponent {
         if (finalText.isBlank()) return ""
         // 和流式翻译一致: 先去掉 TTS 标记, 英文或粤语都要翻 (之前只认英文, 粤语字幕没有译文)
         val clean = finalText.stripTtsMarkup()
-        if (!clean.needsTranslation()) return ""
+        if (!needsCallTranslation(clean)) return ""
         // 最后没有句号的尾巴也要算进来, 否则整句漏译
         val sentences = extractCompleteSentences(clean).toMutableList()
         val tail = clean.substring(sentences.sumOf { it.length }.coerceAtMost(clean.length)).trim()
         if (tail.isNotBlank()) sentences.add(tail)
         if (sentences.isEmpty()) return ""
-        val missing = sentences.filter { it.needsTranslation() && !translationCache.containsKey(it) }
+        val missing = sentences.filter { needsCallTranslation(it) && !translationCache.containsKey(it) }
         for (sentence in missing) {
             val translated = runCatching { translateTextSync(sentence) }.getOrDefault("")
             if (translated.isNotBlank()) translationCache[sentence] = translated
@@ -1076,33 +1090,65 @@ class VoiceCallService : Service(), KoinComponent {
      */
     private suspend fun translateTextSync(text: String): String {
         val clean = text.stripTtsMarkup()
-        if (clean.isBlank() || !clean.needsTranslation()) return ""
+        if (clean.isBlank() || !needsCallTranslation(clean)) return ""
         return try {
             val settings = settingsStore.settingsFlow.first()
-            var result = ""
-            // 粤语译成普通话: 目标语言只写"中文"时, 翻译模型常把粤语原样返回.
-            // 走提示词翻译时把目标语言写明是普通话书面语; Qwen MT 只认语言名, 仍用 Chinese.
-            val isCantonese = clean.none { it in 'a'..'z' || it in 'A'..'Z' }
             val translateModel = settings.findModelById(settings.translateModeId)
             val isQwenMt = translateModel != null &&
                 me.rerere.ai.registry.ModelRegistry.QWEN_MT.match(translateModel.modelId)
-            val target = if (isCantonese && !isQwenMt) {
-                @Suppress("DEPRECATION")
-                java.util.Locale("简体中文普通话书面语（把粤语改写成普通话）")
-            } else java.util.Locale.CHINESE
-            chatService.translateTextFlow(
-                settings = settings,
-                sourceText = clean,
-                targetLanguage = target
-            ).collect { translated ->
-                result = translated
+            // 通话字幕固定译成简体中文普通话书面语: 不用设置里的通用翻译提示词
+            // (通用提示词只写 target_lang, 目标写成"中文"/"zh"时模型常把粤语原样返回).
+            // Qwen MT 只认语言名, 仍用 Chinese.
+            suspend fun translateOnce(strict: Boolean): String {
+                var result = ""
+                val s2 = if (isQwenMt) settings else settings.copy(
+                    translatePrompt = if (strict) CALL_SUBTITLE_PROMPT_STRICT else CALL_SUBTITLE_PROMPT
+                )
+                chatService.translateTextFlow(
+                    settings = s2,
+                    sourceText = clean,
+                    targetLanguage = java.util.Locale.SIMPLIFIED_CHINESE,
+                ).collect { translated -> result = translated }
+                return cleanSubtitleTranslation(result)
             }
-            result
+            var out = translateOnce(strict = false)
+            // 不许原样返回粤语: 译文还是原文 / 还带粤语特征, 用更严格的提示词再来一次
+            if (clean.hasCantonese() && (sameText(out, clean) || out.hasCantonese() || out.isBlank())) {
+                if (!isQwenMt) {
+                    val retry = try {
+                        translateOnce(strict = true)
+                    } catch (e: Exception) {
+                        if (e is kotlinx.coroutines.CancellationException) throw e
+                        ""
+                    }
+                    if (retry.isNotBlank()) out = retry
+                }
+                // 还不行: 本地按常用词替换, 至少别整句粤语
+                if (out.isBlank() || sameText(out, clean) || out.hasCantonese()) {
+                    out = cantoneseToMandarinFallback(if (out.isBlank() || sameText(out, clean)) clean else out)
+                }
+            }
+            out
         } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
             Log.e(TAG, "同步翻译失败", e)
-            ""
+            // 网络失败也不要原样显示粤语
+            if (clean.hasCantonese()) cantoneseToMandarinFallback(clean) else ""
         }
     }
+
+    private fun sameText(a: String, b: String): Boolean {
+        fun norm(x: String) = x.filter { it.isLetterOrDigit() }
+        return norm(a) == norm(b)
+    }
+
+    /** 去掉模型可能带回来的标签/引号 */
+    private fun cleanSubtitleTranslation(raw: String): String = raw
+        .replace(Regex("</?source_text>"), "")
+        .replace(Regex("</?translation>"), "")
+        .trim()
+        .trim('"', '“', '”', '「', '」')
+        .trim()
 
     private suspend fun waitForTtsToFinish() {
         // 阶段 1: 等待 TTS 开始播放 (最多 10 秒, 给网络合成留足时间)
@@ -1541,4 +1587,46 @@ class VoiceCallService : Service(), KoinComponent {
         }
         serviceScope.cancel()
     }
+}
+
+/** 通话字幕翻译提示词: 目标固定为简体中文普通话书面语 */
+private val CALL_SUBTITLE_PROMPT = """
+    你是语音通话的字幕翻译。把 <source_text> 里的话翻译成简体中文普通话书面语。
+    - 粤语必须改成普通话说法，例如：係→是，唔→不，咗→了，嘅→的，喺→在，冇→没有，咁→这么，佢→他，啲→一些，嚟→来，睇→看，畀/俾→给，谂→想，锡→疼，瞓→睡，嬲→生气，仲→还，而家→现在，边度→哪里，咩/乜嘢→什么，等紧→等着，讲埋落去→说下去，食饭→吃饭，返去→回去。
+    - 英文也翻成普通话；本来就是普通话的部分照抄。
+    - 绝对不要原样照抄粤语原文。只输出译文，不加解释、引号、标签。
+    （目标语言：{target_lang} 简体中文普通话）
+
+    <source_text>
+    {source_text}
+    </source_text>
+""".trimIndent()
+
+private val CALL_SUBTITLE_PROMPT_STRICT = """
+    下面这句是粤语口语。请逐词改写成标准普通话（简体中文书面语），意思不变，不能保留任何粤语用字（係、唔、咗、嘅、喺、冇、咁、佢、啲、嚟、睇、畀、俾、谂、瞓、嬲、仲、咩、紧 等都要换掉）。只输出改写后的普通话一句话。
+    （目标语言：{target_lang} 简体中文普通话）
+
+    <source_text>
+    {source_text}
+    </source_text>
+""".trimIndent()
+
+/** 翻译模型两次都没翻成普通话时的本地兜底: 常用粤语词替换 (长词优先) */
+private val CANTONESE_FALLBACK_MAP: List<Pair<String, String>> = listOf(
+    "讲埋落去" to "说下去", "講埋落去" to "說下去", "乜嘢" to "什么", "点解" to "为什么", "點解" to "為什麼",
+    "点样" to "怎样", "點樣" to "怎樣", "而家" to "现在", "宜家" to "现在", "边度" to "哪里", "邊度" to "哪裡",
+    "呢度" to "这里", "嗰度" to "那里", "系咪" to "是不是", "係咪" to "是不是", "唔该" to "谢谢", "唔該" to "謝謝",
+    "寻日" to "昨天", "尋日" to "昨天", "听日" to "明天", "聽日" to "明天", "钟意" to "喜欢", "鍾意" to "喜歡",
+    "等紧" to "等着", "等緊" to "等着", "食饭" to "吃饭", "食飯" to "吃饭", "返去" to "回去", "打返" to "再打",
+    "边个" to "谁", "邊個" to "誰", "冇" to "没有", "唔" to "不", "係" to "是", "咗" to "了", "嘅" to "的",
+    "喺" to "在", "咁" to "这么", "佢" to "他", "哋" to "们", "啲" to "些", "嚟" to "来", "睇" to "看",
+    "畀" to "给", "俾" to "给", "谂" to "想", "諗" to "想", "锡" to "疼", "錫" to "疼", "瞓" to "睡",
+    "嬲" to "生气", "咩" to "什么", "嗰" to "那", "攞" to "拿", "噉" to "这样", "嘢" to "东西", "仲" to "还",
+    "啱" to "对", "搵" to "找", "喎" to "哦", "啫" to "而已", "嘞" to "了", "囉" to "啰", "嗌" to "喊",
+)
+
+private fun cantoneseToMandarinFallback(text: String): String {
+    var out = text
+    for ((from, to) in CANTONESE_FALLBACK_MAP) out = out.replace(from, to)
+    return out
 }

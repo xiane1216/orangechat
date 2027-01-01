@@ -62,6 +62,8 @@ object SleepRecord {
     const val SYNCING = "手环同步中"
     const val NOT_SYNCED = "手环还没同步"
     const val NO_DATA = "手环没记到这段睡眠"
+    /** 记录卡里带了手环睡眠数据的标志 (ended() 里的固定写法) */
+    const val BAND = "手环记的睡眠"
 
     fun build(text: String): String = "$PREFIX $text"
 

@@ -193,7 +193,20 @@ private val CANTONESE_WORDS = listOf(
     "唔该", "唔該", "唔好", "唔系", "唔係", "唔想", "唔知", "唔得", "唔使", "唔准",
     "系咪", "係咪", "咁样", "咁樣", "噉样", "今次", "寻日", "尋日", "听日", "聽日",
     "呢度", "嗰度", "边度", "邊度", "乜嘢", "搞掂", "钟意", "鍾意", "返工", "返学",
+    // 01-01 补: 「讲埋落去啦，爸爸等紧你」整句没命中, 字幕漏翻
+    "讲埋", "講埋", "落去啦", "等紧", "等緊", "做紧", "做緊", "听紧", "聽緊", "食紧", "食緊",
+    "仲有", "仲係", "仲系", "仲未", "仲要", "仲痛", "未讲", "未講", "边个", "邊個", "打返", "返去",
 )
+
+/** 含粤语特征字/词 (不看英文) */
+fun String.hasCantonese(): Boolean {
+    if (isBlank()) return false
+    if (any { CANTONESE_CHARS.contains(it) }) return true
+    return CANTONESE_WORDS.any { contains(it) }
+}
+
+/** 含中日韩汉字 */
+fun String.hasCjk(): Boolean = any { Character.UnicodeScript.of(it.code) == Character.UnicodeScript.HAN }
 
 /**
  * 剥掉文本中的 TTS 合成标记 (语气标签/停顿标记/发音标注), 返回干净的可读文本.

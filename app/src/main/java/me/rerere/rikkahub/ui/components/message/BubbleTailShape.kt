@@ -7,6 +7,7 @@
 package me.rerere.rikkahub.ui.components.message
 
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Outline
@@ -17,6 +18,8 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import me.rerere.rikkahub.ui.components.liquid.GlassBody
+import me.rerere.rikkahub.ui.components.liquid.LiquidGlassGeometry
 
 /** 带小尾巴的文字/语音气泡圆角 (定稿预览: 18dp) */
 internal val BUBBLE_TAIL_RADIUS = 18.dp
@@ -64,7 +67,36 @@ private const val TAIL_UNIT_DP = 0.302f
 internal data class BubbleTailShape(
     val cornerRadius: Dp = BUBBLE_TAIL_RADIUS,
     val tailOnLeft: Boolean,
-) : Shape {
+) : Shape, LiquidGlassGeometry {
+
+    /**
+     * 液态玻璃用: 主体圆角矩形 (不含尾巴探出去的那 1dp) + 尾巴所在的小方块.
+     * 之前玻璃拿整条路径的外接矩形当主体, 右下角那道细高光弧线正好横穿我的气泡尾巴接口.
+     */
+    override fun glassBody(size: Size, density: Density): GlassBody {
+        val overhang = with(density) { BUBBLE_TAIL_OVERHANG.toPx() }
+        val unit = with(density) { TAIL_UNIT_DP.dp.toPx() }
+        val rectLeft = if (tailOnLeft) overhang else 0f
+        val rectRight = if (tailOnLeft) size.width else size.width - overhang
+        val rectWidth = (rectRight - rectLeft).coerceAtLeast(0f)
+        val radius = with(density) { cornerRadius.toPx() }
+            .coerceAtMost(minOf(rectWidth, size.height) / 2f)
+            .coerceAtLeast(0f)
+        val minX = TAIL_POINTS.minOf { it.first }
+        val maxX = TAIL_POINTS.maxOf { it.first }
+        val minY = TAIL_POINTS.minOf { it.second }
+        val tail = if (tailOnLeft) {
+            Rect(rectLeft + minX * unit, size.height + minY * unit, rectLeft + maxX * unit, size.height)
+        } else {
+            Rect(rectRight - maxX * unit, size.height + minY * unit, rectRight - minX * unit, size.height)
+        }
+        return GlassBody(
+            rect = Rect(rectLeft, 0f, rectRight, size.height),
+            tl = radius, tr = radius, br = radius, bl = radius,
+            tail = tail,
+        )
+    }
+
     override fun createOutline(
         size: Size,
         layoutDirection: LayoutDirection,

@@ -29,6 +29,8 @@ import androidx.compose.ui.unit.dp
 object VoiceCallRecord {
     const val PREFIX = "[通话记录]"
     const val DECLINED = "已拒绝"
+    // AI 来电响了约 30 秒没人接
+    const val MISSED = "未接听"
 
     fun build(text: String): String = "$PREFIX $text"
 

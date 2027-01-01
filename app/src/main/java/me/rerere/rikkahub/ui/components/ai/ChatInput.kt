@@ -77,6 +77,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -1215,20 +1216,29 @@ private fun ActionIconButton(
     content: @Composable () -> Unit,
 ) {
     val liquidGlassOn = LocalLiquidGlass.current != null
-    Surface(
-        onClick = onClick,
-        modifier = if (liquidGlassOn) {
-            Modifier
+    if (liquidGlassOn) {
+        // 液态玻璃: 不用 Surface(onClick) —— 它会把触摸区撑到 48dp, 玻璃和裁剪画在撑大后的那层上,
+        // [+] 和语音圆钮就比发送键 (38dp) 大一圈 (01-01 宝宝反馈). 这里和发送键一样用 Box, 三个圆一样大.
+        Box(
+            modifier = Modifier
                 .size(LIQUID_INPUT_BUTTON_SIZE)
                 .clip(CircleShape)
                 .liquidGlass(CircleShape)
-        } else {
-            Modifier.size(30.dp)
-        },
+                .clickable(onClick = onClick),
+            contentAlignment = Alignment.Center,
+        ) {
+            CompositionLocalProvider(LocalContentColor provides Color.White) {
+                content()
+            }
+        }
+        return
+    }
+    Surface(
+        onClick = onClick,
+        modifier = Modifier.size(30.dp),
         shape = CircleShape,
         tonalElevation = 0.dp,
         color = Color.Transparent,
-        contentColor = if (liquidGlassOn) Color.White else LocalContentColor.current,
     ) {
         Box(
             modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center

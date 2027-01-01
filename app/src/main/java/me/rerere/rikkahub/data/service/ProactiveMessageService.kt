@@ -53,6 +53,7 @@ import me.rerere.rikkahub.data.ai.transformers.DateContextTransformer
 import me.rerere.rikkahub.data.ai.transformers.StudyContextTransformer
 import me.rerere.rikkahub.data.ai.transformers.PromptInjectionTransformer
 import me.rerere.rikkahub.data.ai.transformers.PlaceholderTransformer
+import me.rerere.rikkahub.data.ai.transformers.appendToLastUser
 import me.rerere.rikkahub.data.ai.transformers.DocumentAsPromptTransformer
 import me.rerere.rikkahub.data.ai.transformers.OcrTransformer
 import me.rerere.rikkahub.data.ai.transformers.ThinkTagTransformer
@@ -802,8 +803,6 @@ class ProactiveMessageTriggerService : android.app.Service(), KoinComponent {
                         assistant = assistant,
                         settings = settings,
                         model = model,
-                        // 传真实历史（不含合成心跳消息）：外置记忆召回用它最后一条 USER 消息
-                        // 做检索 query，样板心跳文字只会召回噪音；召回内容在动态区，不影响前缀缓存
                         messages = historyMessages,
                         tools = toolsInternal,
                         memories = gi.memories,
@@ -826,7 +825,12 @@ class ProactiveMessageTriggerService : android.app.Service(), KoinComponent {
                             assistant = assistant,
                             settings = settings,
                             workspaceCwd = gi.workspaceCwd
-                        )
+                        ).let { transformed ->
+                            // 外置记忆召回与聊天一致: 追加在最后一条 USER 消息 (心跳消息) 末尾, 不进 system.
+                            // 传真实历史（不含合成心跳消息）做检索 query，样板心跳文字只会召回噪音
+                            val memoryTail = generationHandler.buildExternalMemoryTail(assistant, settings, historyMessages)
+                            if (memoryTail != null) transformed.appendToLastUser(memoryTail, "<external_memory>") else transformed
+                        }
                     )
                 } else {
                     // 构建系统提示词 (主动消息: 含动态数据)

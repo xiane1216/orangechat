@@ -178,7 +178,6 @@ import me.rerere.rikkahub.ui.pages.stats.StatsPage
 import me.rerere.rikkahub.ui.pages.translator.TranslatorPage
  import me.rerere.rikkahub.ui.pages.voice.IncomingCallOverlay
 import me.rerere.rikkahub.ui.pages.voice.MiniCallWindow
-import me.rerere.rikkahub.ui.pages.voice.VoiceCallRecord
  import me.rerere.rikkahub.ui.pages.voice.VoiceCallPage
 import me.rerere.rikkahub.service.VoiceCallService
 import me.rerere.rikkahub.ui.pages.webview.WebViewPage
@@ -193,6 +192,9 @@ import org.koin.compose.koinInject
 import kotlin.uuid.Uuid
 
 private const val TAG = "RouteActivity"
+
+// AI 来电响铃多久没人接就算 "未接听"
+private const val INCOMING_CALL_RING_TIMEOUT_MS = 30_000L
 
 class RouteActivity : ComponentActivity() {
     private val highlighter by inject<Highlighter>()
@@ -377,18 +379,14 @@ class RouteActivity : ComponentActivity() {
             }
         }
 
-        // 拒接: 在 AI 一侧追加 "已拒绝" 通话记录, 再走原有的拒接反馈 (AI 自己回一句)
-        fun declineIncomingCall(convId: String) {
+        // 拒接 / 响铃超时未接: 在 AI 一侧追加 "已拒绝" / "未接听" 通话记录, 再让 AI 自己回一句
+        // (记录和回复都在 notifyVoiceCallDeclined 里按顺序写, 回复生成期间聊天页显示等待跳点)
+        fun declineIncomingCall(convId: String, missed: Boolean = false) {
             val uuid = runCatching { Uuid.parse(convId) }.getOrNull() ?: return
             try {
-                chatService.addVoiceCallRecord(uuid, fromAssistant = true, text = VoiceCallRecord.DECLINED)
+                chatService.notifyVoiceCallDeclined(uuid, missed = missed)
             } catch (e: Exception) {
-                Log.e(TAG, "写入拒接通话记录失败, conversationId=$convId", e)
-            }
-            try {
-                chatService.notifyVoiceCallDeclined(uuid)
-            } catch (e: Exception) {
-                Log.e(TAG, "onDecline 触发 notifyVoiceCallDeclined 失败, conversationId=$convId", e)
+                Log.e(TAG, "onDecline 触发 notifyVoiceCallDeclined 失败, conversationId=$convId, missed=$missed", e)
             }
         }
 
@@ -980,6 +978,17 @@ entry<Screen.Extensions> {
                                 }
                             },
                         )
+                    }
+
+                    // 来电响铃超时: 约 30 秒没接/没拒 → 收起卡片, 记一条 "未接听", 让 AI 用文字接一句
+                    LaunchedEffect(incomingCall) {
+                        val ringing = incomingCall ?: return@LaunchedEffect
+                        kotlinx.coroutines.delay(INCOMING_CALL_RING_TIMEOUT_MS)
+                        if (incomingCall === ringing) {
+                            Log.i(TAG, "来电超时未接: conversationId=${ringing.conversationId}")
+                            incomingCall = null
+                            declineIncomingCall(ringing.conversationId, missed = true)
+                        }
                     }
 
                     // 来电小卡片: 浮在当前页面上方, 背后聊天保持可见

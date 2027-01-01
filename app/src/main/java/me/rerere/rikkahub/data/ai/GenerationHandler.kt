@@ -46,6 +46,7 @@ import me.rerere.ai.ui.handleMessageChunk
 import me.rerere.ai.ui.limitContext
 import me.rerere.ai.ui.limitReasoningRetention
 import me.rerere.rikkahub.data.ai.transformers.InputMessageTransformer
+import me.rerere.rikkahub.data.ai.transformers.appendToLastUser
 import me.rerere.rikkahub.data.ai.transformers.MessageTransformer
 import me.rerere.rikkahub.data.ai.transformers.OutputMessageTransformer
 import me.rerere.rikkahub.data.ai.transformers.onGenerationFinish
@@ -484,9 +485,27 @@ class GenerationHandler(
                 appendLine("Your reply will be automatically split into separate chat bubbles at every line break (\\n) you write, similar to how a person sends several short texts in a row instead of one long message. You are fully in control of this: write a line break whenever you want the previous thought/sentence to appear as its own bubble, and keep things on the same line when they belong together. Do not insert blank lines purely for spacing — every line break becomes a new bubble, so use them intentionally. Exception: line breaks inside fenced code blocks (```) and Markdown tables are preserved as-is and will NOT create new bubbles, since those must stay intact as a single block.")
             }
 
-            // ---- 动态区: 每次请求都会变化的内容, 统一放在系统提示词最末尾 ----
+            // ---- 外置记忆库召回不在这里: 每轮按最后一句检索, 内容每轮都变, 放 system 会让后面整段历史缓存失效.
+            // 改由 buildExternalMemoryTail 生成, 追加在最后一条 USER 消息末尾 (宝宝: 动态消息都放在最后).
 
-            // 外置记忆库召回
+            if (assistant.enableRecentChatsReference) {
+                appendLine()
+                append(buildRecentChatsPrompt(assistant, conversationRepo))
+            }
+        }
+    }
+
+    /**
+     * 外置记忆库召回, 包成 <external_memory> 块, 由调用方追加在最后一条 USER 消息末尾 (appendToLastUser),
+     * 排在所有转换器注入的背景之后. 没有配置/没召回到时返回 null.
+     * [messages] 用来取检索 query (最后一条 USER 消息), 传不含合成消息的真实历史.
+     */
+    suspend fun buildExternalMemoryTail(
+        assistant: Assistant,
+        settings: Settings,
+        messages: List<UIMessage>,
+    ): String? {
+        val text = buildString {
             try {
                 val externalMemoryConfigs = settings.externalMemories.filter {
                     it.enabled && it.id in assistant.externalMemoryIds
@@ -571,22 +590,21 @@ class GenerationHandler(
                             .flatten()
                     }
                     if (allRecalled.isNotEmpty()) {
-                        appendLine()
+                        val name = settings.displaySetting.userNickname.trim().ifEmpty { "宝宝" }
+                        appendLine("<external_memory>（背景，不是${name}发的消息）")
                         appendLine("## 外置记忆库")
                         allRecalled.reversed().forEachIndexed { index, memory ->
                             appendLine("${index + 1}. ${memory}")
                         }
+                        append("</external_memory>")
                     }
                 }
             } catch (e: Exception) {
                 Log.w(TAG, "External memory recall failed", e)
             }
 
-            if (assistant.enableRecentChatsReference) {
-                appendLine()
-                append(buildRecentChatsPrompt(assistant, conversationRepo))
-            }
         }
+        return text.takeIf { it.isNotBlank() }
     }
 
     private suspend fun generateInternal(
@@ -632,7 +650,11 @@ class GenerationHandler(
             settings = settings,
             processingStatus = processingStatus,
             workspaceCwd = workspaceCwd,
-        )
+        ).let { transformed ->
+            // 外置记忆召回: 动态内容, 最后追加在最后一条 USER 消息末尾 (在所有转换器注入的背景之后)
+            val memoryTail = buildExternalMemoryTail(assistant, settings, messages)
+            if (memoryTail != null) transformed.appendToLastUser(memoryTail, "<external_memory>") else transformed
+        }
  
         var messages: List<UIMessage> = messages
         val params = TextGenerationParams(

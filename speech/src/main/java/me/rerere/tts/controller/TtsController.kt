@@ -139,7 +139,14 @@ class TtsController(
             return
         }
 
-        val newChunks = chunker.split(text)
+        // 清洗: 去掉动作描写、多余/结尾的语气标签; 只剩语气词或标点的段落不合成 (见 TtsTextGuard)
+        val newChunks = chunker.split(text).mapNotNull { c ->
+            val clean = TtsTextGuard.sanitize(c.text)
+            if (clean == null) {
+                Log.i(TAG, "skip unspeakable chunk: ${c.text}")
+                null
+            } else c.copy(text = clean)
+        }
         if (newChunks.isEmpty()) return
 
         // 情绪覆盖: 附加到每个分片, 合成时透传给 TTSRequest
@@ -311,6 +318,11 @@ class TtsController(
 
                     val response = try {
                         awaitOrCreate(chunk, provider)
+                    } catch (e: SuspiciousTtsAudioException) {
+                        // 合成器已经换纯文字重试过一次还是跑飞: 跳过这段, 清掉缓存 (重播会重新合成)
+                        Log.w(TAG, "Suspicious audio, skip chunk: ${chunk.text}", e)
+                        cache.remove(cacheKey(provider, chunk))
+                        continue
                     } catch (e: Exception) {
                         if (e is CancellationException) throw e
                         // 合成失败: 清掉失败的缓存结果并重试一次,

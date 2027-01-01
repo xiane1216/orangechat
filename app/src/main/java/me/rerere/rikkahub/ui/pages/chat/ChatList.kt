@@ -378,9 +378,15 @@ private fun ChatListNormal(
         // 撤回表: 由会话里 recall_bubbles 工具调用结果推导 (messageId -> 被撤回的气泡/是否整段)
         val recallMap = me.rerere.rikkahub.data.ai.tools.buildRecallMap(conversation.currentMessages)
 
+        // 最后一条是 AI 侧通话记录 ("已拒绝" / "未接听" / "通话时长"), 说明在等通话事件的文字回复:
+        // 它不是正在生成的那条消息, 等待跳点照样走独立 item
+        val lastIsCallRecord = loading && conversation.messageNodes.lastOrNull()?.currentMessage?.let {
+            it.role == MessageRole.ASSISTANT &&
+                me.rerere.rikkahub.ui.pages.voice.VoiceCallRecord.parse(it.toText()) != null
+        } == true
         val showLoadingItem = loading && run {
             val lastMsg = conversation.messageNodes.lastOrNull()?.currentMessage
-            lastMsg == null || lastMsg.role != MessageRole.ASSISTANT
+            lastMsg == null || lastMsg.role != MessageRole.ASSISTANT || lastIsCallRecord
         }
 
         androidx.compose.runtime.CompositionLocalProvider(
@@ -493,7 +499,7 @@ private fun ChatListNormal(
                                     node = node,
                                     model = node.currentMessage.modelId?.let { settings.findModelById(it) },
                                     assistant = groupAssistant,
-                                    loading = loading && isLastGroup && nodeIndex == groupNodes.lastIndex,
+                                    loading = loading && !lastIsCallRecord && isLastGroup && nodeIndex == groupNodes.lastIndex,
                                     listScrolling = state.isScrollInProgress,
                                     onRegenerate = {
                                         onRegenerate(node.currentMessage)

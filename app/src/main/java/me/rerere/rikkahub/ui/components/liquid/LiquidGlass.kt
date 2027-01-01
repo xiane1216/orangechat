@@ -40,6 +40,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -61,6 +62,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -353,16 +355,30 @@ private class GlassPositionHolder {
     val pos = mutableStateOf(Offset.Zero)
 }
 
-/** 着色器用的圆角矩形 (SDF): 矩形 + 四角半径 (左上, 右上, 右下, 左下) */
+/**
+ * 着色器用的圆角矩形 (SDF): 矩形 + 四角半径 (左上, 右上, 右下, 左下).
+ * [tail] 是小尾巴所在的小方块 (局部像素), 没有尾巴为 null: 尾巴那块不画细高光,
+ * 否则主体圆角的高光弧线会横穿尾巴和气泡的接口 (01-01 宝宝反馈: 我的气泡尾巴多一道白线).
+ */
 internal class GlassBody(
     val rect: Rect,
     val tl: Float,
     val tr: Float,
     val br: Float,
     val bl: Float,
+    val tail: Rect? = null,
 )
 
-private fun glassBodyOf(outline: Outline, fallbackRadius: Float): GlassBody {
+/**
+ * 自定义形状 (如带尾巴的气泡) 可以告诉玻璃它的真实主体矩形和尾巴位置,
+ * 不实现时退回「路径外接矩形 + 给定圆角」.
+ */
+internal interface LiquidGlassGeometry {
+    fun glassBody(size: Size, density: Density): GlassBody
+}
+
+private fun glassBodyOf(shape: Shape, outline: Outline, fallbackRadius: Float, size: Size, density: Density): GlassBody {
+    if (shape is LiquidGlassGeometry) return shape.glassBody(size, density)
     return when (outline) {
         is Outline.Rectangle -> GlassBody(outline.rect, 0f, 0f, 0f, 0f)
         is Outline.Rounded -> {
@@ -377,7 +393,7 @@ private fun glassBodyOf(outline: Outline, fallbackRadius: Float): GlassBody {
             )
         }
         is Outline.Generic -> {
-            // 自定义形状 (带小尾巴的气泡): 用外接矩形 + 给定圆角做 SDF, 实际填充仍按真实路径裁剪
+            // 其他自定义形状: 用外接矩形 + 给定圆角做 SDF, 实际填充仍按真实路径裁剪
             val b = outline.path.getBounds()
             val r = fallbackRadius.coerceIn(0f, min(b.width, b.height) / 2f)
             GlassBody(b, r, r, r, r)
@@ -409,7 +425,7 @@ fun Modifier.liquidGlass(
         .drawWithCache {
             val outline = shape.createOutline(size, layoutDirection, this)
             val path = Path().apply { addOutline(outline) }
-            val body = glassBodyOf(outline, cornerRadius.toPx())
+            val body = glassBodyOf(shape, outline, cornerRadius.toPx(), size, this)
             val rimBrush = Brush.linearGradient(
                 0f to Color.White.copy(alpha = 0.55f),
                 0.3f to Color.White.copy(alpha = 0.05f),
@@ -461,6 +477,15 @@ private object LiquidGlassShader33 {
             shader.setFloatUniform("rectMin", body.rect.left, body.rect.top)
             shader.setFloatUniform("rectMax", body.rect.right, body.rect.bottom)
             shader.setFloatUniform("radii", body.tl, body.tr, body.br, body.bl)
+            val tail = body.tail
+            if (tail != null) {
+                shader.setFloatUniform("tailMin", tail.left, tail.top)
+                shader.setFloatUniform("tailMax", tail.right, tail.bottom)
+            } else {
+                // 放到很远处 = 没有尾巴
+                shader.setFloatUniform("tailMin", -1e6f, -1e6f)
+                shader.setFloatUniform("tailMax", -1e6f + 1f, -1e6f + 1f)
+            }
             shader.setFloatUniform("K", controller.refraction * 1.6f)
             shader.setFloatUniform("dpr", scope.density)
             shader.setFloatUniform("dim", LiquidGlassDefaults.SHADER_DIM)
@@ -514,6 +539,8 @@ uniform float2 origin;
 uniform float2 rectMin;
 uniform float2 rectMax;
 uniform float4 radii;
+uniform float2 tailMin;
+uniform float2 tailMax;
 uniform float K;
 uniform float dpr;
 uniform float dim;
@@ -546,9 +573,14 @@ half4 main(float2 p) {
     );
     float2 n = g2 / max(length(g2), 0.0001);
     float depth = max(-d, 0.0);
-    float band = max(min(h.y, 14.0 * dpr), 1.0);
+    // 折射只在边缘一圈做, 并且必须在「法线会突变」的地方之前归零:
+    // 圆角矩形内部的 SDF 法线在中轴线上会翻面 (上半朝上、下半朝下; 角上沿对角线),
+    // 以前中心还留 12% 的位移, 于是气泡中间出现一道横向断层、输入框里出现硬接缝.
+    // 深度小于最小圆角半径的区域法线是连续的, 所以 band 不超过最小圆角, 也不超过半高/半宽.
+    float rmin = min(min(radii.x, radii.y), min(radii.z, radii.w));
+    float band = max(min(min(14.0 * dpr, max(rmin, 6.0 * dpr)), 0.92 * min(h.x, h.y)), 1.0);
     float t = clamp(1.0 - depth / band, 0.0, 1.0);
-    float amt = K * 26.0 * dpr * (0.12 + 0.88 * t * t * t);
+    float amt = K * 26.0 * dpr * t * t * t;
     float2 ps = (p + origin) * (2.0 / dpr);
     float2 w = float2(sin(ps.y * 0.018), cos(ps.x * 0.015)) * K * 1.5 * dpr * (0.3 + 0.7 * t);
     float2 s = c + (p - c) * (1.0 - 0.035 * K) - n * amt + w;
@@ -561,6 +593,10 @@ half4 main(float2 p) {
     g = mix(g, myColor.rgb, myColor.a);
     float bd = d / dpr;
     float hair = exp(-sq((bd + 0.55) / 0.62)) + 0.35 * exp(-sq((bd + 2.2) / 1.6));
+    // 尾巴那块不画细高光 (主体圆角的弧线会穿过尾巴接口), 边上 2dp 渐变过去
+    float2 tIn = min(p - tailMin, tailMax - p);
+    float tailMask = smoothstep(0.0, 2.0 * dpr, min(tIn.x, tIn.y));
+    hair *= 1.0 - tailMask;
     float ang = atan(n.y, n.x);
     float ul = exp(-sq((ang + 2.38) / 0.60));
     float lr = exp(-sq((ang - 0.76) / 0.62));

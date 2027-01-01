@@ -138,6 +138,13 @@ class LocalTools(
     private val workflowEngine: me.rerere.rikkahub.workflow.execution.WorkflowEngine,
     private val sshHostRepository: me.rerere.rikkahub.data.repository.SshHostRepository,
 ) {
+    /**
+     * 来电延后响铃: 由 ChatService 注册. request_voice_call 调用时先交给它,
+     * 返回 true 表示已登记成"待响" (等本轮他的文字写完再响), false 表示没有可等的生成任务, 照旧立刻响.
+     */
+    @Volatile
+    var voiceCallRingDeferrer: ((AppEvent.RequestVoiceCall) -> Boolean)? = null
+
     val javascriptTool by lazy {
         Tool(
             name = "eval_javascript",
@@ -489,7 +496,10 @@ class LocalTools(
             val reason = runCatching {
                 it.jsonObject["reason"]?.jsonPrimitive?.contentOrNull
             }.getOrNull()?.trim()?.takeIf { r -> r.isNotEmpty() }
-            eventBus.emit(AppEvent.RequestVoiceCall(conversationId, reason))
+            // 不当场响铃: 登记成待响, 等本轮他的文字生成完再弹来电 (响铃 30 秒计时从弹出时算)
+            val ring = AppEvent.RequestVoiceCall(conversationId, reason)
+            val deferred = runCatching { voiceCallRingDeferrer?.invoke(ring) == true }.getOrDefault(false)
+            if (!deferred) eventBus.emit(ring)
             val payload = buildJsonObject {
                 put("success", true)
                 put(
