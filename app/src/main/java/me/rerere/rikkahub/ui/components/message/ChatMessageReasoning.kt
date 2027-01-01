@@ -277,8 +277,6 @@ fun ChainOfThoughtScope.ChatMessageReasoningStep(
     val lastShownState = remember { arrayOf(ReasoningCardState.Preview) }
     if (state.expandState != ReasoningCardState.Collapsed) lastShownState[0] = state.expandState
     val contentState = lastShownState[0]
-    // 预览小框宽度跟 AI 气泡差不多 (约 70% 屏宽), 不再占满整行
-    val previewMaxWidth = (LocalConfiguration.current.screenWidthDp * 0.7f).dp
 
     ControlledChainOfThoughtStep(
         expanded = state.expandState == ReasoningCardState.Expanded,
@@ -312,7 +310,7 @@ fun ChainOfThoughtScope.ChatMessageReasoningStep(
         collapsedAdaptiveWidth = collapsedAdaptiveWidth,
         onLongClick = onLongClick,
         contentVisible = state.expandState != ReasoningCardState.Collapsed,
-        contentMaxWidth = if (contentState == ReasoningCardState.Preview) previewMaxWidth else Dp.Unspecified,
+        contentMaxWidth = Dp.Unspecified, // 左右宽度回到原来; 上下高度 (约 3 行) 保持
         // 思考结束小框收回标题时高度平滑收起, 列表不跳
         animateContentVisibility = true,
         content = {

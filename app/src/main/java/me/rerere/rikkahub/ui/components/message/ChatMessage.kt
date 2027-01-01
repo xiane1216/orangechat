@@ -638,7 +638,8 @@ private fun MessageContentBlock(
                 liveText && (VoiceCallRecord.parse(displayText) != null ||
                     me.rerere.rikkahub.ui.pages.sleep.SleepRecord.parse(displayText) != null)
             }
-            val reveal = if (isAssistantText) {
+            // 她不要匀速放字 (2027-01-01): 收到多少直接显示多少, 回到原来的样子
+            val reveal = if (false && isAssistantText) {
                 rememberSmoothReveal(
                     key = StreamReveal.key(messageId, block.index),
                     fullText = displayText,
