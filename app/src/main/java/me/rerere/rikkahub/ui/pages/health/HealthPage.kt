@@ -407,6 +407,7 @@ private fun StepsBarChart(
     modifier: Modifier = Modifier,
 ) {
     val textMeasurer = rememberTextMeasurer()
+    val chartFont = me.rerere.rikkahub.ui.theme.LocalUiFontFamily.current
     val barColor = MaterialTheme.colorScheme.primary
     val labelColor = MaterialTheme.colorScheme.onSurfaceVariant
     val dateFormatter = remember { DateTimeFormatter.ofPattern("M/d") }
@@ -431,7 +432,7 @@ private fun StepsBarChart(
             val dateText = summary.date.format(dateFormatter)
             val textLayout = textMeasurer.measure(
                 dateText,
-                style = androidx.compose.ui.text.TextStyle(color = labelColor, fontSize = with(density) { 9.dp.toSp() }),
+                style = androidx.compose.ui.text.TextStyle(color = labelColor, fontSize = with(density) { 9.dp.toSp() }, fontFamily = chartFont),
             )
             drawText(
                 textLayout,
@@ -442,7 +443,7 @@ private fun StepsBarChart(
                 val stepText = if (summary.steps >= 1000) "${(summary.steps / 100f).roundToInt() / 10f}k" else summary.steps.toString()
                 val stepLayout = textMeasurer.measure(
                     stepText,
-                    style = androidx.compose.ui.text.TextStyle(color = labelColor, fontSize = with(density) { 8.dp.toSp() }),
+                    style = androidx.compose.ui.text.TextStyle(color = labelColor, fontSize = with(density) { 8.dp.toSp() }, fontFamily = chartFont),
                 )
                 drawText(
                     stepLayout,
@@ -500,6 +501,7 @@ private fun HeartRateLineChart(
     modifier: Modifier = Modifier,
 ) {
     val textMeasurer = rememberTextMeasurer()
+    val chartFont = me.rerere.rikkahub.ui.theme.LocalUiFontFamily.current
     val dateFormatter = remember { DateTimeFormatter.ofPattern("M/d") }
     val labelColor = MaterialTheme.colorScheme.onSurfaceVariant
     val maxColor = MaterialTheme.colorScheme.error
@@ -568,7 +570,7 @@ private fun HeartRateLineChart(
             val dateText = summary.date.format(dateFormatter)
             val textLayout = textMeasurer.measure(
                 dateText,
-                style = androidx.compose.ui.text.TextStyle(color = labelColor, fontSize = with(density) { 9.dp.toSp() }),
+                style = androidx.compose.ui.text.TextStyle(color = labelColor, fontSize = with(density) { 9.dp.toSp() }, fontFamily = chartFont),
             )
             val x = if (summaries.size > 1) index * stepX else chartWidth / 2f
             drawText(

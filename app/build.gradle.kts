@@ -154,6 +154,8 @@ android {
     }
     androidResources {
         generateLocaleConfig = true
+        // iOS 风格 emoji 字体（assets/fonts/ios_emoji.ttf）内容是 PNG，压缩没收益，不压缩可直接映射读取
+        noCompress += "ios_emoji.ttf"
     }
     packaging {
         jniLibs {
@@ -241,6 +243,7 @@ dependencies {
 
     // Compose
     implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.emoji2)
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.ui)
     implementation(libs.androidx.ui.graphics)

@@ -75,6 +75,8 @@ class RikkaHubApp : Application() {
     override fun onCreate() {
         super.onCreate()
         INSTANCE = this
+        // iOS 风格 emoji：后台线程加载内置字体，所有 Compose 文字（含输入框、Markdown）自动替换
+        me.rerere.rikkahub.ui.theme.IosEmoji.init(this)
         startKoin {
             androidLogger()
             androidContext(this@RikkaHubApp)

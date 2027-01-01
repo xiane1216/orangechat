@@ -6,6 +6,7 @@
 
 package me.rerere.rikkahub.ui.pages.setting
 
+import me.rerere.rikkahub.ui.theme.LocalUiFontFamily
 import androidx.compose.foundation.background
 import me.rerere.rikkahub.ui.pages.main.WxCardGroup
 import me.rerere.rikkahub.ui.pages.main.WxColors
@@ -253,10 +254,10 @@ fun SettingDisplayMessagePage(vm: SettingVM = koinViewModel()) {
                                         Text(
                                             text = label,
                                             fontFamily = when (family) {
-                                                ChatFontFamily.DEFAULT -> FontFamily.Default
+                                                ChatFontFamily.DEFAULT -> (LocalUiFontFamily.current ?: FontFamily.Default)
                                                 ChatFontFamily.SERIF -> FontFamily.Serif
                                                 ChatFontFamily.MONOSPACE -> FontFamily.Monospace
-                                                ChatFontFamily.CUSTOM -> FontFamily.Default
+                                                ChatFontFamily.CUSTOM -> (LocalUiFontFamily.current ?: FontFamily.Default)
                                             }
                                         )
                                     }
@@ -293,10 +294,10 @@ fun SettingDisplayMessagePage(vm: SettingVM = koinViewModel()) {
                                         fontSize = LocalTextStyle.current.fontSize * fontRatio,
                                         lineHeight = LocalTextStyle.current.lineHeight * fontRatio,
                                         fontFamily = when (displaySetting.chatFontFamily) {
-                                            ChatFontFamily.DEFAULT -> FontFamily.Default
+                                            ChatFontFamily.DEFAULT -> (LocalUiFontFamily.current ?: FontFamily.Default)
                                             ChatFontFamily.SERIF -> FontFamily.Serif
                                             ChatFontFamily.MONOSPACE -> FontFamily.Monospace
-                                            ChatFontFamily.CUSTOM -> FontFamily.Default
+                                            ChatFontFamily.CUSTOM -> (LocalUiFontFamily.current ?: FontFamily.Default)
                                         }
                                     )
                                 )

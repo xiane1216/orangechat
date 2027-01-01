@@ -46,6 +46,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.Screen
 import me.rerere.rikkahub.data.datastore.DisplaySetting
+import me.rerere.rikkahub.data.datastore.UiFontChoice
+import me.rerere.rikkahub.data.datastore.uiFontChoice
+import me.rerere.rikkahub.data.datastore.withUiFont
+import me.rerere.rikkahub.ui.theme.uiFontFamilyOf
 import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.ui.pages.main.LcIcon
 import me.rerere.rikkahub.ui.pages.main.RowIcon
@@ -126,7 +130,7 @@ fun FontLanguageCardGroup(
             onClick = { showFamily = true },
             leadingContent = { RowIcon(R.drawable.ic_lc_file_text) },
             headlineContent = { Text("字体") },
-            trailingContent = { WxValueChevron(if (displaySetting.useMiSans) "MiSans" else "手机自带") },
+            trailingContent = { WxValueChevron(uiFontLabel(displaySetting.uiFontChoice)) },
         )
         item(
             onClick = { showWeight = true },
@@ -148,16 +152,19 @@ fun FontLanguageCardGroup(
             title = { Text("字体") },
             text = {
                 Column {
-                    ChoiceRow(text = "手机自带", selected = !displaySetting.useMiSans) {
-                        onUpdate(displaySetting.copy(useMiSans = false))
-                        showFamily = false
-                    }
-                    ChoiceRow(text = "MiSans", selected = displaySetting.useMiSans) {
-                        onUpdate(displaySetting.copy(useMiSans = true))
-                        showFamily = false
+                    val current = displaySetting.uiFontChoice
+                    UiFontOptions.forEach { choice ->
+                        ChoiceRow(
+                            text = uiFontLabel(choice),
+                            selected = current == choice,
+                            fontFamily = uiFontFamilyOf(choice),
+                        ) {
+                            onUpdate(displaySetting.withUiFont(choice))
+                            showFamily = false
+                        }
                     }
                     Text(
-                        text = "MiSans 内置常用字，少数生僻字会用手机自带字体显示。",
+                        text = "MiSans、苹方内置常用字，少数生僻字会用手机自带字体显示。苹方为 Apple 字体，仅供个人使用。",
                         fontSize = 11.sp,
                         lineHeight = 16.sp,
                         color = WxColors.t2,
@@ -237,9 +244,23 @@ fun FontLanguageCardGroup(
     }
 }
 
+/** 界面字体选项（顺序即对话框里的顺序） */
+private val UiFontOptions = listOf(UiFontChoice.SYSTEM, UiFontChoice.MISANS, UiFontChoice.PINGFANG)
+
+private fun uiFontLabel(choice: String): String = when (choice) {
+    UiFontChoice.MISANS -> "MiSans"
+    UiFontChoice.PINGFANG -> "苹方"
+    else -> "手机自带"
+}
+
 /** 对话框里的单选行：文字 + 选中时右侧小勾 */
 @Composable
-private fun ChoiceRow(text: String, selected: Boolean, onClick: () -> Unit) {
+private fun ChoiceRow(
+    text: String,
+    selected: Boolean,
+    fontFamily: androidx.compose.ui.text.font.FontFamily? = null,
+    onClick: () -> Unit,
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -251,6 +272,7 @@ private fun ChoiceRow(text: String, selected: Boolean, onClick: () -> Unit) {
         Text(
             text = text,
             fontSize = 14.sp,
+            fontFamily = fontFamily,
             color = if (selected) MaterialTheme.colorScheme.primary else WxColors.t1,
             modifier = Modifier.weight(1f),
         )

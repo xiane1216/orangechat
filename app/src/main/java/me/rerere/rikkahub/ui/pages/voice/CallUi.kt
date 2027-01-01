@@ -6,6 +6,7 @@
 
 package me.rerere.rikkahub.ui.pages.voice
 
+import me.rerere.rikkahub.ui.theme.withUiFont
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -293,7 +294,7 @@ internal fun CallTimerText(
         text = text,
         color = color,
         fontSize = fontSize,
-        style = TextStyle(fontFeatureSettings = "tnum"),
+        style = TextStyle(fontFeatureSettings = "tnum").withUiFont(),
         modifier = modifier,
     )
 }

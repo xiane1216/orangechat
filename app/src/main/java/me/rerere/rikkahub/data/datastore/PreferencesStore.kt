@@ -812,8 +812,11 @@ data class DisplaySetting(
     val uiScaleLevel: Int = 1,
     // 字体粗细: true = 常规字重 (400) 换成细体 (300), 写死的 Medium/SemiBold/Bold 不变
     val lightFontWeight: Boolean = false,
-    // 界面字体: true = MiSans（App 内置，常用字子集；缺字自动用系统字体补）, false = 手机自带
+    // 旧版界面字体开关（只用来兼容老设置）：true = MiSans。新代码读 uiFontChoice
     val useMiSans: Boolean = false,
+    // 界面字体: "system" = 手机自带, "misans" = MiSans, "pingfang" = 苹方（后两者 App 内置常用字子集，缺字自动用系统字体补）
+    // 空串 = 老设置还没迁移，按 useMiSans 推断
+    val uiFont: String = "",
     // ---- 我的资料页 ----
     val userPatSuffix: String = "",     // 拍一拍后缀: 「他 拍了拍 我{后缀}」
     val userSignature: String = "",     // 个性签名, 空 = 显示问候语
@@ -821,6 +824,25 @@ data class DisplaySetting(
     val userRegion: String = "",        // 我的地区
     val userCoverPath: String = "",     // 资料页封面 (app 私有目录里的本地文件), 空 = 粉色渐变
 )
+
+/** 界面字体可选值 */
+object UiFontChoice {
+    const val SYSTEM = "system"
+    const val MISANS = "misans"
+    const val PINGFANG = "pingfang"
+}
+
+/** 当前界面字体（兼容旧版 useMiSans 开关；未知值按手机自带） */
+val DisplaySetting.uiFontChoice: String
+    get() = when (uiFont) {
+        UiFontChoice.SYSTEM, UiFontChoice.MISANS, UiFontChoice.PINGFANG -> uiFont
+        "" -> if (useMiSans) UiFontChoice.MISANS else UiFontChoice.SYSTEM
+        else -> UiFontChoice.SYSTEM
+    }
+
+/** 选字体：同时写 uiFont，并让旧开关跟着（万一装回旧版也还是对的） */
+fun DisplaySetting.withUiFont(choice: String): DisplaySetting =
+    copy(uiFont = choice, useMiSans = choice == UiFontChoice.MISANS)
 
 /**
  * 颜色方案模式:

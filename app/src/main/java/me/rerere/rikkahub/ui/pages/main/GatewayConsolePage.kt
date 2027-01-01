@@ -6,6 +6,7 @@
 
 package me.rerere.rikkahub.ui.pages.main
 
+import me.rerere.rikkahub.ui.theme.withUiFont
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
@@ -223,7 +224,7 @@ private fun GwField(label: String, value: String, hint: String, secret: Boolean,
             value = value,
             onValueChange = onChange,
             singleLine = true,
-            textStyle = TextStyle(fontSize = 12.sp, color = WxColors.t1),
+            textStyle = TextStyle(fontSize = 12.sp, color = WxColors.t1).withUiFont(),
             cursorBrush = SolidColor(WxColors.t1),
             visualTransformation = if (secret) PasswordVisualTransformation() else VisualTransformation.None,
             modifier = Modifier.fillMaxWidth(),

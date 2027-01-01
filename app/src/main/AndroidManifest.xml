@@ -486,6 +486,11 @@
         android:name="androidx.work.WorkManagerInitializer"
         android:value="androidx.startup"
         tools:node="remove" />
+      <!-- 不用 emoji2 默认初始化（会去下载 Noto），改在 RikkaHubApp 里用内置 iOS 风格字体初始化 -->
+      <meta-data
+        android:name="androidx.emoji2.text.EmojiCompatInitializer"
+        android:value="androidx.startup"
+        tools:node="remove" />
     </provider>
   </application>
 

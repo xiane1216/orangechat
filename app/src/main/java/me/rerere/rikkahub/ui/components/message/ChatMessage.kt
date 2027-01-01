@@ -6,6 +6,7 @@
 
 package me.rerere.rikkahub.ui.components.message
  
+import me.rerere.rikkahub.ui.theme.LocalUiFontFamily
 import android.content.Intent
 import android.media.MediaPlayer
 import androidx.compose.animation.AnimatedVisibility
@@ -226,12 +227,14 @@ fun ChatMessage(
 ) {
     val message = node.messages[node.selectIndex]
     val settings = LocalDisplaySettings.current
+    // 聊天字体选「默认」时跟随界面字体（手机自带 / MiSans / 苹方），不再强制系统字体
+    val uiFontFamily = LocalUiFontFamily.current ?: FontFamily.Default
     val textStyle = LocalTextStyle.current.copy(
         fontSize = LocalTextStyle.current.fontSize * settings.fontSizeRatio,
         color = settings.chatTextColor?.let { it.toComposeColor() } ?: Color.Unspecified,
         lineHeight = LocalTextStyle.current.lineHeight * settings.fontSizeRatio,
         fontFamily = when (settings.chatFontFamily) {
-            ChatFontFamily.DEFAULT -> FontFamily.Default
+            ChatFontFamily.DEFAULT -> uiFontFamily
             ChatFontFamily.SERIF -> FontFamily.Serif
             ChatFontFamily.MONOSPACE -> FontFamily.Monospace
             ChatFontFamily.CUSTOM -> {
@@ -239,7 +242,7 @@ fun ChatMessage(
                 if (fontPath.isNotBlank() && java.io.File(fontPath).exists()) {
                     FontFamily(Font(java.io.File(fontPath)))
                 } else {
-                    FontFamily.Default
+                    uiFontFamily
                 }
             }
         }

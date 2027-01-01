@@ -6,6 +6,8 @@
 
 package me.rerere.rikkahub.ui.theme
 
+import me.rerere.rikkahub.data.datastore.uiFontChoice
+import androidx.compose.material3.LocalTextStyle
 import android.app.Activity
 import android.os.Build
 import androidx.compose.foundation.LocalOverscrollFactory
@@ -170,10 +172,11 @@ fun RikkahubTheme(
         else Density(density = baseDensity.density * uiScale, fontScale = baseDensity.fontScale)
     }
     val lightWeight = settings.displaySetting.lightFontWeight
-    val useMiSans = settings.displaySetting.useMiSans
-    val typography = remember(lightWeight, useMiSans) {
+    val uiFont = settings.displaySetting.uiFontChoice
+    val uiFontFamily = remember(uiFont) { uiFontFamilyOf(uiFont) }
+    val typography = remember(lightWeight, uiFontFamily) {
         val base = if (lightWeight) LightTypography else Typography
-        if (useMiSans) base.withMiSans() else base
+        if (uiFontFamily != null) base.withFamily(uiFontFamily) else base
     }
 
     CompositionLocalProvider(
@@ -182,13 +185,19 @@ fun RikkahubTheme(
         LocalOverscrollFactory provides null,
         LocalBaseDensity provides baseDensity,
         LocalDensity provides scaledDensity,
+        LocalUiFontFamily provides uiFontFamily,
     ) {
         MaterialExpressiveTheme(
             colorScheme = finalColorScheme,
             typography = typography,
-            content = content,
             motionScheme = MotionScheme.expressive()
-        )
+        ) {
+            // MaterialTheme 默认 LocalTextStyle = bodyLarge（已带字体）；这里再兜一次底，保证没写 style 的 Text 也用界面字体
+            CompositionLocalProvider(
+                LocalTextStyle provides LocalTextStyle.current.withFamilyIfUnset(uiFontFamily),
+                content = content,
+            )
+        }
     }
 }
 
