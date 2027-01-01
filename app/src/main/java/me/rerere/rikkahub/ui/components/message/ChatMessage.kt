@@ -276,6 +276,7 @@ fun ChatMessage(
         ) {
             ProvideTextStyle(textStyle) {
                 MessagePartsBlock(
+                    messageId = message.id.toString(),
                     assistant = assistant,
                     role = message.role,
                     parts = message.parts,
@@ -595,9 +596,16 @@ private fun UserMessageTextColor(content: @Composable () -> Unit) {
 }
 
 @OptIn(ExperimentalFoundationApi::class)
+// 流式新长出的气泡: 淡入 + 轻微上浮 (~300ms)
+private val StreamBubbleEnter: androidx.compose.animation.EnterTransition =
+    androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(300)) +
+        androidx.compose.animation.slideInVertically(androidx.compose.animation.core.tween(300)) { it / 6 }
+
 @Composable
 private fun MessageContentBlock(
     block: MessagePartBlock.ContentBlock,
+    // 匀速显示的记账 key 用 (消息 id, 内容块索引)
+    messageId: String,
     role: MessageRole,
     assistant: Assistant?,
     model: Model?,
@@ -624,6 +632,28 @@ private fun MessageContentBlock(
             val displayText = remember(part.text) {
                 part.text.replace(Regex("\\[zip:[^\\]]+\\]", RegexOption.IGNORE_CASE), "")
             }
+            // AI 正文匀速显示 (见 StreamReveal): 只影响画面; 复制/引用/撤回仍按完整文本
+            // 正在流的只有最后一条消息的最后一个内容块; 通话/睡眠记录卡不逐字放
+            val isAssistantText = role == MessageRole.ASSISTANT
+            val liveText = isAssistantText && showStreamingCursor && isLastBlock
+            val isRecordText = remember(displayText, liveText) {
+                liveText && (VoiceCallRecord.parse(displayText) != null ||
+                    me.rerere.rikkahub.ui.pages.sleep.SleepRecord.parse(displayText) != null)
+            }
+            val reveal = if (isAssistantText) {
+                rememberSmoothReveal(
+                    key = StreamReveal.key(messageId, block.index),
+                    fullText = displayText,
+                    streaming = liveText && !isRecordText,
+                )
+            } else {
+                RevealedText(displayText, revealing = false)
+            }
+            val shownText = reveal.text
+            // 还一个字都没放出来: 先留着等待跳点, 第一个字出现时气泡才出来
+            val revealPending = reveal.revealing && shownText.isBlank()
+            // 放字期间气泡不做 animateContentSize (它会先裁掉新行再慢慢追上, 看着像被截断)
+            val animateBubbleSize = !reveal.revealing
 
             // 引用部分: 渲染在首个正文文本的气泡内顶部
             val quotePart = remember(parts) {
@@ -744,18 +774,29 @@ private fun MessageContentBlock(
                     } else if (assistant?.splitBubbleByLine == true) {
                         // 分气泡: 按模型自己写的换行 (\n) 拆成多个独立气泡,
                         // 拆分逻辑见 splitIntoBubbleSegments (会保护代码块/表格内部的换行)
-                        val bubbleSegments = remember(displayText) {
-                            displayText.splitIntoBubbleSegments()
+                        val bubbleSegments = remember(shownText, revealPending) {
+                            if (revealPending) emptyList() else shownText.splitIntoBubbleSegments()
                         }
                         // 撤回: 被撤回的气泡缩小淡出后收拢 (历史消息直接不画, 不播动画)
                         val recallState = LocalRecallState.current
                         val firstVisibleSeg = bubbleSegments.indexOfFirst { recallState?.covers(it) != true }
+                        if (revealPending) {
+                            AssistantTypingBubble(model = model, assistant = assistant)
+                        }
                         Column {
                             bubbleSegments.fastForEachIndexed { segIndex, segment ->
                                 key(segIndex) {
+                                  // 放字过程中新长出来的气泡: 淡入 + 轻微上浮; 历史/已有气泡直接显示
+                                  val segVisible = recallState?.covers(segment) != true
+                                  val segVisibleState = remember {
+                                      androidx.compose.animation.core.MutableTransitionState(
+                                          if (reveal.revealing) false else segVisible
+                                      )
+                                  }
+                                  segVisibleState.targetState = segVisible
                                   androidx.compose.animation.AnimatedVisibility(
-                                      visible = recallState?.covers(segment) != true,
-                                      enter = androidx.compose.animation.EnterTransition.None,
+                                      visibleState = segVisibleState,
+                                      enter = StreamBubbleEnter,
                                       exit = RecallBubbleExit,
                                   ) {
                                   Box(modifier = Modifier.padding(top = if (segIndex > firstVisibleSeg) 12.dp else 0.dp)) {
@@ -774,6 +815,7 @@ private fun MessageContentBlock(
                                             modifier = bubbleModifier,
                                             onClick = { onBubbleClick(segIndex) },
                                             onLongClick = onBubbleLongClick,
+                                            animateSize = animateBubbleSize,
                                         ) {
                                             if (showQuote && segIndex == 0) {
                                                 quotePart?.let { MessageQuoteBlock(quote = it) }
@@ -792,7 +834,7 @@ private fun MessageContentBlock(
                                     } else {
                                         Box(
                                             modifier = bubbleModifier
-                                                .animateContentSize()
+                                                .then(if (animateBubbleSize) Modifier.animateContentSize() else Modifier)
                                                 .combinedClickable(
                                                     onClick = { onBubbleClick(segIndex) },
                                                     onLongClick = onBubbleLongClick,
@@ -818,9 +860,20 @@ private fun MessageContentBlock(
                                 }
                             }
                         }
+                    } else if (revealPending) {
+                        AssistantTypingBubble(model = model, assistant = assistant)
                     } else {
+                      // 单气泡: 第一个字出现时整只气泡淡入上浮 (历史消息直接显示)
+                      val bubbleVisibleState = remember {
+                          androidx.compose.animation.core.MutableTransitionState(!reveal.revealing)
+                      }
+                      bubbleVisibleState.targetState = true
+                      androidx.compose.animation.AnimatedVisibility(
+                          visibleState = bubbleVisibleState,
+                          enter = StreamBubbleEnter,
+                      ) {
                       BubbleAvatarRow(isUser = false, model = model, assistant = assistant) {
-                        if (displaySettings.showAssistantBubble && !displayText.isPreviewOnlyCodeBlock()) {
+                        if (displaySettings.showAssistantBubble && !shownText.isPreviewOnlyCodeBlock()) {
                             BubbleSurface(
                                 tailOnLeft = true,
                                 imagePath = displaySettings.assistantBubbleImagePath,
@@ -831,14 +884,15 @@ private fun MessageContentBlock(
                                 modifier = bubbleModifier,
                                 onClick = { onBubbleClick(0) },
                                 onLongClick = onBubbleLongClick,
+                                animateSize = animateBubbleSize,
                             ) {
                                 if (showQuote) {
                                     quotePart?.let { MessageQuoteBlock(quote = it) }
                                 }
                                 // 流式光标: 内联跟在最后一个字符后面 (而非独立块掉到下一行)
                                 MarkdownOrCallRecord(
-                                    raw = displayText,
-                                    content = displayText.replaceRegexes(
+                                    raw = shownText,
+                                    content = shownText.replaceRegexes(
                                         assistant = assistant,
                                         scope = AssistantAffectScope.ASSISTANT,
                                         visual = true,
@@ -849,7 +903,7 @@ private fun MessageContentBlock(
                         } else {
                             Box(
                                 modifier = bubbleModifier
-                                    .animateContentSize()
+                                    .then(if (animateBubbleSize) Modifier.animateContentSize() else Modifier)
                                     .combinedClickable(
                                         onClick = { onBubbleClick(0) },
                                         onLongClick = onBubbleLongClick,
@@ -859,8 +913,8 @@ private fun MessageContentBlock(
                                     quotePart?.let { MessageQuoteBlock(quote = it) }
                                 }
                                 MarkdownOrCallRecord(
-                                    raw = displayText,
-                                    content = displayText.replaceRegexes(
+                                    raw = shownText,
+                                    content = shownText.replaceRegexes(
                                         assistant = assistant,
                                         scope = AssistantAffectScope.ASSISTANT,
                                         visual = true,
@@ -869,6 +923,7 @@ private fun MessageContentBlock(
                                 )
                             }
                         }
+                      }
                       }
                     }
                 }
@@ -1257,6 +1312,8 @@ private fun BouncingLoadingDot(
 @OptIn(FlowPreview::class)
 @Composable
 private fun MessagePartsBlock(
+    // 消息 id: 正文匀速显示按 (消息, 内容块) 记账
+    messageId: String,
     assistant: Assistant?,
     role: MessageRole,
     model: Model?,
@@ -1601,6 +1658,7 @@ private fun MessagePartsBlock(
                       Box(modifier = Modifier.padding(top = contentTopGap)) {
                         MessageContentBlock(
                             block = block,
+                            messageId = messageId,
                             role = role,
                             assistant = assistant,
                             model = model,
@@ -1731,8 +1789,11 @@ private fun BubbleSurface(
     // 非 null 时使用带小尾巴的 18dp 气泡形状 (true = 尾巴在左下, AI; false = 尾巴在右下, 用户),
     // 内边距改为 水平 16dp / 垂直 9dp; null 时保持原来的圆角与 8dp 内边距
     tailOnLeft: Boolean? = null,
+    // 流式放字期间关掉尺寸动画: animateContentSize 会先按旧尺寸裁掉新长出的字再慢慢追上
+    animateSize: Boolean = true,
     content: @Composable () -> Unit,
 ) {
+    val sizeAnim = if (animateSize) Modifier.animateContentSize() else Modifier
     val bubbleShape: Shape = if (tailOnLeft != null) {
         BubbleTailShape(cornerRadius = BUBBLE_TAIL_RADIUS, tailOnLeft = tailOnLeft)
     } else {
@@ -1763,7 +1824,7 @@ private fun BubbleSurface(
         // 液态玻璃: 形状不变 (带尾巴 / 圆角), 填充换成折射玻璃; 用户气泡叠「我的气泡底色」
         Box(
             modifier = modifier
-                .animateContentSize()
+                .then(sizeAnim)
                 .clip(bubbleShape)
                 .liquidGlass(
                     shape = bubbleShape,
@@ -1777,7 +1838,7 @@ private fun BubbleSurface(
     } else if (hasImage) {
         Box(
             modifier = modifier
-                .animateContentSize()
+                .then(sizeAnim)
                 .clip(bubbleShape)
                 .then(clickableModifier)
         ) {
@@ -1812,7 +1873,7 @@ private fun BubbleSurface(
             val shape = bubbleShape
             Box(
                 modifier = modifier
-                    .animateContentSize()
+                    .then(sizeAnim)
                     .clip(shape)
                     .then(
                         if (hazeState != null && hasChatBg) Modifier.hazeEffect(
@@ -1834,7 +1895,7 @@ private fun BubbleSurface(
             // 气泡物理上紧贴内容, 大小和关闭磨砂时观感一致
             Box(
                 modifier = modifier
-                    .animateContentSize()
+                    .then(sizeAnim)
                     // 先裁圆角再模糊: 磨砂层不会溢出气泡圆角
                     .clip(bubbleShape)
                     .then(
@@ -1854,7 +1915,7 @@ private fun BubbleSurface(
         } else {
             Box(
                 modifier = modifier
-                    .animateContentSize()
+                    .then(sizeAnim)
                     .clip(bubbleShape)
                     .background(color.copy(alpha = bubbleAlpha))
                     .then(clickableModifier)

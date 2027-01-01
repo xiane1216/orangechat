@@ -1445,6 +1445,20 @@ class ChatService(
         var lastStreamApplyAt = 0L
         // 最近一帧的累计快照: 节流可能跳过最后一帧, 完成时用它补刷, 防止结尾截断
         var latestStreamMessages: List<UIMessage>? = null
+        // 尾帧补刷: 节流窗口内到达的帧不会被丢, 窗口结束时补刷最新一帧 (否则最后一段要等下一帧或整轮结束才显示)
+        var trailingFlushJob: Job? = null
+        val streamApplyLock = Any()
+        var latestStreamSeq = 0L
+        var appliedStreamSeq = 0L
+        // 把最新快照刷到会话; 已刷过的 (或更旧的) 不再刷, 防止补刷协程和 collect 交错把旧帧盖回去
+        fun applyLatestStreamSnapshot(): List<UIMessage>? = synchronized(streamApplyLock) {
+            val snapshot = latestStreamMessages ?: return null
+            if (latestStreamSeq <= appliedStreamSeq) return null
+            appliedStreamSeq = latestStreamSeq
+            lastStreamApplyAt = System.currentTimeMillis()
+            updateConversation(conversationId, getConversationFlow(conversationId).value.updateCurrentMessages(snapshot))
+            snapshot
+        }
 
         runCatching {
 
@@ -1467,6 +1481,7 @@ class ChatService(
             val conversation = getConversationFlow(conversationId).value
 
             // start generating
+            coroutineScope {
             generationHandler.generateText(
                 settings = settings,
                 model = model,
@@ -1587,10 +1602,9 @@ addAll(localTools.getTools(assistant.localTools, me.rerere.rikkahub.data.ai.tool
                 cancelLiveUpdateNotification(conversationId)
 
                 // 节流可能吞掉了最后一帧, 完成时把最终完整文本强制刷上去, 否则结尾截断
-                latestStreamMessages?.let { finalMessages ->
-                    val flushed = getConversationFlow(conversationId).value.updateCurrentMessages(finalMessages)
-                    updateConversation(conversationId, flushed)
-                }
+                trailingFlushJob?.cancel()
+                trailingFlushJob = null
+                applyLatestStreamSnapshot()
 
                 // 可能被取消了，或者意外结束，兜底更新
                 val updatedConversation = getConversationFlow(conversationId).value.copy(
@@ -1617,21 +1631,30 @@ addAll(localTools.getTools(assistant.localTools, me.rerere.rikkahub.data.ai.tool
                         } else {
                             chunk.messages
                         }
-                        latestStreamMessages = chunkMessages
-                        val now = System.currentTimeMillis()
-                        if (now - lastStreamApplyAt >= STREAM_APPLY_INTERVAL_MS) {
-                            lastStreamApplyAt = now
-                            val updatedConversation = getConversationFlow(conversationId).value
-                                .updateCurrentMessages(chunkMessages)
-                            updateConversation(conversationId, updatedConversation)
+                        synchronized(streamApplyLock) {
+                            latestStreamMessages = chunkMessages
+                            latestStreamSeq++
+                        }
+                        val sinceLast = System.currentTimeMillis() - lastStreamApplyAt
+                        if (sinceLast >= STREAM_APPLY_INTERVAL_MS) {
+                            trailingFlushJob?.cancel()
+                            trailingFlushJob = null
+                            applyLatestStreamSnapshot()
 
                             // 如果应用不在前台，发送 Live Update 通知
                             if (!isForeground.value && settings.displaySetting.enableNotificationOnMessageGeneration && settings.displaySetting.enableLiveUpdateNotification) {
                                 sendLiveUpdateNotification(conversationId, chunkMessages, senderName)
                             }
+                        } else if (trailingFlushJob?.isActive != true) {
+                            // 窗口内的帧: 到点补刷 (补刷时取当时最新的快照)
+                            trailingFlushJob = launch {
+                                delay(STREAM_APPLY_INTERVAL_MS - sinceLast)
+                                applyLatestStreamSnapshot()
+                            }
                         }
                     }
                 }
+            }
             }
         }.onFailure {
             // 取消 Live Update 通知

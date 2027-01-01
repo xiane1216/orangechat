@@ -332,7 +332,9 @@ private fun ChatListNormal(
             LaunchedEffect(state) {
                 snapshotFlow { state.layoutInfo.visibleItemsInfo }.collect { visibleItemsInfo ->
                     // println("is bottom = ${visibleItemsInfo.isAtBottom()}, scroll = ${state.isScrollInProgress}, can_scroll = ${state.canScrollForward}, loading = $loading")
-                    if (!state.isScrollInProgress && loadingState) {
+                    // 生成结束后正文还在匀速收尾 (StreamReveal) 时也继续跟随, 滚动跟着已显示的文字走
+                    if (!state.isScrollInProgress && (loadingState ||
+                            me.rerere.rikkahub.ui.components.message.StreamReveal.animating > 0)) {
                         if (visibleItemsInfo.isAtBottom()) {
                             state.requestScrollToItem(conversationUpdated.messageNodes.lastIndex + 10)
                             // Log.i(TAG, "ChatList: scroll to ${conversationUpdated.messageNodes.lastIndex}")

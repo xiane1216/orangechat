@@ -38,6 +38,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.collectLatest
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -105,17 +107,31 @@ private fun rememberReasoningState(reasoning: UIMessagePart.Reasoning): Pair<Rea
         )
     }
  
+    // 思考中默认显示滚动小框 (Preview), 点标题才展开全文; 思考结束收回「已深度思考 · N秒」标题。
+    // 原来自动预览被「显示思考内容」开关卡着 (关掉时只剩标题), 而手动展开再收起走的是
+    // onExpandedChange -> Preview, 不看开关, 所以只有「先展开再收起」才出现小框。现在预览不再受该开关限制。
     LaunchedEffect(reasoning.reasoning, loading) {
         if (loading) {
-            if (!state.expandState.expanded && displaySettings.showThinkingContent)
-                state.expandState = ReasoningCardState.Preview
-            scrollState.animateScrollTo(scrollState.maxValue)
-        } else {
-            if (state.expandState.expanded) {
-                state.expandState = if (displaySettings.autoCloseThinking)
-                    ReasoningCardState.Collapsed
-                else
-                    ReasoningCardState.Expanded
+            if (!state.expandState.expanded) state.expandState = ReasoningCardState.Preview
+        } else if (state.expandState.expanded) {
+            // 流里偶尔夹一帧不带思考的增量, 会把 finishedAt 先记上、下一帧又续上;
+            // 稍等一下再收, 续上时本协程被取消, 小框不会闪一下收起又弹出
+            delay(300)
+            state.expandState = when {
+                // 自动出来的预览: 思考完就收回标题
+                state.expandState == ReasoningCardState.Preview -> ReasoningCardState.Collapsed
+                // 她自己点开的全文: 按「自动折叠思考」设置
+                displaySettings.autoCloseThinking -> ReasoningCardState.Collapsed
+                else -> ReasoningCardState.Expanded
+            }
+        }
+    }
+
+    // 预览小框一直滚到最新一行: 跟着内容高度 (maxValue) 走, 而不是在文本变化那一刻取旧的 maxValue
+    LaunchedEffect(loading, state.expandState) {
+        if (loading && state.expandState == ReasoningCardState.Preview) {
+            snapshotFlow { scrollState.maxValue }.collectLatest { max ->
+                if (scrollState.value < max) scrollState.animateScrollTo(max)
             }
         }
     }
