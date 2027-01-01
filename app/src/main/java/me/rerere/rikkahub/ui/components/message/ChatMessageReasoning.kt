@@ -37,6 +37,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.flow.collectLatest
@@ -177,13 +180,15 @@ private fun ReasoningContent(
                     contentModifier
                         .graphicsLayer { alpha = 0.99f }
                         .drawWithCache {
+                            // 小框变矮后渐隐不超过高度的 1/4, 中间一行保持清晰
+                            val fade = minOf(fadeHeight, size.height * 0.25f)
                             val brush = Brush.verticalGradient(
                                 startY = 0f,
                                 endY = size.height,
                                 colorStops = arrayOf(
                                     0.0f to Color.Transparent,
-                                    (fadeHeight / size.height) to Color.Black,
-                                    (1 - fadeHeight / size.height) to Color.Black,
+                                    (fade / size.height) to Color.Black,
+                                    (1 - fade / size.height) to Color.Black,
                                     1.0f to Color.Transparent
                                 )
                             )
@@ -196,7 +201,8 @@ private fun ReasoningContent(
                                 )
                             }
                         }
-                        .heightIn(max = 100.dp)
+                        // 小框约 3 行高 (行高 = 字号 x 1.8)
+                        .heightIn(max = with(LocalDensity.current) { (contentFontSize * 1.8f * 3).toDp() } + 2.dp)
                         .verticalScroll(scrollState)
                 } else {
                     contentModifier
@@ -267,6 +273,13 @@ fun ChainOfThoughtScope.ChatMessageReasoningStep(
     // 头部字号跟随全局字号比例
     val headerFontSize = 12.sp * LocalDisplaySettings.current.fontSizeRatio
 
+    // 收起动画期间内容框还在画: 用收起前最后的形态 (预览小框 / 全文), 不然 Collapsed 会把全文撑开再收
+    val lastShownState = remember { arrayOf(ReasoningCardState.Preview) }
+    if (state.expandState != ReasoningCardState.Collapsed) lastShownState[0] = state.expandState
+    val contentState = lastShownState[0]
+    // 预览小框宽度跟 AI 气泡差不多 (约 70% 屏宽), 不再占满整行
+    val previewMaxWidth = (LocalConfiguration.current.screenWidthDp * 0.7f).dp
+
     ControlledChainOfThoughtStep(
         expanded = state.expandState == ReasoningCardState.Expanded,
         onExpandedChange = {
@@ -299,11 +312,14 @@ fun ChainOfThoughtScope.ChatMessageReasoningStep(
         collapsedAdaptiveWidth = collapsedAdaptiveWidth,
         onLongClick = onLongClick,
         contentVisible = state.expandState != ReasoningCardState.Collapsed,
+        contentMaxWidth = if (contentState == ReasoningCardState.Preview) previewMaxWidth else Dp.Unspecified,
+        // 思考结束小框收回标题时高度平滑收起, 列表不跳
+        animateContentVisibility = true,
         content = {
             ReasoningContent(
                 reasoning = reasoning,
                 assistant = assistant,
-                expandState = state.expandState,
+                expandState = contentState,
                 scrollState = state.scrollState,
                 fadeHeight = fadeHeight,
                 loading = loading,

@@ -599,11 +599,6 @@ private fun UserMessageTextColor(content: @Composable () -> Unit) {
 }
 
 @OptIn(ExperimentalFoundationApi::class)
-// 流式新长出的气泡: 淡入 + 轻微上浮 (~300ms)
-private val StreamBubbleEnter: androidx.compose.animation.EnterTransition =
-    androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(300)) +
-        androidx.compose.animation.slideInVertically(androidx.compose.animation.core.tween(300)) { it / 6 }
-
 @Composable
 private fun MessageContentBlock(
     block: MessagePartBlock.ContentBlock,
@@ -786,26 +781,29 @@ private fun MessageContentBlock(
                         if (revealPending) {
                             AssistantTypingBubble(model = model, assistant = assistant)
                         }
+                        // 放字中: 每段气泡按这段「已收到的完整文本」定宽 (见 RevealWidthBox), 不随每个字变宽
+                        val fullSegments = remember(displayText, reveal.revealing) {
+                            if (reveal.revealing) displayText.splitIntoBubbleSegments() else emptyList()
+                        }
                         Column {
                             bubbleSegments.fastForEachIndexed { segIndex, segment ->
                                 key(segIndex) {
-                                  // 放字过程中新长出来的气泡: 淡入 + 轻微上浮; 历史/已有气泡直接显示
                                   val segVisible = recallState?.covers(segment) != true
-                                  val segVisibleState = remember {
-                                      androidx.compose.animation.core.MutableTransitionState(
-                                          if (reveal.revealing) false else segVisible
-                                      )
-                                  }
-                                  segVisibleState.targetState = segVisible
-                                  androidx.compose.animation.AnimatedVisibility(
-                                      visibleState = segVisibleState,
-                                      enter = StreamBubbleEnter,
-                                      exit = RecallBubbleExit,
-                                  ) {
+                                  // 放字中新长出来的那一段: 只让气泡淡入 + 轻微上浮 (绘制层, 不动布局, 头像不动);
+                                  // 第一段是接替等待跳点气泡的, 不上浮、从半透明起, 看着是原位换内容
+                                  val enter = rememberBubbleEnter(
+                                      animate = reveal.revealing && segIndex == bubbleSegments.lastIndex,
+                                      from = if (segIndex == 0) 0.35f else 0f,
+                                  )
+                                  val fullSegment = fullSegments.getOrNull(segIndex)
+                                      ?.takeIf { it.length > segment.length && it.startsWith(segment) }
+                                  // 撤回: 淡出缩小后收拢 (自己算高度, 不用 AnimatedVisibility, 见 BubbleMotion.kt)
+                                  RecallCollapsible(visible = segVisible) {
                                   Box(modifier = Modifier.padding(top = if (segIndex > firstVisibleSeg) 12.dp else 0.dp)) {
                                   BubbleAvatarRow(
                                       isUser = false, model = model, assistant = assistant,
                                       showAvatar = !displaySettings.singleAvatarForSplitBubbles || segIndex == firstVisibleSeg,
+                                      bubbleModifier = Modifier.bubbleEnter(enter, rise = segIndex != 0),
                                   ) {
                                     if (displaySettings.showAssistantBubble && !segment.isPreviewOnlyCodeBlock()) {
                                         BubbleSurface(
@@ -824,15 +822,31 @@ private fun MessageContentBlock(
                                                 quotePart?.let { MessageQuoteBlock(quote = it) }
                                             }
                                             // 流式光标: 内联跟在最后一个字符后面 (而非独立块掉到下一行)
-                                            MarkdownOrCallRecord(
-                                                raw = segment,
-                                                content = segment.replaceRegexes(
-                                                    assistant = assistant,
-                                                    scope = AssistantAffectScope.ASSISTANT,
-                                                    visual = true,
-                                                ),
-                                                onClickCitation = onClickCitation,
-                                            )
+                                            RevealWidthBox(
+                                                fullContent = fullSegment?.let { full ->
+                                                    @Composable {
+                                                        MarkdownOrCallRecord(
+                                                            raw = full,
+                                                            content = full.replaceRegexes(
+                                                                assistant = assistant,
+                                                                scope = AssistantAffectScope.ASSISTANT,
+                                                                visual = true,
+                                                            ),
+                                                            onClickCitation = {},
+                                                        )
+                                                    }
+                                                },
+                                            ) {
+                                                MarkdownOrCallRecord(
+                                                    raw = segment,
+                                                    content = segment.replaceRegexes(
+                                                        assistant = assistant,
+                                                        scope = AssistantAffectScope.ASSISTANT,
+                                                        visual = true,
+                                                    ),
+                                                    onClickCitation = onClickCitation,
+                                                )
+                                            }
                                         }
                                     } else {
                                         Box(
@@ -846,15 +860,31 @@ private fun MessageContentBlock(
                                             if (showQuote && segIndex == 0) {
                                                 quotePart?.let { MessageQuoteBlock(quote = it) }
                                             }
-                                            MarkdownOrCallRecord(
-                                                raw = segment,
-                                                content = segment.replaceRegexes(
-                                                    assistant = assistant,
-                                                    scope = AssistantAffectScope.ASSISTANT,
-                                                    visual = true,
-                                                ),
-                                                onClickCitation = onClickCitation,
-                                            )
+                                            RevealWidthBox(
+                                                fullContent = fullSegment?.let { full ->
+                                                    @Composable {
+                                                        MarkdownOrCallRecord(
+                                                            raw = full,
+                                                            content = full.replaceRegexes(
+                                                                assistant = assistant,
+                                                                scope = AssistantAffectScope.ASSISTANT,
+                                                                visual = true,
+                                                            ),
+                                                            onClickCitation = {},
+                                                        )
+                                                    }
+                                                },
+                                            ) {
+                                                MarkdownOrCallRecord(
+                                                    raw = segment,
+                                                    content = segment.replaceRegexes(
+                                                        assistant = assistant,
+                                                        scope = AssistantAffectScope.ASSISTANT,
+                                                        visual = true,
+                                                    ),
+                                                    onClickCitation = onClickCitation,
+                                                )
+                                            }
                                         }
                                     }
                                   }
@@ -866,16 +896,16 @@ private fun MessageContentBlock(
                     } else if (revealPending) {
                         AssistantTypingBubble(model = model, assistant = assistant)
                     } else {
-                      // 单气泡: 第一个字出现时整只气泡淡入上浮 (历史消息直接显示)
-                      val bubbleVisibleState = remember {
-                          androidx.compose.animation.core.MutableTransitionState(!reveal.revealing)
-                      }
-                      bubbleVisibleState.targetState = true
-                      androidx.compose.animation.AnimatedVisibility(
-                          visibleState = bubbleVisibleState,
-                          enter = StreamBubbleEnter,
+                      // 单气泡: 接替等待跳点气泡, 第一个字出现时气泡从半透明淡入 (只动气泡, 不动头像, 不上浮);
+                      // 历史消息直接显示。不用 AnimatedVisibility (它默认的 shrinkOut 会让长字的气泡左移抖动)
+                      val enter = rememberBubbleEnter(animate = reveal.revealing, from = 0.35f)
+                      // 放字中按已收到的完整正文定宽, 气泡不随每个字变宽
+                      val fullText = displayText.takeIf { reveal.revealing && it.length > shownText.length }
+                      run {
+                      BubbleAvatarRow(
+                          isUser = false, model = model, assistant = assistant,
+                          bubbleModifier = Modifier.bubbleEnter(enter, rise = false),
                       ) {
-                      BubbleAvatarRow(isUser = false, model = model, assistant = assistant) {
                         if (displaySettings.showAssistantBubble && !shownText.isPreviewOnlyCodeBlock()) {
                             BubbleSurface(
                                 tailOnLeft = true,
@@ -893,15 +923,31 @@ private fun MessageContentBlock(
                                     quotePart?.let { MessageQuoteBlock(quote = it) }
                                 }
                                 // 流式光标: 内联跟在最后一个字符后面 (而非独立块掉到下一行)
-                                MarkdownOrCallRecord(
-                                    raw = shownText,
-                                    content = shownText.replaceRegexes(
-                                        assistant = assistant,
-                                        scope = AssistantAffectScope.ASSISTANT,
-                                        visual = true,
-                                    ),
-                                    onClickCitation = onClickCitation,
-                                )
+                                RevealWidthBox(
+                                    fullContent = fullText?.let { full ->
+                                        @Composable {
+                                            MarkdownOrCallRecord(
+                                                raw = full,
+                                                content = full.replaceRegexes(
+                                                    assistant = assistant,
+                                                    scope = AssistantAffectScope.ASSISTANT,
+                                                    visual = true,
+                                                ),
+                                                onClickCitation = {},
+                                            )
+                                        }
+                                    },
+                                ) {
+                                    MarkdownOrCallRecord(
+                                        raw = shownText,
+                                        content = shownText.replaceRegexes(
+                                            assistant = assistant,
+                                            scope = AssistantAffectScope.ASSISTANT,
+                                            visual = true,
+                                        ),
+                                        onClickCitation = onClickCitation,
+                                    )
+                                }
                             }
                         } else {
                             Box(
@@ -915,15 +961,31 @@ private fun MessageContentBlock(
                                 if (showQuote) {
                                     quotePart?.let { MessageQuoteBlock(quote = it) }
                                 }
-                                MarkdownOrCallRecord(
-                                    raw = shownText,
-                                    content = shownText.replaceRegexes(
-                                        assistant = assistant,
-                                        scope = AssistantAffectScope.ASSISTANT,
-                                        visual = true,
-                                    ),
-                                    onClickCitation = onClickCitation,
-                                )
+                                RevealWidthBox(
+                                    fullContent = fullText?.let { full ->
+                                        @Composable {
+                                            MarkdownOrCallRecord(
+                                                raw = full,
+                                                content = full.replaceRegexes(
+                                                    assistant = assistant,
+                                                    scope = AssistantAffectScope.ASSISTANT,
+                                                    visual = true,
+                                                ),
+                                                onClickCitation = {},
+                                            )
+                                        }
+                                    },
+                                ) {
+                                    MarkdownOrCallRecord(
+                                        raw = shownText,
+                                        content = shownText.replaceRegexes(
+                                            assistant = assistant,
+                                            scope = AssistantAffectScope.ASSISTANT,
+                                            visual = true,
+                                        ),
+                                        onClickCitation = onClickCitation,
+                                    )
+                                }
                             }
                         }
                       }
@@ -1940,6 +2002,8 @@ private fun BubbleAvatarRow(
     assistant: Assistant?,
     modifier: Modifier = Modifier,
     showAvatar: Boolean = true,
+    // 只作用在气泡 (不含头像) 上的修饰, 如流式入场的淡入; 头像始终钉在原位
+    bubbleModifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
     Row(
@@ -1952,7 +2016,7 @@ private fun BubbleAvatarRow(
             if (showAvatar) ChatMessageSideAvatar(isUser = false, model = model, assistant = assistant)
             else Spacer(modifier = Modifier.size(BUBBLE_AVATAR_SIZE))
         }
-        Box(modifier = Modifier.weight(1f, fill = false)) {
+        Box(modifier = Modifier.weight(1f, fill = false).then(bubbleModifier)) {
             content()
         }
         // 拉黑期间被拒收: AI 气泡旁一个红色圆形感叹号

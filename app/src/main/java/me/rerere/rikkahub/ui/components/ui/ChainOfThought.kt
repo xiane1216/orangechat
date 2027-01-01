@@ -9,6 +9,15 @@ package me.rerere.rikkahub.ui.components.ui
 import me.rerere.rikkahub.ui.components.liquid.LocalLiquidGlass
 import me.rerere.rikkahub.ui.components.liquid.liquidGlass
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.Dp
+import kotlin.math.roundToInt
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -200,6 +209,10 @@ interface ChainOfThoughtScope {
         onLongClick: (() -> Unit)? = null,
         collapsedAdaptiveWidth: Boolean = false,
         contentVisible: Boolean = expanded,
+        // 内容框最大宽度 (Dp.Unspecified = 不限); 思考中的滚动小框用它收窄到气泡宽
+        contentMaxWidth: Dp = Dp.Unspecified,
+        // 内容框显示/收起时高度过渡 (收起时内容保留到动画结束), 不让列表跳
+        animateContentVisibility: Boolean = false,
         content: (@Composable () -> Unit)? = null,
     )
 }
@@ -243,6 +256,8 @@ private class ChainOfThoughtScopeImpl(
         onLongClick: (() -> Unit)?,
         collapsedAdaptiveWidth: Boolean,
         contentVisible: Boolean,
+        contentMaxWidth: Dp,
+        animateContentVisibility: Boolean,
         content: @Composable (() -> Unit)?
     ) {
         ChainOfThoughtStepContent(
@@ -255,6 +270,8 @@ private class ChainOfThoughtScopeImpl(
             expanded = expanded,
             onExpandedChange = onExpandedChange,
             contentVisible = contentVisible,
+            contentMaxWidth = contentMaxWidth,
+            animateContentVisibility = animateContentVisibility,
             content = content,
         )
     }
@@ -271,10 +288,27 @@ private class ChainOfThoughtScopeImpl(
         expanded: Boolean,
         onExpandedChange: (Boolean) -> Unit,
         contentVisible: Boolean,
+        contentMaxWidth: Dp = Dp.Unspecified,
+        animateContentVisibility: Boolean = false,
         content: @Composable (() -> Unit)?
     ) {
         val hasContent = content != null
-        val shouldFillMaxWidth = !collapsedAdaptiveWidth || contentVisible
+        // 内容框高度过渡: 1 = 全高, 0 = 收起; 收起动画期间内容继续画 (被裁到当前高度), 结束才移除
+        val contentFraction = remember { Animatable(if (contentVisible) 1f else 0f) }
+        var keepContent by remember { mutableStateOf(contentVisible) }
+        if (animateContentVisibility) {
+            LaunchedEffect(contentVisible) {
+                if (contentVisible) {
+                    keepContent = true
+                    contentFraction.animateTo(1f, tween(220, easing = FastOutSlowInEasing))
+                } else {
+                    contentFraction.animateTo(0f, tween(260, easing = FastOutSlowInEasing))
+                    keepContent = false
+                }
+            }
+        }
+        val renderContent = contentVisible || (animateContentVisibility && keepContent)
+        val shouldFillMaxWidth = !collapsedAdaptiveWidth || renderContent
 
         Column(
             modifier = Modifier.then(
@@ -357,9 +391,26 @@ private class ChainOfThoughtScopeImpl(
             }
 
             // 展开内容: 半透明浅底 + 圆角
-            if (contentVisible && hasContent) {
+            if (renderContent && hasContent) {
                 Box(
                     modifier = Modifier
+                        .then(
+                            if (animateContentVisibility) {
+                                Modifier
+                                    .graphicsLayer { clip = contentFraction.value < 1f }
+                                    .layout { measurable, constraints ->
+                                        val placeable = measurable.measure(constraints)
+                                        val f = contentFraction.value
+                                        val h = if (f >= 1f) placeable.height else (placeable.height * f).roundToInt()
+                                        layout(placeable.width, h) { placeable.placeRelative(0, 0) }
+                                    }
+                            } else {
+                                Modifier
+                            }
+                        )
+                        .then(
+                            if (contentMaxWidth != Dp.Unspecified) Modifier.widthIn(max = contentMaxWidth) else Modifier
+                        )
                         .then(
                             if (shouldFillMaxWidth) {
                                 Modifier.fillMaxWidth()
