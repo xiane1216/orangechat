@@ -1059,6 +1059,23 @@ class ChatService(
                 if (finalText.contains(SR.BAND) && (earlyText == null || wakeReply == null)) {
                     SleepBandTransformer.markArrived(context, record.id)
                 }
+                // 手表常在醒后几分钟才把这段睡眠算完: 没拿到就 5 / 15 / 30 分钟后再同步, 拿到就补卡,
+                // 数据下一轮悄悄给他 (只追加在请求末尾, 不破缓存)
+                // 真拿到睡眠的卡片里有「入睡」; 「没同步到」「一直醒着」都算没拿到
+                if (!finalText.contains("入睡")) {
+                    for (waitMin in listOf(5L, 10L, 15L)) {
+                        kotlinx.coroutines.delay(waitMin * 60_000L)
+                        val retry = runCatching { syncBandSleep(startMs, endMs) }
+                            .onFailure { Log.e(TAG, "syncBandSleep retry failed", it) }.getOrNull()
+                        val summary = retry?.second ?: continue
+                        val text = SR.ended(together, summary, syncing = false, synced = retry.first)
+                        if (!text.contains("入睡")) continue
+                        replaceMessageText(conversationId, record.id, text)
+                        SleepBandTransformer.markArrived(context, record.id)
+                        Log.i(TAG, "notifySleepEnded: band data arrived on retry after ${waitMin}min step")
+                        break
+                    }
+                }
             } catch (e: Exception) {
                 Log.e(TAG, "notifySleepEnded failed", e)
             }
@@ -1110,7 +1127,9 @@ class ChatService(
         Log.i(TAG, "gadgetbridge export finished=$exported")
         val path = settingsStore.settingsFlow.value.systemToolsSetting.gadgetbridgeDbPath
         val list = me.rerere.rikkahub.data.gadgetbridge.GadgetbridgeReader.readSleepSummaries(2, path)
+        // 小米会先写一条各阶段都是 0 的空记录 (还没算完), 选中它卡片就成了 0:00 / 醒 0 分, 跳过
         val best = list
+            .filter { it.deepSleep + it.lightSleep + it.remSleep > 0 }
             .filter { it.timestamp < endMs && it.wakeupTime > startMs }
             .maxByOrNull { minOf(it.wakeupTime, endMs) - maxOf(it.timestamp, startMs) }
         return (synced && exported) to best
